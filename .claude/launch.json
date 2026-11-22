@@ -1,0 +1,70 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "apps/web",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5173"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "web-real",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "VITE_ENABLE_DEMO=false",
+        "VITE_GOODCASH_FEE_PERCENT=1",
+        "VITE_ADDG_ENABLED=true",
+        "npm",
+        "--prefix",
+        "apps/web",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "4173"
+      ],
+      "port": 4173
+    },
+    {
+      "name": "worker-dev",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--prefix",
+        "services/orders",
+        "wrangler",
+        "dev",
+        "--config",
+        "services/orders/wrangler.toml",
+        "--env",
+        "development",
+        "--port",
+        "8787"
+      ],
+      "port": 8787
+    },
+    {
+      "name": "web-fee",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "VITE_GOODCASH_FEE_PERCENT=1",
+        "npm",
+        "--prefix",
+        "apps/web",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5175"
+      ],
+      "port": 5175
+    }
+  ]
+}
