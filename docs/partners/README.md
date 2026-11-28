@@ -38,3 +38,16 @@ Test keys never move money (see [test mode](test-mode.md)). **Get test keys your
 - [`@goodcash/react`](../../packages/react/README.md): `<CashOutButton />` and hooks.
 - [`@goodcash/sdk`](../../packages/sdk/README.md): client for browsers, React Native, Node, edge; `@goodcash/sdk/server` for webhooks.
 - Examples: [`examples/`](../../examples)
+
+## Updating
+
+How you get our changes depends on how you added GoodCash:
+
+| You use | To update |
+| --- | --- |
+| The script tag (`https://pay.goodcash.xyz/widget.js`) | Nothing. It always loads the newest version. |
+| Our npm packages | `npm install @goodcash/sdk@latest @goodcash/react@latest`, then rebuild and redeploy your app |
+| The API directly, with your own screens | Nothing. Changes reach you automatically; show the `message` we send back to your customer |
+
+Within `v1` we only add things (fields, endpoints, events, error codes); we never remove or rename them, so updating
+never breaks your app. Every change is in the [Changelog](CHANGELOG.md).
