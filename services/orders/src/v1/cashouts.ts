@@ -17,7 +17,7 @@ import {
   type CashOutTransaction,
   type Hex,
 } from '@goodcash/core';
-import { isVerified, verificationRequired } from '../verified';
+import { isVerified, needsReverify, REVERIFY_MESSAGE, verificationRequired } from '../verified';
 import { markPartnerActive } from '../partnerActive';
 import { V1Error } from './http';
 import { clearWorkIfIdle, markWork, shouldList } from './work';
@@ -172,7 +172,17 @@ async function createReserved(
   // Only GoodDollar-verified people may cash out. Checked before anything is created at the payout partner.
   if (ctx.mode === 'live' && verificationRequired(env)) {
     const verified = await isVerified(env, wallet);
-    if (verified === false) throw new V1Error('not_verified', 'This wallet is not verified with GoodDollar. The customer must verify at https://wallet.gooddollar.org first.');
+    if (verified === false) {
+      // GoodDollar's first check lasts 3 days: someone verified before is told to verify once more, not 'first'
+      const again = await needsReverify(env, wallet).catch(() => false);
+      throw new V1Error(
+        'not_verified',
+        again
+          ? "This wallet's GoodDollar verification has run out. The customer must verify again at https://wallet.gooddollar.org."
+          : 'This wallet is not verified with GoodDollar. The customer must verify at https://wallet.gooddollar.org first.',
+        again ? REVERIFY_MESSAGE : undefined
+      );
+    }
     if (verified === null) throw new V1Error('verification_unavailable', 'Could not read GoodDollar verification on Celo.');
   }
 

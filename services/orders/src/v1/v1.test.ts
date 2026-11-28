@@ -6,6 +6,7 @@ import { fakeLockNamespace } from '../lock.fake';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkCashOutTransaction, decodeOneTapData, decodeTransferAndCall, G_DOLLAR, ROUTER_V2, SELECTORS, CASH_OUT_PAID_TOPIC, BROKER, QUOTER_V2 } from '@goodcash/core';
 import worker from '../index';
+import { REVERIFY_MESSAGE } from '../verified';
 import type { Env } from '../index';
 import { sha256Hex } from './auth';
 import type { Partner } from './types';
@@ -349,16 +350,22 @@ const word = (v: bigint) => v.toString(16).padStart(64, '0');
 const ORDER_ID = '7d0c3a52-1f7e-4c55-9a51-2b7e0a1d9f00';
 const RECEIVE = '0x9999999999999999999999999999999999999999';
 
-function liveChain(opts: { verified?: boolean | 'down'; paused?: boolean; balance?: bigint; orderBody?: (b: Record<string, unknown>) => void; partnerStatus?: string } = {}) {
+function liveChain(opts: { verified?: boolean | 'down' | 'lapsed'; paused?: boolean; balance?: bigint; orderBody?: (b: Record<string, unknown>) => void; partnerStatus?: string } = {}) {
   fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
     const u = String(url);
+    if (u.includes('forno.celo.org') && String(init?.body).startsWith('[')) {
+      // identities() batch: status 1 = GoodDollar verified this wallet before
+      const calls = JSON.parse(String(init?.body)) as Array<{ id: number }>;
+      const st = opts.verified === 'lapsed' ? 1n : 0n;
+      return Response.json(calls.map((c) => ({ jsonrpc: '2.0', id: c.id, result: '0x' + [1n, 1n, 192n, 42220n, st, 0n, 0n].map(word).join('') })));
+    }
     if (u.includes('forno.celo.org')) {
       const { method, params } = JSON.parse(String(init?.body)) as { method: string; params: Array<{ to: string; data: string }> };
       if (method === 'eth_call') {
         const { to, data } = params[0];
         if (data.startsWith('0x2d0e9b46')) {
           if (opts.verified === 'down') return Response.json({ error: { message: 'node down' } }, { status: 500 });
-          return Response.json({ result: `0x${word(opts.verified === false ? 0n : BigInt(WALLET))}` });
+          return Response.json({ result: `0x${word(opts.verified === false || opts.verified === 'lapsed' ? 0n : BigInt(WALLET))}` });
         }
         if (data.startsWith(SELECTORS.paused)) return Response.json({ result: `0x${word(opts.paused ? 1n : 0n)}` });
         if (data.startsWith(SELECTORS.balanceOf)) return Response.json({ result: `0x${word(opts.balance ?? 10n ** 24n)}` });
@@ -412,6 +419,18 @@ describe('live cash out', () => {
       const body = (await res.json()) as { error: { code: string; message: string } };
       expect(body.error.code).toBe('not_verified');
       expect(body.error.message).toMatch(/verify with GoodDollar/i);
+      expect(created).toBe(false);
+    });
+
+    it('V1b. a wallet whose first 3-day GoodDollar check ran out is told to verify once more, not "first"', async () => {
+      env.REQUIRE_VERIFIED = 'true';
+      let created = false;
+      liveChain({ verified: 'lapsed', orderBody: () => (created = true) });
+      const res = await browser('POST', '/v1/cashouts', CREATE, KEYS.pkLive, 'idem-ver-0001b');
+      expect(res.status).toBe(403);
+      const body = (await res.json()) as { error: { code: string; message: string } };
+      expect(body.error.code).toBe('not_verified');
+      expect(body.error.message).toBe(REVERIFY_MESSAGE);
       expect(created).toBe(false);
     });
 
