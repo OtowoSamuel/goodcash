@@ -113,7 +113,7 @@ export async function acceptInvite(wallet: string, provider: Eip1193, fetchFn: t
     body: JSON.stringify({ wallet: me, ref, signature, issuedAt: now }),
   });
   const body = (await res.json().catch(() => ({}))) as { ok?: boolean; reason?: string };
-  const out: AcceptResult = body.ok ? 'joined' : body.reason === 'already_verified' ? 'not_new' : body.reason === 'already' ? 'already' : body.reason === 'ended' ? 'ended' : 'failed';
+  const out: AcceptResult = body.ok ? 'joined' : body.reason === 'already_used' || body.reason === 'already_verified' ? 'not_new' : body.reason === 'already' ? 'already' : body.reason === 'ended' ? 'ended' : 'failed';
   if (out !== 'failed') markHandled(me);
   return out;
 }

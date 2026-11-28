@@ -28,7 +28,7 @@ describe('InviteAcceptCard', () => {
     localStorage.setItem(REF_KEY, A);
     const accept = vi.fn(async () => 'joined' as const);
     render(<InviteAcceptCard wallet={W} accept={accept} />);
-    expect(screen.getByText(/before you verify/)).toBeInTheDocument();
+    expect(screen.getByText(/before your first cash out or top-up/)).toBeInTheDocument();
     expect(screen.getByText(/No money is sent/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
     expect(await screen.findByText(/Invite accepted/)).toBeInTheDocument();
@@ -39,7 +39,7 @@ describe('InviteAcceptCard', () => {
     localStorage.setItem(REF_KEY, A);
     render(<InviteAcceptCard wallet={W} accept={vi.fn(async () => 'not_new' as const)} />);
     fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
-    expect(await screen.findByText(/for people new to GoodDollar/)).toBeInTheDocument();
+    expect(await screen.findByText(/for people new to GoodCash/)).toBeInTheDocument();
   });
 
   it('lets them try again after cancelling in the wallet', async () => {

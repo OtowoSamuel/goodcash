@@ -24,10 +24,10 @@ export interface StatsEnv {
   STATS_EXCLUDE_WALLETS?: string;
 }
 
-const V1_ROUTER = '0xa4338586d4b2f0e1641c54b8cf0d53cd06b5c407';
-const V1_DEPLOY_BLOCK = 81917173;
-const V1_TOPIC = '0xfd08ba0cf09cbb75e5d99933b03678a9b307c9a4839063749004850da25931dc';
-const V2_TOPIC = '0xf76a7b57d20e27c73ccada71d551173e9a82e46372f8dedf840cb08ad5ea60d7';
+export const V1_ROUTER = '0xa4338586d4b2f0e1641c54b8cf0d53cd06b5c407';
+export const V1_DEPLOY_BLOCK = 81917173;
+export const V1_TOPIC = '0xfd08ba0cf09cbb75e5d99933b03678a9b307c9a4839063749004850da25931dc';
+export const V2_TOPIC = '0xf76a7b57d20e27c73ccada71d551173e9a82e46372f8dedf840cb08ad5ea60d7';
 const USDT = '0x48065fbbe25f71c9282ddf5e1cd6d6a887483d5e';
 
 const CACHE_SECONDS = 600;

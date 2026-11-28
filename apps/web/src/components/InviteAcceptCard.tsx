@@ -25,9 +25,9 @@ export const InviteAcceptCard: React.FC<{
       const provider = getWalletProvider();
       const out = accept ? await accept(wallet) : provider ? await acceptInvite(wallet, provider) : 'failed';
       if (out === 'joined' || out === 'already') {
-        setNote('Invite accepted. Verify with GoodDollar and claim your free G$ below, and your friend gets a reward.');
+        setNote('Invite accepted. Make your first cash out or top-up in GoodCash and your friend gets a reward.');
       } else if (out === 'not_new') {
-        setNote('This invite is for people new to GoodDollar. You can still use everything in GoodCash as normal.');
+        setNote('This invite is for people new to GoodCash. You can still use everything in GoodCash as normal.');
       } else if (out === 'ended') {
         setNote('The invite rewards have ended. You can still use everything in GoodCash as normal.');
       } else {
@@ -49,7 +49,7 @@ export const InviteAcceptCard: React.FC<{
         <div className="gc-sm" style={{ marginTop: 2 }} aria-live="polite">
           {note ?? (
             <>
-              Accept the invite from <b>{short(ref)}</b> before you verify. Your wallet signs a free message. No money is sent.
+              Accept the invite from <b>{short(ref)}</b> before your first cash out or top-up. Your wallet signs a free message. No money is sent.
             </>
           )}
         </div>

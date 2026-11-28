@@ -82,11 +82,11 @@ export const InviteModal: React.FC<{ wallet: string; onClose: () => void; onVote
           <div style={{ fontWeight: 800, marginBottom: 4 }}>A friend counts when they</div>
           <ol style={{ paddingLeft: 18, margin: 0 }}>
             <li>open your link and connect their wallet in GoodCash,</li>
-            <li>verify with GoodDollar for the first time (free), and</li>
-            <li>claim their free G$ once.</li>
+            <li>are verified with GoodDollar (already verified is fine), and</li>
+            <li>make their first cash out or top-up in GoodCash.</li>
           </ol>
           <div style={{ marginTop: 6 }}>
-            Friends who were already verified with GoodDollar before they opened your link do not count. Each person counts once.
+            Friends who used GoodCash before they opened your link do not count. Each person counts once.
           </div>
         </div>
       )}
@@ -112,7 +112,7 @@ export const InviteModal: React.FC<{ wallet: string; onClose: () => void; onVote
           </div>
           {info.waiting > 0 && (
             <div style={{ marginBottom: 6 }}>
-              Joined, still to verify and claim: <b>{info.waiting}</b>
+              Joined, still to cash out or top up: <b>{info.waiting}</b>
             </div>
           )}
           {info.paidG > 0 && (

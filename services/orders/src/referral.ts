@@ -1,12 +1,13 @@
 /**
  * Referral campaign (second version, 24 Nov 2026): bring 2 real new people, get about ₦1,000 in G$, automatically.
  *
- * How a friend counts (all checked here, on the chain, with no person in the loop):
+ * How a friend counts (all checked here, from the chain and our own records, with no person in the loop). Rule changed
+ * on 29 Nov 2026 to reward real GoodCash use instead of new GoodDollar sign-ups:
  *  1. The friend opened the inviter's link and then connected their wallet in GoodCash. The app tells the server
  *     (POST /referral/join). The first link a wallet joins with is the only one that counts.
- *  2. GoodDollar first verified the friend AFTER they joined. Identity.identities(person).dateAdded is the date a
- *     person was first verified, and it never changes on a re-check, so an existing GoodDollar user cannot count.
- *  3. The friend has claimed G$ since joining (GoodDollar's claim contract, lastClaimed). A real, active person.
+ *  2. GoodDollar counts the friend as a verified person (verified before or after joining, both count).
+ *  3. The friend's FIRST GoodCash cash out or top-up happened after they joined. Someone who already used GoodCash
+ *     before opening the link does not count.
  *  4. The friend and the inviter are different people (GoodDollar ties all of a person's wallets to one main wallet).
  *  5. Each person counts once, for one inviter, and one inviter is counted for at most 20 friends.
  *
@@ -29,6 +30,8 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { celo } from 'viem/chains';
 import { claimLock } from './lock';
 import { GOODDOLLAR_IDENTITY } from './verified';
+import { V1_DEPLOY_BLOCK, V1_ROUTER, V1_TOPIC, V2_TOPIC } from './stats';
+import { parseTopUpWallet, TOPUP_WALLET_PREFIX } from './usage';
 
 /** Settings for the campaign. Change here, nowhere else (docs/REFERRAL-RULES.md says the same in words). */
 export const REFERRAL = {
@@ -45,7 +48,7 @@ export const REFERRAL = {
   endsAt: '2026-12-15T22:59:59Z', // 15 December 2026, 23:59 in Lagos
   /** The most G$ the campaign will ever commit to rewards */
   budgetG: 3_500_000,
-  /** How long a joined friend has to verify and claim before they stop being checked */
+  /** How long a joined friend has to make their first cash out or top-up before they stop being checked */
   waitDays: 30,
 } as const;
 
@@ -83,6 +86,10 @@ export interface ReferralEnv {
   ORDER_STORE: KVNamespace;
   KEY_LOCK?: DurableObjectNamespace;
   CELO_RPC_URL?: string;
+  BLOCKSCOUT_URL?: string;
+  ROUTER_ADDRESS?: string;
+  ROUTER_V2_ADDRESS?: string;
+  ROUTER_V2_DEPLOY_BLOCK?: string;
   REFERRAL_PAY_ENABLED?: string; // "true" turns on automatic payment
   REFERRAL_KEY?: string; // Secret: the referral wallet's private key (0x + 64 hex)
   REFERRAL_DAILY_G?: string; // Most G$ paid per day (default 100,000)
@@ -117,10 +124,8 @@ export function inviterFrom(raw: unknown): string | null {
 export interface Chain {
   /** The person (main wallet) behind a wallet, or null when GoodDollar does not count it as verified right now */
   personOf(wallet: string): Promise<string | null>;
-  /** When GoodDollar first verified this person, in ms (0 when never) */
-  firstVerifiedAt(person: string): Promise<number>;
-  /** When this wallet last claimed G$, in ms (0 when never) */
-  lastClaimedAt(wallet: string): Promise<number>;
+  /** When this wallet first used GoodCash (its first cash out or counted top-up), in ms; null when never */
+  firstUseAt(wallet: string): Promise<number | null>;
   /** True when `signature` is this wallet's signature of `message` (normal wallets and smart wallets) */
   verifySignature(wallet: string, message: string, signature: string): Promise<boolean>;
 }
@@ -135,7 +140,7 @@ export function rpcFor(env: Pick<ReferralEnv, 'CELO_RPC_URL'>) {
   };
 }
 
-export function liveChain(env: Pick<ReferralEnv, 'CELO_RPC_URL'>): Chain {
+export function liveChain(env: Pick<ReferralEnv, 'CELO_RPC_URL' | 'ORDER_STORE' | 'BLOCKSCOUT_URL' | 'ROUTER_ADDRESS' | 'ROUTER_V2_ADDRESS' | 'ROUTER_V2_DEPLOY_BLOCK'>): Chain {
   const rpc = rpcFor(env);
   const call = async (to: string, functionName: 'getWhitelistedRoot' | 'connectedAccounts' | 'identities' | 'lastClaimed', arg: string) => {
     const data = encodeFunctionData({ abi: ABI, functionName, args: [arg as Hex] });
@@ -156,12 +161,27 @@ export function liveChain(env: Pick<ReferralEnv, 'CELO_RPC_URL'>): Chain {
       if (main !== ZERO && (await status(main)) === 1) return main;
       return null;
     },
-    async firstVerifiedAt(person) {
-      const r = (await call(GOODDOLLAR_IDENTITY, 'identities', person)) as readonly [bigint, bigint, string, bigint, number, number];
-      return Number(r[1]) * 1000;
-    },
-    async lastClaimedAt(wallet) {
-      return Number((await call(GOODDOLLAR_UBI, 'lastClaimed', wallet)) as bigint) * 1000;
+    async firstUseAt(wallet) {
+      const me = wallet.toLowerCase();
+      const times: number[] = [];
+      const raw = await env.ORDER_STORE.get(`${TOPUP_WALLET_PREFIX}${me}`);
+      if (raw !== null) times.push(parseTopUpWallet(raw)?.first ?? 0); // a top-up with no known date counts as long ago
+      const base = env.BLOCKSCOUT_URL || 'https://celo.blockscout.com';
+      const topic1 = `0x${'0'.repeat(24)}${me.slice(2)}`;
+      const v2 = env.ROUTER_V2_ADDRESS && WALLET.test(env.ROUTER_V2_ADDRESS) ? env.ROUTER_V2_ADDRESS : null;
+      const v2Block = Number(env.ROUTER_V2_DEPLOY_BLOCK) > 0 ? Number(env.ROUTER_V2_DEPLOY_BLOCK) : V1_DEPLOY_BLOCK;
+      const routers: Array<[string, string, number]> = [[env.ROUTER_ADDRESS || V1_ROUTER, V1_TOPIC, V1_DEPLOY_BLOCK], ...(v2 ? [[v2, V2_TOPIC, v2Block] as [string, string, number]] : [])];
+      for (const [address, topic0, from] of routers) {
+        const res = await fetch(`${base}/api?module=logs&action=getLogs&fromBlock=${from}&toBlock=latest&address=${address}&topic0=${topic0}&topic1=${topic1}&topic0_1_opr=and`);
+        if (!res.ok) throw new Error(`explorer ${res.status}`);
+        const body = (await res.json()) as { result?: Array<{ timeStamp?: string }>; message?: string };
+        if (!Array.isArray(body.result)) {
+          if (body.message && /no logs/i.test(body.message)) continue;
+          throw new Error('explorer: bad answer');
+        }
+        for (const l of body.result) if (l.timeStamp) times.push(Number(BigInt(l.timeStamp)) * 1000);
+      }
+      return times.length ? Math.min(...times) : null;
     },
     async verifySignature(wallet, message, signature) {
       const client = createPublicClient({ chain: celo, transport: http(env.CELO_RPC_URL || RPC_FALLBACK) });
@@ -180,7 +200,7 @@ export function liveChain(env: Pick<ReferralEnv, 'CELO_RPC_URL'>): Chain {
 
 export type JoinResult =
   | { ok: true }
-  | { ok: false; reason: 'bad_wallet' | 'self' | 'already' | 'ended' | 'already_verified' | 'bad_signature' | 'error' };
+  | { ok: false; reason: 'bad_wallet' | 'self' | 'already' | 'ended' | 'already_used' | 'bad_signature' | 'error' };
 
 /**
  * The exact text a friend signs to accept an invite. Free, sends nothing. The signature proves the wallet's owner
@@ -210,8 +230,8 @@ export async function joinReferral(store: Store, chain: Chain, input: JoinInput,
   if ((await store.get(`refj:${friend}`)) !== null) return { ok: false, reason: 'already' };
   try {
     if (!(await chain.verifySignature(friend, buildJoinMessage(friend, inviter, issuedAt), input.signature))) return { ok: false, reason: 'bad_signature' };
-    // A wallet GoodDollar already counts as verified is not a new person: nothing to write
-    if (await chain.personOf(friend)) return { ok: false, reason: 'already_verified' };
+    // Someone who already used GoodCash is not new to it: nothing to write
+    if ((await chain.firstUseAt(friend)) !== null) return { ok: false, reason: 'already_used' };
   } catch {
     return { ok: false, reason: 'error' };
   }
@@ -271,9 +291,9 @@ export async function checkFriend(store: Store, chain: Chain, friend: string, no
 
   const person = await chain.personOf(friend);
   if (!person) return 'waiting'; // not verified yet
-  if ((await chain.firstVerifiedAt(person)) <= join.at) return done('not_new');
-  const claimed = Math.max(await chain.lastClaimedAt(person), person === friend ? 0 : await chain.lastClaimedAt(friend));
-  if (claimed <= join.at) return 'waiting'; // verified, has not claimed since joining
+  const firstUse = await chain.firstUseAt(friend);
+  if (firstUse === null) return 'waiting'; // verified, no cash out or top-up yet
+  if (firstUse <= join.at) return done('not_new'); // used GoodCash before opening the link
 
   const inviterPerson = await chain.personOf(join.inviter);
   if (!inviterPerson) return 'waiting'; // the inviter has to be verified to be counted; checked again later

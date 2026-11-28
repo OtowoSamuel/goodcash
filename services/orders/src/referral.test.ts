@@ -63,6 +63,8 @@ class FakeChain implements Chain {
   person = new Map<string, string>();
   firstAt = new Map<string, number>();
   claimedAt = new Map<string, number>();
+  /** First GoodCash cash out or top-up */
+  usedAt = new Map<string, number>();
   verify(wallet: string, at: number, person = wallet) {
     this.person.set(wallet, person);
     if (!this.firstAt.has(person)) this.firstAt.set(person, at);
@@ -76,6 +78,9 @@ class FakeChain implements Chain {
   async lastClaimedAt(w: string) {
     return this.claimedAt.get(w) ?? 0;
   }
+  async firstUseAt(w: string) {
+    return this.usedAt.get(w) ?? null;
+  }
   /** In this pretend world a wallet's signature of the join message is sigOf(wallet, message) */
   async verifySignature(w: string, message: string, signature: string) {
     return signature === sigOf(w, message);
@@ -87,11 +92,11 @@ const sigOf = (w: string, message: string) => '0x' + [...new TextEncoder().encod
 const join = (kv: MockKV, chain: Chain, f: string, inviter: string, at: number) =>
   joinReferral(kvOf(kv), chain, { wallet: f, ref: inviter, issuedAt: at, signature: sigOf(f, buildJoinMessage(f, inviter, at)) }, at);
 
-/** Join, verify for the first time after joining, claim: a friend who should count */
+/** Join, verify, then make a first GoodCash cash out or top-up: a friend who should count */
 async function realFriend(kv: MockKV, chain: FakeChain, f: string, inviter = INVITER) {
   expect(await join(kv, chain, f, inviter, T0)).toEqual({ ok: true });
   chain.verify(f, T0 + HOUR);
-  chain.claimedAt.set(f, T0 + 2 * HOUR);
+  chain.usedAt.set(f, T0 + 2 * HOUR);
 }
 
 function setup() {
@@ -116,10 +121,11 @@ describe('joining', () => {
     expect(JSON.parse(kv.store.get(`refj:${friend(1)}`)!)).toEqual({ inviter: INVITER, at: T0 });
   });
 
-  it('writes nothing for a wallet that is already verified, for yourself, or after the end', async () => {
+  it('writes nothing for a wallet that already used GoodCash, for yourself, or after the end', async () => {
     const { kv, chain } = setup();
     chain.verify(friend(1), T0 - HOUR);
-    expect(await join(kv, chain, friend(1), INVITER, T0)).toEqual({ ok: false, reason: 'already_verified' });
+    chain.usedAt.set(friend(1), T0 - HOUR);
+    expect(await join(kv, chain, friend(1), INVITER, T0)).toEqual({ ok: false, reason: 'already_used' });
     expect(await join(kv, chain, INVITER, INVITER, T0)).toEqual({ ok: false, reason: 'self' });
     expect(await join(kv, chain, friend(2), INVITER, Date.parse(REFERRAL.endsAt) + 1)).toEqual({ ok: false, reason: 'ended' });
     expect([...kv.store.keys()]).toEqual([]);
@@ -133,28 +139,27 @@ describe('checking friends', () => {
     expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + HOUR)).toBe('waiting');
     chain.verify(friend(1), T0 + HOUR);
     expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + HOUR)).toBe('waiting'); // not claimed yet
-    chain.claimedAt.set(friend(1), T0 + 2 * HOUR);
+    chain.usedAt.set(friend(1), T0 + 2 * HOUR);
     expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + 3 * HOUR)).toBe('counted');
     expect(kv.store.has(`refwait:${friend(1)}`)).toBe(false);
     expect(kv.store.has(`refwi:${INVITER}:${friend(1)}`)).toBe(false);
   });
 
-  it('does not count a claim from before joining', async () => {
+  it('does not count someone whose first GoodCash use was before they opened the link', async () => {
     const { kv, chain } = setup();
     await join(kv, chain, friend(1), INVITER, T0);
     chain.verify(friend(1), T0 + HOUR);
-    chain.claimedAt.set(friend(1), T0 - HOUR);
-    expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + 3 * HOUR)).toBe('waiting');
+    chain.usedAt.set(friend(1), T0 - HOUR);
+    expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + 3 * HOUR)).toBe('not_new');
   });
 
-  it('refuses a person first verified before they joined (an existing GoodDollar user with a new wallet)', async () => {
+  it('counts an existing GoodDollar user once their first GoodCash cash out or top-up comes after joining', async () => {
     const { kv, chain } = setup();
-    await join(kv, chain, friend(1), INVITER, T0);
-    const oldPerson = '0x9999999999999999999999999999999999999999';
-    chain.firstAt.set(oldPerson, T0 - 50 * HOUR);
-    chain.person.set(friend(1), oldPerson);
-    chain.claimedAt.set(oldPerson, T0 + 2 * HOUR);
-    expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + 3 * HOUR)).toBe('not_new');
+    chain.verify(friend(1), T0 - 500 * HOUR); // verified with GoodDollar long ago
+    expect(await join(kv, chain, friend(1), INVITER, T0)).toEqual({ ok: true });
+    expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + HOUR)).toBe('waiting'); // no cash out yet
+    chain.usedAt.set(friend(1), T0 + 2 * HOUR);
+    expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + 3 * HOUR)).toBe('counted');
   });
 
   it('refuses a friend who is the inviter with another wallet', async () => {
@@ -162,8 +167,7 @@ describe('checking friends', () => {
     await join(kv, chain, friend(1), INVITER, T0);
     // The inviter's person has a fresh first-verified date in this story, so only the same-person rule can stop it
     chain.person.set(friend(1), INVITER);
-    chain.firstAt.set(INVITER, T0 + HOUR);
-    chain.claimedAt.set(INVITER, T0 + 2 * HOUR);
+    chain.usedAt.set(friend(1), T0 + 2 * HOUR);
     expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + 3 * HOUR)).toBe('self');
   });
 
@@ -174,6 +178,7 @@ describe('checking friends', () => {
     await realFriend(kv, chain, friend(1));
     await join(kv, chain, friend(2), other, T0);
     chain.person.set(friend(2), friend(1)); // the same human connected a second wallet
+    chain.usedAt.set(friend(2), T0 + 2 * HOUR);
     expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + 3 * HOUR)).toBe('counted');
     expect(await checkFriend(kvOf(kv), chain, friend(2), T0 + 3 * HOUR)).toBe('already');
   });
@@ -338,6 +343,7 @@ describe('safety', () => {
     await realFriend(kv, chain, friend(2));
     await join(kv, chain, friend(3), other, T0);
     chain.person.set(friend(3), friend(1)); // the same human as friend 1, with a second wallet
+    chain.usedAt.set(friend(3), T0 + 2 * HOUR);
     kv.fresh.clear(); // the joins happened long ago
     const out = await checkWaitingFriends(kvOf(kv), chain, T0 + 3 * HOUR);
     expect(out.counted).toBe(2);

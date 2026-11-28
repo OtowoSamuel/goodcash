@@ -50,7 +50,7 @@ describe('verify once more', () => {
 describe('referrals keep counting people whose first 3 days ran out', () => {
   it('a lapsed wallet is its own person, a wallet connected to it counts as that person, a never-verified one does not', async () => {
     chain();
-    const c = liveChain({});
+    const c = liveChain({ ORDER_STORE: { get: async () => null } as unknown as KVNamespace });
     expect(await c.personOf(NOW)).toBe(NOW);
     expect(await c.personOf(LAPSED)).toBe(LAPSED);
     expect(await c.personOf(LINKED)).toBe(LAPSED);
