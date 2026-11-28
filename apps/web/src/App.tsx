@@ -1694,6 +1694,10 @@ export function App({
                     setCurrentTab('home');
                   }}
                   onCancel={() => {
+                    // Remember the choice, or the unfinished-payout check finds the same dollars in the wallet a moment
+                    // later and brings back "Finish your payout"
+                    if (trackerData?.txHash) dismissSwap(trackerData.txHash);
+                    if (pendingSwapResult) dismissSwap(pendingSwapResult.txHash);
                     // Clear all tracker state
                     setTrackerData(null);
                     setPendingSwapResult(null);
@@ -1705,8 +1709,8 @@ export function App({
                       localStorage.removeItem('goodcash_pending_payout');
                       localStorage.removeItem('goodcash_pending_swap');
                     }
-                    // Reset to standard cash out view
-                    setCurrentTab('cashout');
+                    // Back to Home: going to the Cash out tab felt like the cancel had not worked
+                    setCurrentTab('home');
                     setMobileView('home');
                   }}
                 />
@@ -1716,19 +1720,23 @@ export function App({
                   usdtReceived={pendingSwapResult.usdtReceived}
                   onRetry={handleFinishPendingPayout}
                   onCancel={() => {
-                    if (pendingSwapResult) dismissSwap(pendingSwapResult.txHash);
+                    if (pendingSwapResult) {
+                      dismissSwap(pendingSwapResult.txHash);
+                      setOkNotice(`Stopped. Your $${pendingSwapResult.usdtReceived.toFixed(2)} stays in your wallet as dollars.`);
+                    }
                     // Clear all tracker state
                     setTrackerData(null);
                     setPendingSwapResult(null);
                     setPendingQuote(null);
+                    clearPendingPayout();
                     // Clear ALL stale localStorage entries
                     if (typeof localStorage !== 'undefined') {
                       localStorage.removeItem('goodcash_active_tracker');
                       localStorage.removeItem('goodcash_pending_payout');
                       localStorage.removeItem('goodcash_pending_swap');
                     }
-                    // Reset to standard cash out view
-                    setCurrentTab('cashout');
+                    // Back to Home: going to the Cash out tab felt like the cancel had not worked
+                    setCurrentTab('home');
                     setMobileView('home');
                   }}
                   errorMessage={swapError}
@@ -2094,6 +2102,7 @@ export function App({
                 onRetry={handleFinishPendingPayout}
                 onCancel={() => {
                   dismissSwap(pendingSwapResult.txHash);
+                  setOkNotice(`Stopped. Your $${pendingSwapResult.usdtReceived.toFixed(2)} stays in your wallet as dollars.`);
                   setPendingSwapResult(null);
                   clearPendingPayout();
                   setMobileView('home');
