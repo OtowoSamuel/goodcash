@@ -70,6 +70,7 @@ const JOIN_MAX_AGE_MS = 10 * 60 * 1000;
 
 const ABI = parseAbi([
   'function getWhitelistedRoot(address) view returns (address)',
+  'function connectedAccounts(address) view returns (address)',
   'function identities(address) view returns (uint256 dateAuthenticated, uint256 dateAdded, string did, uint256 whitelistedOnChainId, uint8 status, uint32 authCount)',
   'function lastClaimed(address) view returns (uint256)',
   'function balanceOf(address) view returns (uint256)',
@@ -136,7 +137,7 @@ export function rpcFor(env: Pick<ReferralEnv, 'CELO_RPC_URL'>) {
 
 export function liveChain(env: Pick<ReferralEnv, 'CELO_RPC_URL'>): Chain {
   const rpc = rpcFor(env);
-  const call = async (to: string, functionName: 'getWhitelistedRoot' | 'identities' | 'lastClaimed', arg: string) => {
+  const call = async (to: string, functionName: 'getWhitelistedRoot' | 'connectedAccounts' | 'identities' | 'lastClaimed', arg: string) => {
     const data = encodeFunctionData({ abi: ABI, functionName, args: [arg as Hex] });
     const r = await rpc('eth_call', [{ to, data }, 'latest']);
     if (typeof r !== 'string' || !r.startsWith('0x')) throw new Error('bad answer');
@@ -145,7 +146,15 @@ export function liveChain(env: Pick<ReferralEnv, 'CELO_RPC_URL'>): Chain {
   return {
     async personOf(wallet) {
       const root = String(await call(GOODDOLLAR_IDENTITY, 'getWhitelistedRoot', wallet)).toLowerCase();
-      return root === ZERO ? null : root;
+      if (root !== ZERO) return root;
+      // GoodDollar's first verification lasts only 3 days (later ones 180). A person whose verification ran out is
+      // still a verified person, so they keep counting: the wallet itself, or the main wallet it is connected to.
+      const status = async (a: string) => Number(((await call(GOODDOLLAR_IDENTITY, 'identities', a)) as readonly [bigint, bigint, string, bigint, number, number])[4]);
+      const me = wallet.toLowerCase();
+      if ((await status(me)) === 1) return me;
+      const main = String(await call(GOODDOLLAR_IDENTITY, 'connectedAccounts', me)).toLowerCase();
+      if (main !== ZERO && (await status(main)) === 1) return main;
+      return null;
     },
     async firstVerifiedAt(person) {
       const r = (await call(GOODDOLLAR_IDENTITY, 'identities', person)) as readonly [bigint, bigint, string, bigint, number, number];

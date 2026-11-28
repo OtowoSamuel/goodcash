@@ -29,7 +29,9 @@ export interface VerifiedEnv {
 
 export const verificationRequired = (env: VerifiedEnv) => env.REQUIRE_VERIFIED === 'true';
 
-export const NOT_VERIFIED_MESSAGE = 'Please verify with GoodDollar first. It is quick, free, and only needs to be done once.';
+export const NOT_VERIFIED_MESSAGE = 'Please verify with GoodDollar first. It is quick and free.';
+/** GoodDollar's first verification lasts only 3 days; the next one lasts 180 days. */
+export const REVERIFY_MESSAGE = 'GoodDollar needs you to verify once more. The first check only lasts 3 days, and the next one lasts about 6 months. Nothing was sent.';
 export const CHECK_FAILED_MESSAGE = 'We could not check your GoodDollar verification right now. Nothing was sent. Please try again in a moment.';
 
 /** true = verified, false = not verified, null = could not tell */
@@ -55,15 +57,22 @@ export async function isVerified(env: VerifiedEnv, wallet: string): Promise<bool
   }
 }
 
-const reply = (status: number, error: string, code: string) =>
-  new Response(JSON.stringify({ error, code, ...(code === 'not_verified' ? { verifyUrl: VERIFY_URL } : {}) }), { status, headers: { 'Content-Type': 'application/json' } });
+/** true when GoodDollar verified this wallet before and the verification has run out (status 1, not current). */
+export async function needsReverify(env: VerifiedEnv, wallet: string): Promise<boolean> {
+  const ever = await everVerifiedOf(env, [wallet]).catch(() => null);
+  return !!ever?.get(wallet.toLowerCase());
+}
+
+const reply = (status: number, error: string, code: string, reverify = false) =>
+  new Response(JSON.stringify({ error, code, ...(code === 'not_verified' ? { verifyUrl: VERIFY_URL, reverify } : {}) }), { status, headers: { 'Content-Type': 'application/json' } });
 
 /** null = go ahead. Otherwise the response to send instead of creating anything. */
 export async function verifiedGate(env: VerifiedEnv, wallet: string): Promise<Response | null> {
   if (!verificationRequired(env)) return null;
   const v = await isVerified(env, wallet);
   if (v === true) return null;
-  return v === false ? reply(403, NOT_VERIFIED_MESSAGE, 'not_verified') : reply(503, CHECK_FAILED_MESSAGE, 'verification_unavailable');
+  if (v === null) return reply(503, CHECK_FAILED_MESSAGE, 'verification_unavailable');
+  return (await needsReverify(env, wallet)) ? reply(403, REVERIFY_MESSAGE, 'not_verified', true) : reply(403, NOT_VERIFIED_MESSAGE, 'not_verified');
 }
 
 /** GET /verified?wallet=0x... for the app's pre-check (read-only). */
@@ -72,7 +81,8 @@ export async function handleVerified(env: VerifiedEnv, wallet: string): Promise<
   if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) return new Response(JSON.stringify({ error: 'Invalid wallet address' }), { status: 400, headers });
   const v = await isVerified(env, wallet);
   if (v === null) return new Response(JSON.stringify({ error: CHECK_FAILED_MESSAGE, code: 'verification_unavailable' }), { status: 503, headers });
-  return new Response(JSON.stringify({ required: verificationRequired(env), verified: v, verifyUrl: VERIFY_URL }), { status: 200, headers });
+  const reverify = v === false && (await needsReverify(env, wallet));
+  return new Response(JSON.stringify({ required: verificationRequired(env), verified: v, reverify, verifyUrl: VERIFY_URL }), { status: 200, headers });
 }
 
 const BATCH = 100;

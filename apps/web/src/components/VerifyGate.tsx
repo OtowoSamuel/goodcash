@@ -13,6 +13,8 @@ interface Props {
   onVerified?: () => void;
   /** Asks again; resolves with the answer. */
   onRecheck: () => Promise<VerifiedStatus>;
+  /** GoodDollar verified them before and it ran out (the first check lasts 3 days): ask them to verify once more */
+  again?: boolean;
   /** For tests: replaces the real start (sign, then go to GoodDollar) */
   start?: (wallet: string, intent: VerifyIntent) => Promise<void>;
 }
@@ -21,7 +23,7 @@ interface Props {
  * Shown instead of adding G$ or cashing out while the wallet is not verified with GoodDollar. The wallet they are
  * already signed in with signs GoodDollar's request here, on our site, so GoodDollar never asks them to log in again.
  */
-export const VerifyGate: React.FC<Props> = ({ wallet, intent, onClose, onVerified, onRecheck, start = startGoodDollarVerification }) => {
+export const VerifyGate: React.FC<Props> = ({ wallet, intent, onClose, onVerified, onRecheck, again = false, start = startGoodDollarVerification }) => {
   const [busy, setBusy] = useState<'signing' | 'checking' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [stillNot, setStillNot] = useState(false);
@@ -52,7 +54,7 @@ export const VerifyGate: React.FC<Props> = ({ wallet, intent, onClose, onVerifie
   return (
     <Modal
       label="Verify with GoodDollar"
-      title="One quick step: verify"
+      title={again ? 'Verify once more' : 'One quick step: verify'}
       onClose={onClose}
       footer={
         <div style={{ display: 'flex', gap: 10, width: '100%', flexWrap: 'wrap' }}>
@@ -66,9 +68,11 @@ export const VerifyGate: React.FC<Props> = ({ wallet, intent, onClose, onVerifie
       }
     >
       <p style={{ margin: '0 0 10px' }}>
-        {intent === 'claim'
-          ? 'Verifying with GoodDollar lets you claim free G$ here every day. It is quick and free.'
-          : 'Verifying with GoodDollar is part of adding G$ and cashing out. It is quick, free, and only needs to be done once.'}
+        {again
+          ? 'GoodDollar needs you to verify once more. The first check only lasts 3 days, and the next one lasts about 6 months. It is quick and free.'
+          : intent === 'claim'
+            ? 'Verifying with GoodDollar lets you claim free G$ here every day. It is quick and free.'
+            : 'Verifying with GoodDollar is part of adding G$ and cashing out. It is quick and free.'}
       </p>
       <p style={{ margin: 0 }}>
         Your wallet will ask you to approve a free message (no money is sent). Then GoodDollar opens for a short face check, and brings you back here to carry on.

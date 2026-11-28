@@ -1537,7 +1537,7 @@ export function App({
         </React.Suspense>
       )}
 
-      {verifyGateOpen && walletAddress && <VerifyGate wallet={walletAddress} intent={verifyIntent} onClose={() => { afterVerify.current = null; setVerifyGateOpen(false); }} onVerified={continueAfterVerify} onRecheck={verified.recheck} />}
+      {verifyGateOpen && walletAddress && <VerifyGate wallet={walletAddress} intent={verifyIntent} onClose={() => { afterVerify.current = null; setVerifyGateOpen(false); }} onVerified={continueAfterVerify} onRecheck={verified.recheck} again={verified.again} />}
       {verifyReturn && walletAddress && (
         <VerifyReturn
           wallet={walletAddress}
