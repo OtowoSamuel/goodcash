@@ -13,6 +13,7 @@ import { checkRelayQuote } from '@goodcash/core';
 import { handleStats } from './stats';
 import { countTopUpSafely } from './topupStats';
 import { handleVerified, verifiedGate } from './verified';
+import { handleReferralStats } from './referralStats';
 import { z } from 'zod';
 import { handleV1, isV1Path, partnerOrderUpdated, runPartnerSchedule, type V1Deps } from './v1';
 import { processLiveApprovals } from './v1/liveKeys';
@@ -3060,7 +3061,7 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   }
 
   // Read-only endpoints share a looser limit (many people sit behind one phone-network address)
-  if (m === 'GET' && (pathname === '/rates' || pathname === '/onramp/quote' || /^\/(institutions|orders|swaps\/0x)/i.test(pathname) || pathname === '/stats' || pathname === '/referral/me' || pathname === '/verified')) {
+  if (m === 'GET' && (pathname === '/rates' || pathname === '/onramp/quote' || /^\/(institutions|orders|swaps\/0x)/i.test(pathname) || pathname === '/stats' || pathname === '/referral/me' || pathname === '/referral/stats' || pathname === '/verified')) {
     const limited = await checkRateLimit(request, env, 'read', 'read');
     if (limited) return limited;
   }
@@ -3094,6 +3095,9 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
     if (!isWallet(wallet)) return err('Invalid wallet address', 400);
     return json(await referralSummary(env.ORDER_STORE, liveChain(env), wallet));
   }
+
+  // GET /referral/stats - the referral campaign at a glance for the team's dashboard (totals, shortened wallets)
+  if (m === 'GET' && pathname === '/referral/stats') return handleReferralStats(env.ORDER_STORE, liveChain(env));
 
   // POST /claim/gas { wallet } - a verified person short of CELO asks GoodDollar's faucet for the claim's network fee
   if (m === 'POST' && pathname === '/claim/gas') {

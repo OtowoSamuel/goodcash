@@ -275,7 +275,7 @@ export async function campaignOpen(store: Store, now = Date.now()): Promise<bool
 }
 
 /** Every key under a prefix, page by page (storage answers at most 1,000 at a time) */
-async function listAll(store: Store, prefix: string): Promise<string[]> {
+export async function listAll(store: Store, prefix: string): Promise<string[]> {
   const out: string[] = [];
   let cursor: string | undefined;
   for (;;) {
