@@ -32,6 +32,7 @@ describe('InviteModal', () => {
     render(<InviteModal wallet={W} onClose={() => undefined} />);
     expect(await screen.findByText(/Each friend who counts gets G\$ 1,000 too/)).toBeInTheDocument();
     expect(screen.getByText(/Adding ₦1,000 is enough/)).toBeInTheDocument();
+    expect(screen.getByText(/Not needed, but it helps: ask your friends to vote for GoodCash/)).toBeInTheDocument();
   });
 
   it('shows friends waiting, counted, paid and on the way', async () => {
