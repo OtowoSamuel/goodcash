@@ -22,7 +22,7 @@
  *   refwi:<inviter>:<friend>       -> '1' joined through this inviter's link and not decided yet
  *   refc:<inviterPerson>:<person>  -> { friend, inviter, at } a counted friend
  *   refp:<person>                  -> '1' this person has already been counted for someone
- *   refpay:<inviterPerson>:<n>     -> Reward, the n-th reward (n = 1..maxFriends/perFriends)
+ *   refpay:<inviterPerson>:<n>     -> Reward, the n-th reward (n = 1, 2, 3, ...)
  *   refpay:welcome:<person>        -> Reward, the counted friend's own welcome gift (n = 0, sent to the friend)
  *   refpay-total                   -> G$ committed to rewards so far
  *   refpay-day:<yyyy-mm-dd>        -> G$ paid that day
@@ -50,7 +50,7 @@ export const REFERRAL = {
    */
   welcomeG: 1000,
   /** Friends one person can be counted for: 20 friends, 10 rewards, about ₦10,000 */
-  maxFriends: 20,
+  maxFriends: null as number | null, // 29 Nov 2026: no limit per person; the budget and the daily cap are the limits
   /** A friend who joins after this moment does not count */
   endsAt: '2026-12-15T22:59:59Z', // 15 December 2026, 23:59 in Lagos
   /**
@@ -274,8 +274,20 @@ export async function campaignOpen(store: Store, now = Date.now()): Promise<bool
   return (await committedG(store)) + REFERRAL.rewardG <= REFERRAL.budgetG;
 }
 
+/** Every key under a prefix, page by page (storage answers at most 1,000 at a time) */
+async function listAll(store: Store, prefix: string): Promise<string[]> {
+  const out: string[] = [];
+  let cursor: string | undefined;
+  for (;;) {
+    const page = (await store.list({ prefix, limit: 1000, cursor })) as { keys: { name: string }[]; list_complete?: boolean; cursor?: string };
+    out.push(...page.keys.map((k) => k.name));
+    if (page.list_complete !== false || !page.cursor) return out;
+    cursor = page.cursor;
+  }
+}
+
 async function countFor(store: Store, inviterPerson: string): Promise<number> {
-  return (await store.list({ prefix: `refc:${inviterPerson}:`, limit: 1000 })).keys.length;
+  return (await listAll(store, `refc:${inviterPerson}:`)).length;
 }
 
 /**
@@ -317,7 +329,7 @@ export async function checkFriend(store: Store, chain: Chain, friend: string, no
   if (run.persons.has(person) || (await store.get(`refp:${person}`)) !== null) return done('already');
 
   const count = run.counts.get(inviterPerson) ?? (await countFor(store, inviterPerson));
-  if (count >= REFERRAL.maxFriends) return done('full');
+  if (REFERRAL.maxFriends !== null && count >= REFERRAL.maxFriends) return done('full');
   await store.put(`refp:${person}`, '1');
   await store.put(`refc:${inviterPerson}:${person}`, JSON.stringify({ friend, inviter: join.inviter, at: now }));
   run.persons.add(person);
@@ -505,7 +517,8 @@ export interface ReferralSummary {
   rewardG: number;
   /** G$ an invited friend gets once they count */
   welcomeG: number;
-  maxFriends: number;
+  /** Friends one person can be counted for; null when there is no limit */
+  maxFriends: number | null;
   /** G$ sent to this person */
   paidG: number;
   /** G$ earned and on its way */
@@ -528,9 +541,8 @@ export async function referralSummary(store: Store, chain: Chain, wallet: string
   let pendingG = 0;
   if (person) {
     friends = await countFor(store, person);
-    const rewards = await store.list({ prefix: `refpay:${person}:`, limit: 100 });
-    for (const k of rewards.keys) {
-      const raw = await store.get(k.name);
+    for (const name of await listAll(store, `refpay:${person}:`)) {
+      const raw = await store.get(name);
       if (!raw) continue;
       const r = JSON.parse(raw) as Reward;
       if (r.status === 'paid') paidG += r.g;

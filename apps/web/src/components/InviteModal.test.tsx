@@ -27,6 +27,13 @@ describe('InviteModal', () => {
     expect(screen.getByText(/used GoodCash before they opened your link do not count/)).toBeInTheDocument();
   });
 
+  it('shows no limit when there is none', async () => {
+    m.fetchReferralSummary.mockResolvedValue({ ...base, friends: 3, maxFriends: null });
+    render(<InviteModal wallet={W} onClose={() => undefined} />);
+    expect(await screen.findByText(/No limit on friends/)).toBeInTheDocument();
+    expect(screen.queryByText(/of 20/)).toBeNull();
+  });
+
   it('says each counted friend gets their own G$, and that adding ₦1,000 is enough', async () => {
     m.fetchReferralSummary.mockResolvedValue({ ...base, welcomeG: 1000 });
     render(<InviteModal wallet={W} onClose={() => undefined} />);

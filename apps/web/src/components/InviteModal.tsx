@@ -111,8 +111,9 @@ export const InviteModal: React.FC<{ wallet: string; onClose: () => void; onVote
             </div>
           )}
           <div style={{ marginBottom: 6 }}>
-            Friends who counted: <b>{info.friends}</b> of {info.maxFriends}
-            {info.friends >= info.maxFriends ? ' (the most in this round)' : ''}
+            Friends who counted: <b>{info.friends}</b>
+            {info.maxFriends !== null ? ` of ${info.maxFriends}` : ''}
+            {info.maxFriends !== null && info.friends >= info.maxFriends ? ' (the most in this round)' : ''}
           </div>
           {info.waiting > 0 && (
             <div style={{ marginBottom: 6 }}>
@@ -134,7 +135,7 @@ export const InviteModal: React.FC<{ wallet: string; onClose: () => void; onVote
       {failed && <div className="gc-sm" style={{ marginTop: 12 }}>We could not load your numbers right now. Your link still works.</div>}
       {info?.open && (
         <div className="gc-sm" style={{ marginTop: 12, opacity: 0.8 }}>
-          Up to {info.maxFriends} friends each. Rewards run until {new Date(info.endsAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} or
+          {info.maxFriends !== null ? `Up to ${info.maxFriends} friends each. ` : 'No limit on friends. '}Rewards run until {new Date(info.endsAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} or
           until the reward budget is used up.
         </div>
       )}

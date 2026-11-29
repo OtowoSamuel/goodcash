@@ -56,7 +56,8 @@ export interface ReferralSummary {
   rewardG: number;
   /** G$ the invited friend gets once they count (missing from an older server) */
   welcomeG?: number;
-  maxFriends: number;
+  /** null when there is no limit per person */
+  maxFriends: number | null;
   paidG: number;
   pendingG: number;
   /** False when this wallet is not verified with GoodDollar right now */

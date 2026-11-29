@@ -8,6 +8,7 @@ import {
   inviterFrom,
   buildJoinMessage,
   joinReferral,
+  newRunState,
   payRewards,
   REFERRAL,
   referralSummary,
@@ -203,17 +204,19 @@ describe('checking friends', () => {
     expect(kv.store.has(`refwait:${friend(1)}`)).toBe(false);
   });
 
-  it('creates one reward for every 2 friends, and stops at 20 friends', async () => {
+  it('creates one reward for every 2 friends, with no limit per person', async () => {
+    expect(REFERRAL.maxFriends).toBeNull();
     const { kv, chain } = setup();
-    for (let i = 1; i <= REFERRAL.maxFriends + 2; i++) await realFriend(kv, chain, friend(i));
-    for (let i = 1; i <= REFERRAL.maxFriends + 2; i++) await checkFriend(kvOf(kv), chain, friend(i), T0 + 3 * HOUR);
+    const n = 30;
+    for (let i = 1; i <= n; i++) await realFriend(kv, chain, friend(i));
+    const run = newRunState();
+    for (let i = 1; i <= n; i++) expect(await checkFriend(kvOf(kv), chain, friend(i), T0 + 3 * HOUR, run)).toBe('counted');
     const rewards = [...kv.store.keys()].filter((k) => k.startsWith(`refpay:${INVITER}:`));
-    expect(rewards.length).toBe(REFERRAL.maxFriends / REFERRAL.perFriends);
-    // every counted friend (20, not the 2 refused as full) has their own welcome gift
-    expect([...kv.store.keys()].filter((k) => k.startsWith('refpay:welcome:')).length).toBe(REFERRAL.maxFriends);
+    expect(rewards.length).toBe(n / REFERRAL.perFriends);
+    expect([...kv.store.keys()].filter((k) => k.startsWith('refpay:welcome:')).length).toBe(n);
     const first = JSON.parse(kv.store.get(`refpay:${INVITER}:1`)!) as Reward;
     expect(first).toMatchObject({ wallet: INVITER, g: REFERRAL.rewardG, status: 'pending' });
-    expect(kv.store.get('refpay-total')).toBe(String((REFERRAL.maxFriends / REFERRAL.perFriends) * REFERRAL.rewardG + REFERRAL.maxFriends * REFERRAL.welcomeG));
+    expect(kv.store.get('refpay-total')).toBe(String((n / REFERRAL.perFriends) * REFERRAL.rewardG + n * REFERRAL.welcomeG));
   });
 
   it('gives no reward for a single friend', async () => {

@@ -23,7 +23,7 @@ Written 24 November 2026 and changed on 29 November 2026 (a friend now counts on
 11. The inviter must be verified with GoodDollar. While they are not, their friends wait and are counted once they verify.
 12. Each person counts once, for one inviter, however many wallets they have. GoodDollar tells us which wallets belong to the same person.
 13. Nobody counts as their own friend, including with a second wallet.
-14. One person can be counted for at most 20 friends, which is 10 rewards (about ₦10,000).
+14. There is no limit on how many friends one person can bring (changed 29 November 2026; it was 20). The total budget and the daily cap are the only limits.
 15. The reward goes to the wallet whose link was used. A welcome gift goes to the friend's wallet that accepted.
 
 ## How payment works
@@ -45,7 +45,7 @@ Written 24 November 2026 and changed on 29 November 2026 (a friend now counts on
 
 ## Settings in the code
 
-- Reward size, welcome gift, friends per reward, friends per person, end date, budget and the 30-day wait: `REFERRAL` in `services/orders/src/referral.ts`.
+- Reward size, welcome gift, friends per reward, friends per person (null means no limit), end date, budget and the 30-day wait: `REFERRAL` in `services/orders/src/referral.ts`.
 - Paying on or off: `REFERRAL_PAY_ENABLED` in `services/orders/wrangler.toml` (`"true"` or `"false"`). Checking friends runs either way, so nothing is lost while paying is off.
 - Most G$ paid per day: `REFERRAL_DAILY_G` in `services/orders/wrangler.toml`.
 - The referral wallet's key: the Worker secret `REFERRAL_KEY`. Without it nothing is paid.
