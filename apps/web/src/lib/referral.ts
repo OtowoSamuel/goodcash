@@ -41,6 +41,9 @@ export function inviteLink(wallet: string): string {
   return `${SITE}/?ref=${wallet.toLowerCase()}`;
 }
 
+/** G$ an invited friend gets once they count. Same as REFERRAL.welcomeG in services/orders/src/referral.ts */
+export const WELCOME_G = 1000;
+
 export interface ReferralSummary {
   /** False once the campaign has ended or its budget is used up */
   open: boolean;
@@ -51,6 +54,8 @@ export interface ReferralSummary {
   friends: number;
   perFriends: number;
   rewardG: number;
+  /** G$ the invited friend gets once they count (missing from an older server) */
+  welcomeG?: number;
   maxFriends: number;
   paidG: number;
   pendingG: number;

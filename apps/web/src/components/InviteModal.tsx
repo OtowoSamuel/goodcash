@@ -69,6 +69,7 @@ export const InviteModal: React.FC<{ wallet: string; onClose: () => void; onVote
           <>
             <b>Bring {info.perFriends} friends, get {reward}.</b> For every {info.perFriends} friends who join with your link, we send you{' '}
             {g(info.rewardG)} automatically. You can cash it out to your bank. Nobody pays anything.
+            {info.welcomeG ? ` Each friend who counts gets ${g(info.welcomeG)} too.` : ''}
           </>
         ) : (
           <>
@@ -83,7 +84,7 @@ export const InviteModal: React.FC<{ wallet: string; onClose: () => void; onVote
           <ol style={{ paddingLeft: 18, margin: 0 }}>
             <li>open your link and connect their wallet in GoodCash,</li>
             <li>are verified with GoodDollar (already verified is fine), and</li>
-            <li>make their first cash out or top-up in GoodCash.</li>
+            <li>make their first cash out or top-up in GoodCash. Adding ₦1,000 is enough.</li>
           </ol>
           <div style={{ marginTop: 6 }}>
             Friends who used GoodCash before they opened your link do not count. Each person counts once.

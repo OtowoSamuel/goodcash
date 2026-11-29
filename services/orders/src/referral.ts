@@ -11,7 +11,8 @@
  *  4. The friend and the inviter are different people (GoodDollar ties all of a person's wallets to one main wallet).
  *  5. Each person counts once, for one inviter, and one inviter is counted for at most 20 friends.
  *
- * Every second counted friend earns the inviter one reward of REFERRAL.rewardG. Nobody pays anything in: rewards are
+ * Every counted friend gets a welcome gift of REFERRAL.welcomeG, and every second counted friend earns the inviter one
+ * reward of REFERRAL.rewardG. Nobody pays anything in: rewards are
  * paid by GoodCash from a separate referral wallet (secret REFERRAL_KEY) that the team tops up by hand. The payer
  * only ever spends what is already in that wallet, keeps a daily cap, and stops when the budget is used up.
  *
@@ -22,6 +23,7 @@
  *   refc:<inviterPerson>:<person>  -> { friend, inviter, at } a counted friend
  *   refp:<person>                  -> '1' this person has already been counted for someone
  *   refpay:<inviterPerson>:<n>     -> Reward, the n-th reward (n = 1..maxFriends/perFriends)
+ *   refpay:welcome:<person>        -> Reward, the counted friend's own welcome gift (n = 0, sent to the friend)
  *   refpay-total                   -> G$ committed to rewards so far
  *   refpay-day:<yyyy-mm-dd>        -> G$ paid that day
  */
@@ -42,12 +44,21 @@ export const REFERRAL = {
    * smallest cash out (about 5,000 G$) unless the G$ price falls by about a quarter.
    */
   rewardG: 6500,
+  /**
+   * G$ for the invited friend once they count (29 Nov 2026), sent to the wallet that joined. About ₦150, a thank-you on
+   * top of their first ₦1,000 top-up. Paid once per person, from the same budget.
+   */
+  welcomeG: 1000,
   /** Friends one person can be counted for: 20 friends, 10 rewards, about ₦10,000 */
   maxFriends: 20,
   /** A friend who joins after this moment does not count */
   endsAt: '2026-12-15T22:59:59Z', // 15 December 2026, 23:59 in Lagos
-  /** The most G$ the campaign will ever commit to rewards */
-  budgetG: 3_500_000,
+  /**
+   * The most G$ the campaign will ever commit to rewards (inviter rewards and welcome gifts together). Set to what is
+   * in the referral wallet: 500,000 G$ pays about 115 counted friends (4,250 G$ each). Raise it when the wallet is
+   * topped up.
+   */
+  budgetG: 500_000,
   /** How long a joined friend has to make their first cash out or top-up before they stop being checked */
   waitDays: 30,
 } as const;
@@ -96,7 +107,7 @@ export interface ReferralEnv {
 }
 
 export interface Reward {
-  wallet: string; // the inviter's wallet whose link was used: the reward is sent here
+  wallet: string; // where it is sent: the inviter wallet whose link was used, or the friend for a welcome gift
   person: string; // the inviter's main wallet (GoodDollar)
   n: number;
   g: number;
@@ -307,6 +318,16 @@ export async function checkFriend(store: Store, chain: Chain, friend: string, no
   run.persons.add(person);
   const newCount = count + 1;
   run.counts.set(inviterPerson, newCount);
+  // The friend's own welcome gift, once per person, while the budget allows
+  const welcomeKey = `refpay:welcome:${person}`;
+  const before = run.total ?? (await committedG(store));
+  if (!run.rewards.has(welcomeKey) && (await store.get(welcomeKey)) === null && before + REFERRAL.welcomeG <= REFERRAL.budgetG) {
+    const gift: Reward = { wallet: friend, person, n: 0, g: REFERRAL.welcomeG, at: now, status: 'pending' };
+    await store.put(welcomeKey, JSON.stringify(gift));
+    run.rewards.add(welcomeKey);
+    run.total = before + REFERRAL.welcomeG;
+    await store.put('refpay-total', String(run.total));
+  }
   if (newCount % REFERRAL.perFriends === 0) {
     const n = newCount / REFERRAL.perFriends;
     const key = `refpay:${inviterPerson}:${n}`;
@@ -477,6 +498,8 @@ export interface ReferralSummary {
   friends: number;
   perFriends: number;
   rewardG: number;
+  /** G$ an invited friend gets once they count */
+  welcomeG: number;
   maxFriends: number;
   /** G$ sent to this person */
   paidG: number;
@@ -516,6 +539,7 @@ export async function referralSummary(store: Store, chain: Chain, wallet: string
     friends,
     perFriends: REFERRAL.perFriends,
     rewardG: REFERRAL.rewardG,
+    welcomeG: REFERRAL.welcomeG,
     maxFriends: REFERRAL.maxFriends,
     paidG,
     pendingG,
