@@ -25,7 +25,7 @@ export const InviteAcceptCard: React.FC<{
       const provider = getWalletProvider();
       const out = accept ? await accept(wallet) : provider ? await acceptInvite(wallet, provider) : 'failed';
       if (out === 'joined' || out === 'already') {
-        setNote(`Invite accepted. Make your first cash out or top-up in GoodCash (adding ₦1,000 is enough) and you get G$ ${WELCOME_G.toLocaleString('en-US')}. Your friend gets a reward too. Support GoodCash by voting for us under More. It's free.`);
+        setNote(`Invite accepted. Verify with GoodDollar and claim your free G$ in GoodCash, and you get G$ ${WELCOME_G.toLocaleString('en-US')}. Your friend gets a reward too. Support GoodCash by voting for us under More. It's free.`);
       } else if (out === 'not_new') {
         setNote('This invite is for people new to GoodCash. You can still use everything in GoodCash as normal.');
       } else if (out === 'ended') {
@@ -49,7 +49,7 @@ export const InviteAcceptCard: React.FC<{
         <div className="gc-sm" style={{ marginTop: 2 }} aria-live="polite">
           {note ?? (
             <>
-              Accept the invite from <b>{short(ref)}</b> and get G$ {WELCOME_G.toLocaleString('en-US')} after your first cash out or top-up. Your wallet signs a free message. No money is sent.
+              Accept the invite from <b>{short(ref)}</b> and get G$ {WELCOME_G.toLocaleString('en-US')} once you verify with GoodDollar and claim your free G$. Your wallet signs a free message. No money is sent.
             </>
           )}
         </div>

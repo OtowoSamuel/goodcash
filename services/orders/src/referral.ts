@@ -2,12 +2,12 @@
  * Referral campaign (second version, 24 Nov 2026): bring 2 real new people, get about ₦1,000 in G$, automatically.
  *
  * How a friend counts (all checked here, from the chain and our own records, with no person in the loop). Rule changed
- * on 29 Nov 2026 to reward real GoodCash use instead of new GoodDollar sign-ups:
+ * on 29 Nov 2026: any GoodDollar-verified person counts once they claim their G$ after opening the link:
  *  1. The friend opened the inviter's link and then connected their wallet in GoodCash. The app tells the server
  *     (POST /referral/join). The first link a wallet joins with is the only one that counts.
  *  2. GoodDollar counts the friend as a verified person (verified before or after joining, both count).
- *  3. The friend's FIRST GoodCash cash out or top-up happened after they joined. Someone who already used GoodCash
- *     before opening the link does not count.
+ *  3. The friend claimed their free daily G$ after they joined (29 Nov 2026: claiming is enough; nobody has to cash
+ *     out or top up). Someone who already used GoodCash before opening the link cannot join.
  *  4. The friend and the inviter are different people (GoodDollar ties all of a person's wallets to one main wallet).
  *  5. Each person counts once, for one inviter, and one inviter is counted for at most 20 friends.
  *
@@ -45,8 +45,8 @@ export const REFERRAL = {
    */
   rewardG: 6500,
   /**
-   * G$ for the invited friend once they count (29 Nov 2026), sent to the wallet that joined. About ₦150, a thank-you on
-   * top of their first ₦1,000 top-up. Paid once per person, from the same budget.
+   * G$ for the invited friend once they count (29 Nov 2026), sent to the wallet that joined. About ₦150, a thank-you for
+   * joining. Paid once per person, from the same budget.
    */
   welcomeG: 1000,
   /** Friends one person can be counted for: 20 friends, 10 rewards, about ₦10,000 */
@@ -59,7 +59,7 @@ export const REFERRAL = {
    * topped up.
    */
   budgetG: 500_000,
-  /** How long a joined friend has to make their first cash out or top-up before they stop being checked */
+  /** How long a joined friend has to verify and claim before they stop being checked */
   waitDays: 30,
 } as const;
 
@@ -137,6 +137,8 @@ export interface Chain {
   personOf(wallet: string): Promise<string | null>;
   /** When this wallet first used GoodCash (its first cash out or counted top-up), in ms; null when never */
   firstUseAt(wallet: string): Promise<number | null>;
+  /** When this wallet last claimed its daily G$ from GoodDollar, in ms; 0 when never */
+  lastClaimedAt(wallet: string): Promise<number>;
   /** True when `signature` is this wallet's signature of `message` (normal wallets and smart wallets) */
   verifySignature(wallet: string, message: string, signature: string): Promise<boolean>;
 }
@@ -171,6 +173,9 @@ export function liveChain(env: Pick<ReferralEnv, 'CELO_RPC_URL' | 'ORDER_STORE' 
       const main = String(await call(GOODDOLLAR_IDENTITY, 'connectedAccounts', me)).toLowerCase();
       if (main !== ZERO && (await status(main)) === 1) return main;
       return null;
+    },
+    async lastClaimedAt(wallet) {
+      return Number((await call(GOODDOLLAR_UBI, 'lastClaimed', wallet)) as bigint) * 1000;
     },
     async firstUseAt(wallet) {
       const me = wallet.toLowerCase();
@@ -302,9 +307,9 @@ export async function checkFriend(store: Store, chain: Chain, friend: string, no
 
   const person = await chain.personOf(friend);
   if (!person) return 'waiting'; // not verified yet
-  const firstUse = await chain.firstUseAt(friend);
-  if (firstUse === null) return 'waiting'; // verified, no cash out or top-up yet
-  if (firstUse <= join.at) return done('not_new'); // used GoodCash before opening the link
+  // Claimed their free daily G$ after accepting the invite (the Claim button in GoodCash, or anywhere)
+  const claimed = Math.max(await chain.lastClaimedAt(friend), person === friend ? 0 : await chain.lastClaimedAt(person));
+  if (claimed <= join.at) return 'waiting';
 
   const inviterPerson = await chain.personOf(join.inviter);
   if (!inviterPerson) return 'waiting'; // the inviter has to be verified to be counted; checked again later

@@ -1,6 +1,6 @@
 # GoodCash Referral Campaign: Rules
 
-Written 24 November 2026 and changed on 29 November 2026 (a friend now counts by using GoodCash, not by being new to GoodDollar; each counted friend gets a G$ 1,000 welcome gift; the budget is G$ 500,000), replacing the 19 November version (a first top-up of ₦2,000 earned a bonus; nobody ever qualified, so no reward was owed when it was replaced). These match what the code does (`services/orders/src/referral.ts`). If you change a rule in the code, change it here too.
+Written 24 November 2026 and changed on 29 November 2026 (a friend now counts once they are GoodDollar-verified, old or new, and claim their free G$ after opening the link, with no cash out or top-up needed; each counted friend gets a G$ 1,000 welcome gift; the budget is G$ 500,000), replacing the 19 November version (a first top-up of ₦2,000 earned a bonus; nobody ever qualified, so no reward was owed when it was replaced). These match what the code does (`services/orders/src/referral.ts`). If you change a rule in the code, change it here too.
 
 ## The reward
 
@@ -12,11 +12,11 @@ Written 24 November 2026 and changed on 29 November 2026 (a friend now counts by
 
 ## How a friend counts
 
-6. The friend opens the inviter's link, connects their wallet in GoodCash on the same phone or browser, and taps Accept. Their wallet signs a free message naming the inviter, so nobody can sign up someone else's wallet under their link. They must accept before their first cash out or top-up.
+6. The friend opens the inviter's link, connects their wallet in GoodCash on the same phone or browser, and taps Accept. Their wallet signs a free message naming the inviter, so nobody can sign up someone else's wallet under their link. They must accept before they first cash out or top up in GoodCash.
 7. The friend is verified with GoodDollar. Already verified is fine, and so is verifying after opening the link. GoodDollar's first verification lasts only 3 days; someone whose verification has run out still counts.
-8. The friend makes their first GoodCash cash out or first top-up after opening the link, from the wallet that accepted. Someone who used GoodCash before opening the link does not count.
+8. The friend claims their free daily G$ after opening the link (the Claim button in GoodCash). Nobody has to cash out or top up. Someone who used GoodCash before opening the link cannot accept an invite.
 9. If a person opens several links, only the first one they connect with counts.
-10. A friend has 30 days from connecting to make that first cash out or top-up.
+10. A friend has 30 days from connecting to verify and claim.
 
 ## Who is paid
 

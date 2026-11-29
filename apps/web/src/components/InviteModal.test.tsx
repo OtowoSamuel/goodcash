@@ -23,7 +23,7 @@ describe('InviteModal', () => {
     render(<InviteModal wallet={W} onClose={() => undefined} />);
     expect(await screen.findByText(/Bring 2 friends, get G\$ 6,500 \(about ₦[\d,]+\)/)).toBeInTheDocument();
     expect(screen.getByText(/Nobody pays anything/)).toBeInTheDocument();
-    expect(screen.getByText(/make their first cash out or top-up in GoodCash/)).toBeInTheDocument();
+    expect(screen.getByText(/claim their free G\$ in GoodCash/)).toBeInTheDocument();
     expect(screen.getByText(/used GoodCash before they opened your link do not count/)).toBeInTheDocument();
   });
 
@@ -31,7 +31,7 @@ describe('InviteModal', () => {
     m.fetchReferralSummary.mockResolvedValue({ ...base, welcomeG: 1000 });
     render(<InviteModal wallet={W} onClose={() => undefined} />);
     expect(await screen.findByText(/Each friend who counts gets G\$ 1,000 too/)).toBeInTheDocument();
-    expect(screen.getByText(/Adding ₦1,000 is enough/)).toBeInTheDocument();
+    
     expect(screen.getByText(/Support GoodCash by voting for us, and ask your friends to vote too/)).toBeInTheDocument();
   });
 
@@ -39,7 +39,7 @@ describe('InviteModal', () => {
     m.fetchReferralSummary.mockResolvedValue({ ...base, waiting: 3, friends: 4, paidG: 6500, pendingG: 6500 });
     render(<InviteModal wallet={W} onClose={() => undefined} />);
     expect(await screen.findByText('4')).toBeInTheDocument();
-    expect(screen.getByText(/Joined, still to cash out or top up/)).toBeInTheDocument();
+    expect(screen.getByText(/Joined, still to verify and claim/)).toBeInTheDocument();
     expect(screen.getByText(/Sent to your wallet/)).toBeInTheDocument();
     expect(screen.getByText(/On its way/)).toBeInTheDocument();
   });
