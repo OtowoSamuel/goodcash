@@ -14,7 +14,7 @@ Written 24 November 2026 and changed on 29 November 2026 (a friend now counts on
 
 6. The friend opens the inviter's link, connects their wallet in GoodCash on the same phone or browser, and taps Accept. Their wallet signs a free message naming the inviter, so nobody can sign up someone else's wallet under their link. They must accept before they first cash out or top up in GoodCash.
 7. The friend is verified with GoodDollar. Already verified is fine, and so is verifying after opening the link. GoodDollar's first verification lasts only 3 days; someone whose verification has run out still counts.
-8. The friend claims their free daily G$ after opening the link (the Claim button in GoodCash). Nobody has to cash out or top up. Someone who used GoodCash before opening the link cannot accept an invite.
+8. The friend claims their free daily G$ after opening the link (the Claim button in GoodCash). Nobody has to cash out or top up. Someone who used GoodCash before opening the link cannot accept an invite, and does not count either if they join with a fresh wallet tied to their main GoodDollar wallet.
 9. If a person opens several links, only the first one they connect with counts.
 10. A friend has 30 days from connecting to verify and claim.
 
@@ -23,7 +23,7 @@ Written 24 November 2026 and changed on 29 November 2026 (a friend now counts on
 11. The inviter must be verified with GoodDollar. While they are not, their friends wait and are counted once they verify.
 12. Each person counts once, for one inviter, however many wallets they have. GoodDollar tells us which wallets belong to the same person.
 13. Nobody counts as their own friend, including with a second wallet.
-14. There is no limit on how many friends one person can bring (changed 29 November 2026; it was 20). The total budget and the daily cap are the only limits.
+14. There is no limit on how many friends one person can bring (changed 29 November 2026; it was 20). The total budget and the daily cap are the only limits. The first 10 rewards of each inviter (20 friends) are paid automatically; later ones still count but wait for the team to check the friends look real, then are paid.
 15. The reward goes to the wallet whose link was used. A welcome gift goes to the friend's wallet that accepted.
 
 ## How payment works
@@ -57,4 +57,4 @@ Written 24 November 2026 and changed on 29 November 2026 (a friend now counts on
 3. Set `REFERRAL_PAY_ENABLED = "true"` and deploy.
 4. Each week, send that wallet the G$ you want to spend that week from the GoodCash voting wallet. The referral wallet can only spend what is in it, and pauses by itself when it runs low.
 
-A failed payment shows as `status: "check"` in the reward record (`refpay:<inviter person>:<n>`, or `refpay:welcome:<person>` for a welcome gift, in ORDER_STORE). Look up the inviter's wallet on the chain before paying it by hand, then set the record's status to `"paid"`.
+A held reward shows as `status: "review"`; set it to `"pending"` once the friends look real and it is paid on the next run. A failed payment shows as `status: "check"` in the reward record (`refpay:<inviter person>:<n>`, or `refpay:welcome:<person>` for a welcome gift, in ORDER_STORE). Look up the inviter's wallet on the chain before paying it by hand, then set the record's status to `"paid"`.

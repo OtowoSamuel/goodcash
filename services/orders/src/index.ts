@@ -3097,7 +3097,7 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   }
 
   // GET /referral/stats - the referral campaign at a glance for the team's dashboard (totals, shortened wallets)
-  if (m === 'GET' && pathname === '/referral/stats') return handleReferralStats(env.ORDER_STORE, liveChain(env));
+  if (m === 'GET' && pathname === '/referral/stats') return handleReferralStats(env as ReferralEnv, liveChain(env));
 
   // POST /claim/gas { wallet } - a verified person short of CELO asks GoodDollar's faucet for the claim's network fee
   if (m === 'POST' && pathname === '/claim/gas') {

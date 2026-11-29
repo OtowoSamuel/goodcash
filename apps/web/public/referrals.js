@@ -81,6 +81,7 @@
       ['Sent', g(s.paidG)],
       ['On its way', g(s.onItsWayG)],
       ['Needs a look', s.needsCheckG ? g(s.needsCheckG) : null],
+      ['Held for review', s.reviewG ? g(s.reviewG) : null],
       ['Rewards to inviters', nf.format(s.rewards.inviter.made) + ' (' + nf.format(s.rewards.inviter.paid) + ' sent)'],
       ['Welcome gifts to friends', nf.format(s.rewards.welcome.made) + ' (' + nf.format(s.rewards.welcome.paid) + ' sent)'],
       ['Promised so far', g(s.committedG)],
@@ -90,6 +91,24 @@
       if (it[1] === null) return;
       var d = el('div'); d.appendChild(el('dt', '', it[0])); d.appendChild(el('dd', '', it[1])); dl.appendChild(d);
     });
+
+    var w = s.wallet, wl = $('r-wallet');
+    if (!w) {
+      wl.appendChild(el('p', 'def', 'The referral wallet is not set up, so nothing can be paid.'));
+    } else {
+      var row = function (k, v) { var d = el('div'); d.appendChild(el('dt', '', k)); d.appendChild(v); wl.appendChild(d); };
+      var a = el('a', '', w.address.slice(0, 6) + '…' + w.address.slice(-4) + ' ↗');
+      a.href = 'https://celo.blockscout.com/address/' + w.address; a.rel = 'noopener noreferrer'; a.target = '_blank';
+      var dd = el('dd'); dd.appendChild(a); row('Address', dd);
+      row('G$ in the wallet', el('dd', '', w.g < 0 ? 'could not read' : g(w.g)));
+      row('CELO for network fees', el('dd', '', w.celo < 0 ? 'could not read' : w.celo.toFixed(2)));
+      if (w.g >= 0) row('Enough for about', el('dd', '', nf.format(Math.floor(Math.max(0, w.g - s.onItsWayG) / ((s.rewardG / s.perFriends) + s.welcomeG))) + ' more friends'));
+      var warn = [];
+      if (w.g >= 0 && w.g < s.onItsWayG) warn.push('The wallet holds less G$ than is on its way. Payments wait until it is topped up.');
+      if (w.celo >= 0 && w.celo < 0.1) warn.push('Low on CELO for network fees. Add about 0.5 CELO.');
+      if (warn.length) { var e = el('div', 'err', warn.join(' ')); wl.parentNode.appendChild(e); }
+    }
+    if (s.partial) $('funnel-note').textContent += ' The campaign is large, so some details are read in part: totals are right, day-by-day and top inviters may miss some.';
 
     var list = $('top');
     if (!s.top.length) list.appendChild(el('p', 'def', 'Nobody has brought a friend yet.'));

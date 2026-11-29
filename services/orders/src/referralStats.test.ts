@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildReferralStats } from './referralStats';
+import { buildReferralStats, handleReferralStats } from './referralStats';
 import { REFERRAL, type Store } from './referral';
 
 /** In-memory storage with paging like Cloudflare's */
@@ -59,5 +59,27 @@ describe('referral dashboard numbers', () => {
     expect(s.funnel.joined).toBe(0);
     expect(s.top).toEqual([]);
     expect(s.open).toBe(true);
+  });
+
+  it('reads in part and says so when there are more records than one build may read', async () => {
+    const rows: Record<string, string> = {};
+    for (let i = 1; i <= 700; i++) rows[`refj:${W(1000 + i)}`] = JSON.stringify({ inviter: A, at: NOW });
+    const s = await buildReferralStats(store(rows), { personOf: async () => null, lastClaimedAt: async () => 0 }, NOW);
+    expect(s.partial).toBe(true);
+    expect(s.funnel.joined).toBe(700); // counts come from the key list, so they stay right
+  });
+
+  it('serves one saved copy to everyone for 5 minutes instead of re-reading', async () => {
+    const st = store({ [`refj:${W(11)}`]: JSON.stringify({ inviter: A, at: NOW }) });
+    let reads = 0;
+    const chain = { personOf: async () => { reads++; return null; }, lastClaimedAt: async () => 0 };
+    const env = { ORDER_STORE: st } as never;
+    const first = await (await handleReferralStats(env, chain, NOW)).json();
+    await st.put(`refj:${W(12)}`, JSON.stringify({ inviter: A, at: NOW }));
+    const second = await (await handleReferralStats(env, chain, NOW + 60_000)).json();
+    expect(second).toEqual(first); // still the saved copy
+    const later = (await (await handleReferralStats(env, chain, NOW + 6 * 60_000)).json()) as { funnel: { joined: number } };
+    expect(later.funnel.joined).toBe(2);
+    expect((first as { wallet: unknown }).wallet).toBeNull(); // no referral key in tests
   });
 });

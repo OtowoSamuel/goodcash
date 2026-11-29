@@ -24,6 +24,7 @@
  *   refp:<person>                  -> '1' this person has already been counted for someone
  *   refpay:<inviterPerson>:<n>     -> Reward, the n-th reward (n = 1, 2, 3, ...)
  *   refpay:welcome:<person>        -> Reward, the counted friend's own welcome gift (n = 0, sent to the friend)
+ *   (a reward with status 'review' is held for a person; setting it to 'pending' lets it be paid)
  *   refpay-total                   -> G$ committed to rewards so far
  *   refpay-day:<yyyy-mm-dd>        -> G$ paid that day
  */
@@ -51,6 +52,12 @@ export const REFERRAL = {
   welcomeG: 1000,
   /** Friends one person can be counted for: 20 friends, 10 rewards, about ₦10,000 */
   maxFriends: null as number | null, // 29 Nov 2026: no limit per person; the budget and the daily cap are the limits
+  /**
+   * Rewards one inviter is paid automatically (10 rewards = 20 friends). Later rewards still count and are kept, but
+   * wait with status 'review' until a person checks the friends look real (rented GoodDollar accounts are the risk
+   * once there is no limit) and sets them to 'pending'.
+   */
+  autoPayRewards: 10,
   /** A friend who joins after this moment does not count */
   endsAt: '2026-12-15T22:59:59Z', // 15 December 2026, 23:59 in Lagos
   /**
@@ -112,7 +119,7 @@ export interface Reward {
   n: number;
   g: number;
   at: number;
-  status: 'pending' | 'sending' | 'paid' | 'check';
+  status: 'pending' | 'review' | 'sending' | 'paid' | 'check';
   hash?: string;
   paidAt?: number;
   /** Set once the payment's receipt shows it went through */
@@ -322,6 +329,11 @@ export async function checkFriend(store: Store, chain: Chain, friend: string, no
   // Claimed their free daily G$ after accepting the invite (the Claim button in GoodCash, or anywhere)
   const claimed = Math.max(await chain.lastClaimedAt(friend), person === friend ? 0 : await chain.lastClaimedAt(person));
   if (claimed <= join.at) return 'waiting';
+  // Someone who used GoodCash before is not new, even when they join with a fresh wallet tied to their main one
+  if (person !== friend) {
+    const used = await chain.firstUseAt(person);
+    if (used !== null && used <= join.at) return done('not_new');
+  }
 
   const inviterPerson = await chain.personOf(join.inviter);
   if (!inviterPerson) return 'waiting'; // the inviter has to be verified to be counted; checked again later
@@ -350,7 +362,7 @@ export async function checkFriend(store: Store, chain: Chain, friend: string, no
     const key = `refpay:${inviterPerson}:${n}`;
     const total = run.total ?? (await committedG(store));
     if (!run.rewards.has(key) && (await store.get(key)) === null && total + REFERRAL.rewardG <= REFERRAL.budgetG) {
-      const reward: Reward = { wallet: join.inviter, person: inviterPerson, n, g: REFERRAL.rewardG, at: now, status: 'pending' };
+      const reward: Reward = { wallet: join.inviter, person: inviterPerson, n, g: REFERRAL.rewardG, at: now, status: n > REFERRAL.autoPayRewards ? 'review' : 'pending' };
       await store.put(key, JSON.stringify(reward));
       run.rewards.add(key);
       run.total = total + REFERRAL.rewardG;

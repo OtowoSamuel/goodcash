@@ -174,6 +174,36 @@ describe('checking friends', () => {
     expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + 3 * HOUR)).toBe('counted');
   });
 
+  it('does not count an existing GoodCash user who joins with a fresh wallet tied to their main one', async () => {
+    const { kv, chain } = setup();
+    const main = '0x4444444444444444444444444444444444444444';
+    chain.verify(main, T0 - 500 * HOUR);
+    chain.usedAt.set(main, T0 - 100 * HOUR); // the main wallet cashed out with GoodCash long ago
+    expect(await join(kv, chain, friend(1), INVITER, T0)).toEqual({ ok: true }); // the fresh wallet has never used GoodCash
+    chain.person.set(friend(1), main);
+    chain.claimedAt.set(main, T0 + 2 * HOUR);
+    expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + 3 * HOUR)).toBe('not_new');
+    expect(kv.store.get(`refpay:welcome:${main}`)).toBeUndefined();
+  });
+
+  it('pays the first 10 rewards of an inviter automatically and holds later ones for a person to check', async () => {
+    const { kv, chain } = setup();
+    const n = 2 * (REFERRAL.autoPayRewards + 2);
+    for (let i = 1; i <= n; i++) await realFriend(kv, chain, friend(i));
+    const run = newRunState();
+    for (let i = 1; i <= n; i++) await checkFriend(kvOf(kv), chain, friend(i), T0 + 3 * HOUR, run);
+    const status = (k: number) => (JSON.parse(kv.store.get(`refpay:${INVITER}:${k}`)!) as Reward).status;
+    expect(status(REFERRAL.autoPayRewards)).toBe('pending');
+    expect(status(REFERRAL.autoPayRewards + 1)).toBe('review');
+    expect(status(REFERRAL.autoPayRewards + 2)).toBe('review');
+    // held rewards are never sent by the payer
+    for (const k of [...kv.store.keys()]) if (k.startsWith('refpay:welcome:')) kv.store.delete(k);
+    const payer = new FakePayer();
+    const env = { ORDER_STORE: kvOf(kv), REFERRAL_PAY_ENABLED: 'true', REFERRAL_DAILY_G: '10000000' };
+    for (let r = 0; r < 5; r++) await payRewards(env, payer, T0 + r);
+    expect(payer.sent.length).toBe(REFERRAL.autoPayRewards);
+  });
+
   it('refuses a friend who is the inviter with another wallet', async () => {
     const { kv, chain } = setup();
     await join(kv, chain, friend(1), INVITER, T0);
