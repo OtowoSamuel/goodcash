@@ -115,6 +115,8 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [idType, setIdType] = useState<'BVN' | 'NIN'>('BVN');
   const [idNumber, setIdNumber] = useState('');
+  /** The BVN or NIN is hidden as it is typed (people often type it with someone beside them, or on a shared screen) */
+  const [showId, setShowId] = useState(false);
   const [birthDate, setBirthDate] = useState('');
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -451,7 +453,33 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
               <button key={t} type="button" onClick={() => setIdType(t)} className={`gc-pill gc-hit ${idType === t ? 'gc-pill--on' : ''}`}>{t}</button>
             ))}
           </div>
-          <input className={INPUT} inputMode="numeric" maxLength={11} value={idNumber} onChange={(e) => setIdNumber(e.target.value.replace(/\D/g, ''))} placeholder={`11-digit ${idType}`} aria-label="ID number" autoComplete="off" />
+          <div style={{ position: 'relative' }}>
+            <input
+              className={INPUT}
+              type={showId ? 'text' : 'password'}
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={11}
+              value={idNumber}
+              onChange={(e) => setIdNumber(e.target.value.replace(/\D/g, ''))}
+              placeholder={`11-digit ${idType}`}
+              aria-label="ID number"
+              autoComplete="off"
+              data-1p-ignore
+              data-lpignore="true"
+              style={{ paddingRight: 72 }}
+            />
+            <button
+              type="button"
+              className="gc-hit"
+              onClick={() => setShowId((v) => !v)}
+              aria-label={showId ? `Hide ${idType}` : `Show ${idType}`}
+              aria-pressed={showId}
+              style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', minHeight: 44, minWidth: 56, padding: '0 10px', background: 'none', border: 0, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer' }}
+            >
+              {showId ? 'Hide' : 'Show'}
+            </button>
+          </div>
         </Field>
         <IdPrivacyNote idType={idType} />
       </>
