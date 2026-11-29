@@ -456,7 +456,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
           <div style={{ position: 'relative' }}>
             <input
               className={INPUT}
-              type={showId ? 'text' : 'password'}
+              type="text"
               inputMode="numeric"
               pattern="[0-9]*"
               maxLength={11}
@@ -467,7 +467,8 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
               autoComplete="off"
               data-1p-ignore
               data-lpignore="true"
-              style={{ paddingRight: 72 }}
+              // Dots drawn by the browser, not a password field: a password field makes Chrome offer to save the BVN
+              style={{ paddingRight: 72, WebkitTextSecurity: showId ? 'none' : 'disc' } as React.CSSProperties}
             />
             <button
               type="button"

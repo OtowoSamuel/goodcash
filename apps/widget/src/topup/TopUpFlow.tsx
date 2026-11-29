@@ -380,7 +380,7 @@ export function TopUpFlow({ client, theme, wallet, provider, apiBase, defaultNai
               ))}
             </div>
             <div style={{ position: 'relative' }}>
-              <input id="gcw-id" className="gcw-input" type={showId ? 'text' : 'password'} inputMode="numeric" pattern="[0-9]*" autoComplete="off" data-1p-ignore data-lpignore="true" maxLength={11} value={idNumber} onChange={(e) => setIdNumber(e.target.value.replace(/\D/g, ''))} placeholder="11 digits" style={{ paddingRight: 72 }} />
+              <input id="gcw-id" className="gcw-input" type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" data-1p-ignore data-lpignore="true" maxLength={11} value={idNumber} onChange={(e) => setIdNumber(e.target.value.replace(/\D/g, ''))} placeholder="11 digits" style={{ paddingRight: 72, WebkitTextSecurity: showId ? 'none' : 'disc' } as React.CSSProperties} />
               <button type="button" onClick={() => setShowId((v) => !v)} aria-label={showId ? 'Hide ID number' : 'Show ID number'} aria-pressed={showId} style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', minHeight: 44, minWidth: 56, padding: '0 10px', background: 'none', border: 0, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', color: 'inherit' }}>
                 {showId ? 'Hide' : 'Show'}
               </button>
