@@ -22,7 +22,7 @@ import { claimLock } from './lock';
 import { askClaimGas } from './claimGas';
 import { checkWaitingFriends, inviterFrom, isWallet, joinReferral, liveChain, payRewards, referralSummary, type ReferralEnv } from './referral';
 import { parseRegisterBody, registerWithFlowState } from './vote';
-import { giveVoteFee, tankStatus, type TankEnv } from './voteTank';
+import { giveVoteFee, tankStatusInfo, tankStatus, type TankEnv } from './voteTank';
 
 // The lock service (a Durable Object class) must be exported from the worker's entry file
 export { KeyLock } from './lock';
@@ -3061,7 +3061,7 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   }
 
   // Read-only endpoints share a looser limit (many people sit behind one phone-network address)
-  if (m === 'GET' && (pathname === '/rates' || pathname === '/onramp/quote' || /^\/(institutions|orders|swaps\/0x)/i.test(pathname) || pathname === '/stats' || pathname === '/referral/me' || pathname === '/referral/stats' || pathname === '/verified')) {
+  if (m === 'GET' && (pathname === '/rates' || pathname === '/onramp/quote' || /^\/(institutions|orders|swaps\/0x)/i.test(pathname) || pathname === '/stats' || pathname === '/referral/me' || pathname === '/referral/stats' || pathname === '/vote/tank/status' || pathname === '/verified')) {
     const limited = await checkRateLimit(request, env, 'read', 'read');
     if (limited) return limited;
   }
@@ -3145,6 +3145,9 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   }
 
   // POST /vote/tank - give a verified person's wallet the small network fee for their vote (see voteTank.ts)
+  // GET /vote/tank/status - can the vote fee tank give fees right now; its public address and CELO (read-only)
+  if (m === 'GET' && pathname === '/vote/tank/status') return json(await tankStatusInfo(env as TankEnv));
+
   if (m === 'POST' && pathname === '/vote/tank') {
     const limited = await checkRateLimit(request, env, 'vote-tank', 'strict');
     if (limited) return limited;

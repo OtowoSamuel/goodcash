@@ -185,3 +185,37 @@ export async function giveVoteFee(env: TankEnv, input: TankInput, deps: TankDeps
 
 /** The status a result should answer with: normal answers are 200, a fault is 502, busy is 503. */
 export const tankStatus = (r: TankResult): number => (r.ok ? 200 : r.reason === 'error' ? 502 : r.reason === 'busy' ? 503 : r.reason === 'bad_signature' ? 400 : 200);
+
+/** GET /vote/tank/status: whether the tank can give fees right now, its public address and CELO (read-only, no secrets). */
+export async function tankStatusInfo(env: TankEnv, deps: TankDeps | null = liveDeps(env)): Promise<{
+  on: boolean;
+  keySet: boolean;
+  address: string | null;
+  celo: number | null;
+  reserveCelo: number;
+  perVoteCelo: number;
+  dailyCap: number;
+  usedToday: number;
+  votersLeft: number | null;
+}> {
+  const reserve = celoToWei(env.VOTE_TANK_RESERVE_CELO, DEFAULT_RESERVE_CELO);
+  const per = celoToWei(env.VOTE_TANK_CELO, DEFAULT_TARGET_CELO);
+  const capRaw = Number(env.VOTE_TANK_DAILY_CAP ?? DEFAULT_DAILY_CAP);
+  const dailyCap = Number.isFinite(capRaw) && capRaw > 0 ? capRaw : DEFAULT_DAILY_CAP;
+  const usedToday = Number((await env.ORDER_STORE.get(`votetank:day:${new Date().toISOString().slice(0, 10)}`).catch(() => null)) ?? '0') || 0;
+  let celo: bigint | null = null;
+  if (deps) celo = await balanceOf(deps, deps.tank.address).catch(() => null);
+  return {
+    on: env.VOTE_TANK_ENABLED === 'true' && deps !== null,
+    keySet: deps !== null,
+    address: deps ? deps.tank.address : null,
+    celo: celo === null ? null : toCelo(celo),
+    reserveCelo: toCelo(reserve),
+    perVoteCelo: toCelo(per),
+    dailyCap,
+    usedToday,
+    // A top-up fills a voter to perVoteCelo, so it costs at most that much
+    votersLeft: celo === null ? null : celo > reserve ? Number((celo - reserve) / per) : 0,
+  };
+}
+

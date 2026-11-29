@@ -4,7 +4,7 @@ import worker from './index.js';
 import type { Env } from './index.js';
 import { fakeLockNamespace } from './lock.fake';
 import { buildClaimMessage, VOTE_CHAIN_ID, VOTE_COUNCIL } from './vote';
-import { buildTankMessage, giveVoteFee, tankStatus, type TankDeps, type TankEnv } from './voteTank';
+import { buildTankMessage, giveVoteFee, tankStatus, tankStatusInfo, type TankDeps, type TankEnv } from './voteTank';
 
 // A throwaway key made up for these tests. It has never held anything.
 const PERSON_KEY = '0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d';
@@ -189,3 +189,17 @@ describe('POST /vote/tank', () => {
     expect(notJson.status).toBe(400);
   });
 });
+
+describe('tankStatusInfo', () => {
+  it('says the tank is on, with its public address, CELO and how many voters it can still help', async () => {
+    const s = setup({ env: { VOTE_TANK_CELO: '0.25', VOTE_TANK_RESERVE_CELO: '0.3' } });
+    const info = await tankStatusInfo(s.env, s.deps);
+    expect(info).toMatchObject({ on: true, keySet: true, address: TANK, celo: 5, reserveCelo: 0.3, perVoteCelo: 0.25 });
+    expect(info.votersLeft).toBe(18); // (5 - 0.3) / 0.25
+  });
+  it('says off, and shows no address, when the key is not usable', async () => {
+    const s = setup();
+    expect(await tankStatusInfo(s.env, null)).toMatchObject({ on: false, keySet: false, address: null, celo: null });
+  });
+});
+
