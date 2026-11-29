@@ -90,7 +90,7 @@ export const InviteModal: React.FC<{ wallet: string; onClose: () => void; onVote
             Friends who used GoodCash before they opened your link do not count. Each person counts once.
           </div>
           <div style={{ marginTop: 6 }}>
-            Not needed, but it helps: ask your friends to vote for GoodCash too (More, then Vote for GoodCash). It's free.
+            Support GoodCash by voting for us, and ask your friends to vote too (More, then Vote for GoodCash). It's free.
           </div>
         </div>
       )}

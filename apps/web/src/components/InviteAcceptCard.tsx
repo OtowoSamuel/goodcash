@@ -25,7 +25,7 @@ export const InviteAcceptCard: React.FC<{
       const provider = getWalletProvider();
       const out = accept ? await accept(wallet) : provider ? await acceptInvite(wallet, provider) : 'failed';
       if (out === 'joined' || out === 'already') {
-        setNote(`Invite accepted. Make your first cash out or top-up in GoodCash (adding ₦1,000 is enough) and you get G$ ${WELCOME_G.toLocaleString('en-US')}. Your friend gets a reward too. If you like GoodCash, you can also vote for it under More. It's free.`);
+        setNote(`Invite accepted. Make your first cash out or top-up in GoodCash (adding ₦1,000 is enough) and you get G$ ${WELCOME_G.toLocaleString('en-US')}. Your friend gets a reward too. Support GoodCash by voting for us under More. It's free.`);
       } else if (out === 'not_new') {
         setNote('This invite is for people new to GoodCash. You can still use everything in GoodCash as normal.');
       } else if (out === 'ended') {
