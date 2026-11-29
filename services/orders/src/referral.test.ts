@@ -186,22 +186,14 @@ describe('checking friends', () => {
     expect(kv.store.get(`refpay:welcome:${main}`)).toBeUndefined();
   });
 
-  it('pays the first 10 rewards of an inviter automatically and holds later ones for a person to check', async () => {
+  it('pays every reward automatically, with nothing held, however many friends an inviter brings', async () => {
+    expect(REFERRAL.autoPayRewards).toBeNull();
     const { kv, chain } = setup();
-    const n = 2 * (REFERRAL.autoPayRewards + 2);
+    const n = 24;
     for (let i = 1; i <= n; i++) await realFriend(kv, chain, friend(i));
     const run = newRunState();
     for (let i = 1; i <= n; i++) await checkFriend(kvOf(kv), chain, friend(i), T0 + 3 * HOUR, run);
-    const status = (k: number) => (JSON.parse(kv.store.get(`refpay:${INVITER}:${k}`)!) as Reward).status;
-    expect(status(REFERRAL.autoPayRewards)).toBe('pending');
-    expect(status(REFERRAL.autoPayRewards + 1)).toBe('review');
-    expect(status(REFERRAL.autoPayRewards + 2)).toBe('review');
-    // held rewards are never sent by the payer
-    for (const k of [...kv.store.keys()]) if (k.startsWith('refpay:welcome:')) kv.store.delete(k);
-    const payer = new FakePayer();
-    const env = { ORDER_STORE: kvOf(kv), REFERRAL_PAY_ENABLED: 'true', REFERRAL_DAILY_G: '10000000' };
-    for (let r = 0; r < 5; r++) await payRewards(env, payer, T0 + r);
-    expect(payer.sent.length).toBe(REFERRAL.autoPayRewards);
+    for (let k = 1; k <= n / 2; k++) expect((JSON.parse(kv.store.get(`refpay:${INVITER}:${k}`)!) as Reward).status).toBe('pending');
   });
 
   it('refuses a friend who is the inviter with another wallet', async () => {

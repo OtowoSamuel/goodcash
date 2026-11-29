@@ -53,11 +53,10 @@ export const REFERRAL = {
   /** Friends one person can be counted for: 20 friends, 10 rewards, about ₦10,000 */
   maxFriends: null as number | null, // 29 Nov 2026: no limit per person; the budget and the daily cap are the limits
   /**
-   * Rewards one inviter is paid automatically (10 rewards = 20 friends). Later rewards still count and are kept, but
-   * wait with status 'review' until a person checks the friends look real (rented GoodDollar accounts are the risk
-   * once there is no limit) and sets them to 'pending'.
+   * Rewards one inviter is paid automatically before later ones wait with status 'review' for a person to check.
+   * null = every reward is paid automatically (the founder's choice, 29 Nov 2026: people matter more than the budget).
    */
-  autoPayRewards: 10,
+  autoPayRewards: null as number | null,
   /** A friend who joins after this moment does not count */
   endsAt: '2026-12-15T22:59:59Z', // 15 December 2026, 23:59 in Lagos
   /**
@@ -362,7 +361,7 @@ export async function checkFriend(store: Store, chain: Chain, friend: string, no
     const key = `refpay:${inviterPerson}:${n}`;
     const total = run.total ?? (await committedG(store));
     if (!run.rewards.has(key) && (await store.get(key)) === null && total + REFERRAL.rewardG <= REFERRAL.budgetG) {
-      const reward: Reward = { wallet: join.inviter, person: inviterPerson, n, g: REFERRAL.rewardG, at: now, status: n > REFERRAL.autoPayRewards ? 'review' : 'pending' };
+      const reward: Reward = { wallet: join.inviter, person: inviterPerson, n, g: REFERRAL.rewardG, at: now, status: REFERRAL.autoPayRewards !== null && n > REFERRAL.autoPayRewards ? 'review' : 'pending' };
       await store.put(key, JSON.stringify(reward));
       run.rewards.add(key);
       run.total = total + REFERRAL.rewardG;

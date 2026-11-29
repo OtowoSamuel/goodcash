@@ -23,7 +23,7 @@ Written 24 November 2026 and changed on 29 November 2026 (a friend now counts on
 11. The inviter must be verified with GoodDollar. While they are not, their friends wait and are counted once they verify.
 12. Each person counts once, for one inviter, however many wallets they have. GoodDollar tells us which wallets belong to the same person.
 13. Nobody counts as their own friend, including with a second wallet.
-14. There is no limit on how many friends one person can bring (changed 29 November 2026; it was 20). The total budget and the daily cap are the only limits. The first 10 rewards of each inviter (20 friends) are paid automatically; later ones still count but wait for the team to check the friends look real, then are paid.
+14. There is no limit on how many friends one person can bring (changed 29 November 2026; it was 20). The total budget and the daily cap are the only limits. Every reward is paid automatically. (A hold for the team to check big inviters exists in the code, `autoPayRewards`, but is switched off.)
 15. The reward goes to the wallet whose link was used. A welcome gift goes to the friend's wallet that accepted.
 
 ## How payment works
