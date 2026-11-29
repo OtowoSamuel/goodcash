@@ -408,9 +408,19 @@ export interface Payer {
   receipt(hash: string): Promise<'success' | 'reverted' | null>;
 }
 
+/**
+ * A private key as wallets export it: with or without "0x", maybe with spaces or a new line around it from pasting.
+ * Returns 0x + 64 hex, or null when it is not a key.
+ */
+export function normalizeKey(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const k = raw.trim().replace(/^0x/i, '');
+  return /^[0-9a-fA-F]{64}$/.test(k) ? `0x${k}` : null;
+}
+
 export function livePayer(env: ReferralEnv): Payer | null {
-  const key = env.REFERRAL_KEY;
-  if (!key || !/^0x[0-9a-fA-F]{64}$/.test(key)) return null;
+  const key = normalizeKey(env.REFERRAL_KEY);
+  if (!key) return null;
   const rpc = rpcFor(env);
   const account = privateKeyToAccount(key as Hex);
   const client = createWalletClient({ account, chain: celo, transport: http(env.CELO_RPC_URL || RPC_FALLBACK) });

@@ -14,6 +14,7 @@
  * The tank's private key is the Worker secret VOTE_TANK_KEY. Put only a small amount in that wallet. It is never
  * logged, never returned, and never written to storage. VOTE_TANK_ENABLED must be "true" for any of this to run.
  */
+import { normalizeKey } from './referral';
 import { createWalletClient, http, recoverMessageAddress, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { celo } from 'viem/chains';
@@ -67,8 +68,8 @@ export interface TankDeps {
 }
 
 export function liveDeps(env: TankEnv): TankDeps | null {
-  const key = env.VOTE_TANK_KEY;
-  if (!key || !/^0x[0-9a-fA-F]{64}$/.test(key)) return null;
+  const key = normalizeKey(env.VOTE_TANK_KEY);
+  if (!key) return null;
   const url = env.CELO_RPC_URL || RPC_FALLBACK;
   const account = privateKeyToAccount(key as Hex);
   const client = createWalletClient({ account, chain: celo, transport: http(url) });

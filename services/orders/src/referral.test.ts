@@ -9,6 +9,7 @@ import {
   buildJoinMessage,
   joinReferral,
   newRunState,
+  normalizeKey,
   payRewards,
   REFERRAL,
   referralSummary,
@@ -469,6 +470,19 @@ describe('safety', () => {
     expect(await payRewards({ ORDER_STORE: kvOf(kv), REFERRAL_PAY_ENABLED: 'true' }, payer, T0)).toEqual({ paid: 0, check: 1 });
     const statuses = [1, 2].map((n) => JSON.parse(kv.store.get(`refpay:${INVITER}:${n}`)!).status);
     expect(statuses).toEqual(['check', 'pending']);
+  });
+});
+
+describe('referral wallet key', () => {
+  it('accepts a key with or without 0x and with spaces or a new line from pasting, and refuses anything else', () => {
+    const hex = 'ab'.repeat(32);
+    expect(normalizeKey(`0x${hex}`)).toBe(`0x${hex}`);
+    expect(normalizeKey(hex)).toBe(`0x${hex}`);
+    expect(normalizeKey(`  ${hex}\n`)).toBe(`0x${hex}`);
+    expect(normalizeKey(`0X${hex.toUpperCase()}`)).toBe(`0x${hex.toUpperCase()}`);
+    expect(normalizeKey(undefined)).toBeNull();
+    expect(normalizeKey('abc')).toBeNull();
+    expect(normalizeKey(`${hex}00`)).toBeNull();
   });
 });
 
