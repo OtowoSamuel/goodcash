@@ -28,10 +28,12 @@ describe('InviteAcceptCard', () => {
     localStorage.setItem(REF_KEY, A);
     const accept = vi.fn(async () => 'joined' as const);
     render(<InviteAcceptCard wallet={W} accept={accept} />);
-    expect(screen.getByText(/get G\$ 1,000 once you verify with GoodDollar and claim your free G\$/)).toBeInTheDocument();
+    expect(screen.getByText(/then verify with GoodDollar and claim your free G\$ in GoodCash/)).toBeInTheDocument();
     expect(screen.getByText(/No money is sent/)).toBeInTheDocument();
+    expect(screen.queryByText(/G\$ 1,000/)).toBeNull(); // no welcome gift since 30 Nov 2026
     fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
     expect(await screen.findByText(/Invite accepted/)).toBeInTheDocument();
+    expect(screen.queryByText(/G\$ 1,000/)).toBeNull();
     expect(accept).toHaveBeenCalledWith(W);
   });
 

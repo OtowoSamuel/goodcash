@@ -34,6 +34,13 @@ describe('InviteModal', () => {
     expect(screen.queryByText(/of 20/)).toBeNull();
   });
 
+  it('says nothing about a welcome gift when there is none', async () => {
+    m.fetchReferralSummary.mockResolvedValue({ ...base, welcomeG: 0 });
+    render(<InviteModal wallet={W} onClose={() => undefined} />);
+    expect(await screen.findByText(/Support GoodCash by voting for us/)).toBeInTheDocument();
+    expect(screen.queryByText(/Each friend who counts gets/)).toBeNull();
+  });
+
   it('says each counted friend gets their own G$, and that adding ₦1,000 is enough', async () => {
     m.fetchReferralSummary.mockResolvedValue({ ...base, welcomeG: 1000 });
     render(<InviteModal wallet={W} onClose={() => undefined} />);

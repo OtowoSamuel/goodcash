@@ -1,6 +1,6 @@
 # GoodCash Referral Campaign: Rules
 
-Written 24 November 2026 and changed on 29 November 2026 (a friend now counts once they are GoodDollar-verified, old or new, and claim their free G$ after opening the link, with no cash out or top-up needed; each counted friend gets a G$ 1,000 welcome gift; the budget is G$ 500,000), replacing the 19 November version (a first top-up of ₦2,000 earned a bonus; nobody ever qualified, so no reward was owed when it was replaced). These match what the code does (`services/orders/src/referral.ts`). If you change a rule in the code, change it here too.
+Written 24 November 2026 and changed on 29 November 2026 (a friend now counts once they are GoodDollar-verified, old or new, and claim their free G$ after opening the link, with no cash out or top-up needed; each counted friend got a G$ 1,000 welcome gift, switched off again on 30 November 2026; the budget is G$ 500,000), replacing the 19 November version (a first top-up of ₦2,000 earned a bonus; nobody ever qualified, so no reward was owed when it was replaced). These match what the code does (`services/orders/src/referral.ts`). If you change a rule in the code, change it here too.
 
 ## The reward
 
@@ -8,7 +8,7 @@ Written 24 November 2026 and changed on 29 November 2026 (a friend now counts on
 2. The reward is a fixed amount of G$, so its naira value moves with the G$ price. The invite screen shows today's naira value.
 3. Nobody pays anything to take part. Rewards are paid by GoodCash, never from other people's money.
 4. Each person earns only from the friends they invited themselves. Nothing is paid for friends of friends.
-5. Each friend who counts also gets G$ 1,000 of their own (about ₦150), once per person, sent to the wallet that accepted the invite. It comes from the same budget.
+5. There is no welcome gift for friends at the moment. From 29 to 30 November 2026 each friend who counted got G$ 1,000 of their own (two were made and both were paid); it was switched off on 30 November 2026 and can be turned back on with `welcomeG`.
 
 ## How a friend counts
 
@@ -36,7 +36,7 @@ Written 24 November 2026 and changed on 29 November 2026 (a friend now counts on
 ## When the campaign stops
 
 20. The campaign ends on 15 December 2026 at 23:59 Lagos time (22:59 UTC), or when the budget is used up, whichever comes first. A friend must connect before the end.
-21. The budget is G$ 500,000 in total, for inviter rewards and welcome gifts together. Each counted friend costs about G$ 4,250 (half of G$ 6,500, plus G$ 1,000), so it covers about 115 friends. It is raised when the referral wallet is topped up.
+21. The budget is G$ 500,000 in total, for inviter rewards (and welcome gifts, when they are on). Each counted friend costs about G$ 3,250 (half of G$ 6,500), so it covers about 150 friends. It is raised when the referral wallet is topped up.
 22. When the campaign is closed, the invite screen says the rewards have ended. Rewards already earned are still paid.
 
 ## What we reserve

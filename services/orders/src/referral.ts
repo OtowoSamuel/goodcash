@@ -11,7 +11,8 @@
  *  4. The friend and the inviter are different people (GoodDollar ties all of a person's wallets to one main wallet).
  *  5. Each person counts once, for one inviter, and one inviter is counted for at most 20 friends.
  *
- * Every counted friend gets a welcome gift of REFERRAL.welcomeG, and every second counted friend earns the inviter one
+ * While REFERRAL.welcomeG is above 0 every counted friend gets a welcome gift of that size (switched off on 30 Nov 2026),
+ * and every second counted friend earns the inviter one
  * reward of REFERRAL.rewardG. Nobody pays anything in: rewards are
  * paid by GoodCash from a separate referral wallet (secret REFERRAL_KEY) that the team tops up by hand. The payer
  * only ever spends what is already in that wallet, keeps a daily cap, and stops when the budget is used up.
@@ -46,10 +47,11 @@ export const REFERRAL = {
    */
   rewardG: 6500,
   /**
-   * G$ for the invited friend once they count (29 Nov 2026), sent to the wallet that joined. About ₦150, a thank-you for
-   * joining. Paid once per person, from the same budget.
+   * G$ for the invited friend once they count, sent to the wallet that joined, once per person, from the same budget.
+   * 0 means no welcome gift. It was G$ 1,000 (about ₦150) from 29 Nov 2026 and was switched off on 30 Nov 2026; the two
+   * gifts made before then were paid. Set it back to 1000 to turn it on again (and WELCOME_G in apps/web/src/lib/referral.ts).
    */
-  welcomeG: 1000,
+  welcomeG: 0,
   /** Friends one person can be counted for: 20 friends, 10 rewards, about ₦10,000 */
   maxFriends: null as number | null, // 29 Nov 2026: no limit per person; the budget and the daily cap are the limits
   /**
@@ -349,7 +351,7 @@ export async function checkFriend(store: Store, chain: Chain, friend: string, no
   // The friend's own welcome gift, once per person, while the budget allows
   const welcomeKey = `refpay:welcome:${person}`;
   const before = run.total ?? (await committedG(store));
-  if (!run.rewards.has(welcomeKey) && (await store.get(welcomeKey)) === null && before + REFERRAL.welcomeG <= REFERRAL.budgetG) {
+  if (REFERRAL.welcomeG > 0 && !run.rewards.has(welcomeKey) && (await store.get(welcomeKey)) === null && before + REFERRAL.welcomeG <= REFERRAL.budgetG) {
     const gift: Reward = { wallet: friend, person, n: 0, g: REFERRAL.welcomeG, at: now, status: 'pending' };
     await store.put(welcomeKey, JSON.stringify(gift));
     run.rewards.add(welcomeKey);

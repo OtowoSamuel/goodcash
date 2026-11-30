@@ -108,6 +108,18 @@ function setup() {
   return { kv, chain };
 }
 
+/** Runs a test with the welcome gift switched on (it is off in REFERRAL since 30 Nov 2026) */
+async function withWelcome(fn: () => Promise<void>, g = 1000) {
+  const r = REFERRAL as { welcomeG: number };
+  const old = r.welcomeG;
+  r.welcomeG = g;
+  try {
+    await fn();
+  } finally {
+    r.welcomeG = old;
+  }
+}
+
 describe('inviterFrom', () => {
   it('accepts an address in any case and lowers it, refuses anything else', () => {
     expect(inviterFrom(INVITER.toUpperCase().replace('0X', '0x'))).toBe(INVITER);
@@ -236,7 +248,7 @@ describe('checking friends', () => {
     for (let i = 1; i <= n; i++) expect(await checkFriend(kvOf(kv), chain, friend(i), T0 + 3 * HOUR, run)).toBe('counted');
     const rewards = [...kv.store.keys()].filter((k) => k.startsWith(`refpay:${INVITER}:`));
     expect(rewards.length).toBe(n / REFERRAL.perFriends);
-    expect([...kv.store.keys()].filter((k) => k.startsWith('refpay:welcome:')).length).toBe(n);
+    expect([...kv.store.keys()].filter((k) => k.startsWith('refpay:welcome:')).length).toBe(REFERRAL.welcomeG > 0 ? n : 0);
     const first = JSON.parse(kv.store.get(`refpay:${INVITER}:1`)!) as Reward;
     expect(first).toMatchObject({ wallet: INVITER, g: REFERRAL.rewardG, status: 'pending' });
     expect(kv.store.get('refpay-total')).toBe(String((n / REFERRAL.perFriends) * REFERRAL.rewardG + n * REFERRAL.welcomeG));
@@ -250,7 +262,15 @@ describe('checking friends', () => {
     expect([...kv.store.keys()].some((k) => k.startsWith(`refpay:${INVITER}:`))).toBe(false);
   });
 
-  it('gives each counted friend a welcome gift of their own, sent to the wallet that joined, once per person', async () => {
+  it('gives no welcome gift while it is switched off', async () => {
+    expect(REFERRAL.welcomeG).toBe(0);
+    const { kv, chain } = setup();
+    await realFriend(kv, chain, friend(1));
+    expect((await checkWaitingFriends(kvOf(kv), chain, T0 + 3 * HOUR)).counted).toBe(1);
+    expect([...kv.store.keys()].some((k) => k.startsWith('refpay:welcome:'))).toBe(false);
+  });
+
+  it('gives each counted friend a welcome gift of their own, sent to the wallet that joined, once per person', () => withWelcome(async () => {
     const { kv, chain } = setup();
     await realFriend(kv, chain, friend(1));
     await checkWaitingFriends(kvOf(kv), chain, T0 + 3 * HOUR);
@@ -260,7 +280,7 @@ describe('checking friends', () => {
     // checking again changes nothing
     await checkFriend(kvOf(kv), chain, friend(1), T0 + 4 * HOUR);
     expect(kv.store.get('refpay-total')).toBe(String(REFERRAL.welcomeG));
-  });
+  }));
 
   it('gives no welcome gift to someone who does not count', async () => {
     const { kv, chain } = setup();
@@ -271,13 +291,13 @@ describe('checking friends', () => {
     expect(kv.store.get(`refpay:welcome:${friend(1)}`)).toBeUndefined();
   });
 
-  it('pays welcome gifts from the same budget and stops when it is used up', async () => {
+  it('pays welcome gifts from the same budget and stops when it is used up', () => withWelcome(async () => {
     const { kv, chain } = setup();
     kv.store.set('refpay-total', String(REFERRAL.budgetG - REFERRAL.welcomeG + 1));
     await realFriend(kv, chain, friend(1));
     await checkWaitingFriends(kvOf(kv), chain, T0 + 3 * HOUR);
     expect(kv.store.get(`refpay:welcome:${friend(1)}`)).toBeUndefined();
-  });
+  }));
 
   it('closes when the budget cannot fit another reward', async () => {
     const { kv } = setup();
@@ -403,7 +423,7 @@ describe('safety', () => {
     expect(m).toContain(`Wallet: ${friend(1)}`);
   });
 
-  it('counts one person once and makes the right reward even when storage answers late', async () => {
+  it('counts one person once and makes the right reward even when storage answers late', () => withWelcome(async () => {
     const kv = new StaleKV();
     const chain = new FakeChain();
     chain.verify(INVITER, T0 - 100 * HOUR);
@@ -421,7 +441,7 @@ describe('safety', () => {
     expect([...kv.store.keys()].filter((k) => k.startsWith(`refpay:${INVITER}:`))).toEqual([`refpay:${INVITER}:1`]);
     expect([...kv.store.keys()].filter((k) => k.startsWith('refpay:welcome:')).sort()).toEqual([`refpay:welcome:${friend(1)}`, `refpay:welcome:${friend(2)}`]);
     expect(kv.store.get('refpay-total')).toBe(String(REFERRAL.rewardG + 2 * REFERRAL.welcomeG));
-  });
+  }));
 
   it('moves through a long waiting list over several runs, so people who never verify cannot block the rest', async () => {
     const { kv, chain } = setup();
@@ -487,14 +507,14 @@ describe('referral wallet key', () => {
 });
 
 describe('summary and HTTP', () => {
-  it('pays a welcome gift to the friend', async () => {
+  it('pays a welcome gift to the friend, when gifts are on', () => withWelcome(async () => {
     const { kv, chain } = setup();
     await realFriend(kv, chain, friend(1));
     await checkWaitingFriends(kvOf(kv), chain, T0 + 3 * HOUR);
     const payer = new FakePayer();
     expect(await payRewards({ ORDER_STORE: kvOf(kv), REFERRAL_PAY_ENABLED: 'true' }, payer, T0)).toEqual({ paid: 1, check: 0 });
     expect(payer.sent).toEqual([[friend(1), BigInt(REFERRAL.welcomeG) * 10n ** 18n]]);
-  });
+  }));
 
   it('shows waiting, counted, paid and on-its-way amounts', async () => {
     const { kv, chain } = setup();
