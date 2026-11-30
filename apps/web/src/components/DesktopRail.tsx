@@ -1,9 +1,9 @@
 import React from 'react';
-import { DuotoneIcon, type DuotoneIconName } from './DuotoneIcon';
+import { Icon, type IconName } from './Icon';
 
 export type DesktopTab = 'home' | 'cashout' | 'history';
 
-const ITEMS: { id: DesktopTab; label: string; icon: DuotoneIconName }[] = [
+const ITEMS: { id: DesktopTab; label: string; icon: IconName }[] = [
   { id: 'home', label: 'Home', icon: 'house' },
   { id: 'cashout', label: 'Cash out', icon: 'cashOut' },
   { id: 'history', label: 'History', icon: 'history' },
@@ -25,7 +25,7 @@ export const DesktopRail: React.FC<DesktopRailProps> = ({ active, onSelect }) =>
         aria-current={active === item.id ? 'page' : undefined}
         onClick={() => onSelect(item.id)}
       >
-        <DuotoneIcon name={item.icon} size={24} />
+        <Icon name={item.icon} size={24} active={active === item.id} />
         <span className="gc-rail__label">{item.label}</span>
       </button>
     ))}

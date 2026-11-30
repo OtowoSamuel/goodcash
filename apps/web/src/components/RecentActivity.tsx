@@ -1,5 +1,5 @@
 import React from 'react';
-import { DuotoneIcon } from './DuotoneIcon';
+import { Icon } from './Icon';
 import {
   getHistoryNaira,
   getHistoryStatusLabel,
@@ -47,7 +47,7 @@ export const RecentActivity: React.FC<RecentActivityProps> = ({ history, ngnPerU
             return (
               <li key={item.id} className="gc-recent__row">
                 <span className="gc-recent__icon">
-                  <DuotoneIcon name={isTopUp ? 'plus' : 'cashOut'} size={20} />
+                  <Icon name={isTopUp ? 'plus' : 'cashOut'} size={20} />
                 </span>
                 <span className="gc-recent__body">
                   <span className="gc-recent__name">{title}</span>

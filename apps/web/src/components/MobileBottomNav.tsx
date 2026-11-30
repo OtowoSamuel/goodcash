@@ -1,5 +1,5 @@
 import React from 'react';
-import { DuotoneIcon, type DuotoneIconName } from './DuotoneIcon';
+import { Icon, type IconName } from './Icon';
 
 export type MobileTab = 'home' | 'cashout' | 'history';
 
@@ -8,7 +8,7 @@ interface MobileBottomNavProps {
   onNavigate: (tab: MobileTab) => void;
 }
 
-const TABS: { id: MobileTab; label: string; icon: DuotoneIconName }[] = [
+const TABS: { id: MobileTab; label: string; icon: IconName }[] = [
   { id: 'home', label: 'Home', icon: 'house' },
   { id: 'cashout', label: 'Cash out', icon: 'cashOut' },
   { id: 'history', label: 'History', icon: 'history' },
@@ -31,7 +31,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ active, onNavi
         aria-current={active === tab.id ? 'page' : undefined}
         className={active === tab.id ? 'gc-nav__item gc-nav__item--on' : 'gc-nav__item'}
       >
-        <DuotoneIcon name={tab.icon} />
+        <Icon name={tab.icon} active={active === tab.id} />
         <span>{tab.label}</span>
       </button>
     ))}

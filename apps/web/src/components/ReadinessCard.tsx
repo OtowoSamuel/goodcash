@@ -5,7 +5,7 @@ import { getTranslations } from '../lib/i18n';
 import { getCashoutRate, getMinimumCashOutG } from '../lib/rate';
 import type { SwapHistoryItem } from './HistoryCard';
 import { SandDunes } from './SandDunes';
-import { DuotoneIcon } from './DuotoneIcon';
+import { Icon } from './Icon';
 
 interface ReadinessCardProps {
   balanceG: number;
@@ -121,7 +121,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
             aria-pressed={hidden}
             onClick={() => setHidden((h) => !h)}
           >
-            <DuotoneIcon name={hidden ? 'eyeSlash' : 'eye'} size={18} />
+            <Icon name={hidden ? 'eyeSlash' : 'eye'} size={18} />
           </button>
         </div>
         <div className="gc-dbal__amount">
@@ -144,12 +144,12 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
         <div className="gc-dbal__actions">
           {needsCelo ? (
             <button type="button" onClick={onAddCelo} disabled={!onAddCelo} className={`gc-btn gc-hit gc-dbal__main${onAddCelo ? '' : ' gc-btn--dis'}`}>
-              <DuotoneIcon name="plus" size={20} />
+              <Icon name="plus" size={20} />
               Add CELO to cash out
             </button>
           ) : minimumReached ? (
             <button type="button" onClick={onCashOutClick} className="gc-btn gc-hit gc-dbal__main">
-              <DuotoneIcon name="cashOut" size={20} />
+              <Icon name="cashOut" size={20} />
               {t.cashOut}
             </button>
           ) : (
@@ -159,7 +159,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
           )}
           {onAddClick && (
             <button type="button" onClick={onAddClick} className="gc-btn gc-btn--white gc-hit gc-dbal__main">
-              <DuotoneIcon name="plus" size={20} />
+              <Icon name="plus" size={20} />
               Buy G$ or CELO with naira
             </button>
           )}
