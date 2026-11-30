@@ -1,5 +1,5 @@
 import { nairaFromUsdt } from '../lib/units';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { Language } from '../lib/i18n';
 import { getTranslations } from '../lib/i18n';
 import { getCashoutRate, getMinimumCashOutG } from '../lib/rate';
@@ -7,6 +7,7 @@ import type { SwapHistoryItem } from './HistoryCard';
 import { SandDunes } from './SandDunes';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
+import { timeUntil } from '../lib/claim';
 
 interface ReadinessCardProps {
   balanceG: number;
@@ -42,6 +43,8 @@ interface ReadinessCardProps {
   onClaimClick?: () => void;
   /** `phoneHero`: the History round button; it shows only when given */
   onHistoryClick?: () => void;
+  /** `phoneHero`: when the next free G$ opens (today's is claimed); the Claim button then shows the countdown */
+  claimNextAt?: number | null;
 }
 
 function formatG(amount: number): string {
@@ -73,6 +76,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
   topBar,
   onClaimClick,
   onHistoryClick,
+  claimNextAt = null,
 }) => {
   const t = getTranslations('en');
   const rate = getCashoutRate(balanceG, dailyClaimG, ngnPerUsdt);
@@ -96,6 +100,15 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
     celoShort?.celoUsd && ngnPerUsdt ? Math.max(10, Math.ceil((missingCelo * celoShort.celoUsd * ngnPerUsdt) / 10) * 10) : null;
   const [hidden, setHidden] = useState(false);
   const [explainOpen, setExplainOpen] = useState(false);
+  // The Claim button counts down to the next free G$; it ticks every 30 seconds while waiting
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!claimNextAt) return;
+    setNow(Date.now());
+    const iv = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(iv);
+  }, [claimNextAt]);
+  const claimWaiting = !!claimNextAt && claimNextAt > now;
 
   const statusKind = needsCelo ? 'warn' : minimumReached ? 'ok' : 'wait';
   const statusText = needsCelo
@@ -164,9 +177,14 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
             </button>
           )}
           {onClaimClick && (
-            <button type="button" className="gc-pact gc-hit" onClick={onClaimClick}>
+            <button
+              type="button"
+              className={`gc-pact gc-hit${claimWaiting ? ' gc-pact--wait' : ''}`}
+              onClick={onClaimClick}
+              aria-label={claimWaiting ? `Next free G$ in ${timeUntil(claimNextAt as number, now)}` : undefined}
+            >
               <span className="gc-pact__icon"><Icon name="gift" size={24} /></span>
-              <span>Claim</span>
+              <span>{claimWaiting ? `In ${timeUntil(claimNextAt as number, now)}` : 'Claim'}</span>
             </button>
           )}
           {onHistoryClick && (

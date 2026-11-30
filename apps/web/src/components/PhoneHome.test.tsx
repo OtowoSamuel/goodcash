@@ -4,6 +4,7 @@ import '@testing-library/jest-dom';
 import { ReadinessCard } from './ReadinessCard';
 import { RecentActivity } from './RecentActivity';
 import type { SwapHistoryItem } from './HistoryCard';
+import { nextClaimTime } from '../lib/claim';
 
 function hero(props: Partial<React.ComponentProps<typeof ReadinessCard>> = {}) {
   const handlers = {
@@ -71,6 +72,28 @@ describe('Phone Home round buttons', () => {
     hero({ balanceG: 1240 });
     expect(screen.getByText(/^Worth .* after fees$/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/about ₦/);
+  });
+
+  it('after claiming, the Claim button counts down to the next free G$, and still leads to the card', () => {
+    const nextAt = Date.now() + (5 * 60 + 12) * 60_000;
+    const h = hero({ claimNextAt: nextAt });
+    const button = screen.getByRole('button', { name: /Next free G\$ in 5h 1[12]m/ });
+    expect(button).toHaveTextContent(/In 5h 1[12]m/);
+    fireEvent.click(button);
+    expect(h.onClaimClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('once the next claim time has passed, the button simply says Claim again', () => {
+    hero({ claimNextAt: Date.now() - 1000 });
+    expect(screen.getByRole('button', { name: 'Claim' })).toBeInTheDocument();
+  });
+});
+
+describe('Next claim time', () => {
+  it('says the clock time today, or tomorrow', () => {
+    const now = new Date(2026, 10, 30, 9, 0).getTime();
+    expect(nextClaimTime(new Date(2026, 10, 30, 18, 40).getTime(), now)).toMatch(/^at 6:40\sPM$/);
+    expect(nextClaimTime(new Date(2026, 11, 1, 6, 5).getTime(), now)).toMatch(/^tomorrow at 6:05\sAM$/);
   });
 });
 

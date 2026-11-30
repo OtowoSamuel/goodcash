@@ -514,6 +514,8 @@ export function App({
   const [moreTick, setMoreTick] = useState(0);
   /** The free G$ card is actually on screen, so the phone's Claim button has somewhere to go */
   const [claimShown, setClaimShown] = useState(false);
+  /** When the next free G$ opens, once today's is claimed (the phone's Claim button counts down to it) */
+  const [claimNextAt, setClaimNextAt] = useState<number | null>(null);
   /** Phone Home "Claim" button: bring the free G$ card into view and put focus on its button */
   const goToClaim = () => {
     const card = document.querySelector<HTMLElement>('.gc--mobile-shell [data-testid="claim-card"]');
@@ -575,6 +577,7 @@ export function App({
       }}
       onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined}
       onShownChange={setClaimShown}
+      onNextClaimChange={setClaimNextAt}
     />
   ) : null;
   const continueAfterVerify = () => {
@@ -2184,6 +2187,7 @@ export function App({
                 onCashOutClick={() => setMobileView('cashout')}
                 onAddClick={ADDG_ENABLED ? () => handleAddClick() : undefined}
                 onClaimClick={claimCard && claimShown ? goToClaim : undefined}
+                claimNextAt={claimNextAt}
                 onHistoryClick={() => setMobileView('history')}
                 language={language}
                 isStale={balanceIsStale}

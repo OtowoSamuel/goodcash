@@ -7,6 +7,7 @@ import {
   needsClaimGas,
   readClaim,
   reportClaim,
+  nextClaimTime,
   sendClaim,
   timeUntil,
   waitForClaimGas,
@@ -48,7 +49,9 @@ export const ClaimCard: React.FC<{
   deps?: ClaimDeps;
   /** Told whether the card is on screen (it waits hidden while verification or today's claim is still loading) */
   onShownChange?: (shown: boolean) => void;
-}> = ({ wallet, verified, onVerify, onClaimed, onAddCelo, deps = live, onShownChange }) => {
+  /** Told when the next free G$ opens once today's is claimed, else null */
+  onNextClaimChange?: (nextAt: number | null) => void;
+}> = ({ wallet, verified, onVerify, onClaimed, onAddCelo, deps = live, onShownChange, onNextClaimChange }) => {
   const [info, setInfo] = useState<ClaimInfo | null>(null);
   const shown = verified === 'not_verified' || (verified === 'verified' && info !== null);
   useEffect(() => {
@@ -56,6 +59,11 @@ export const ClaimCard: React.FC<{
   }, [shown, onShownChange]);
   const [step, setStep] = useState<Step>('idle');
   const [claimedG, setClaimedG] = useState<number | null>(null);
+  // Once today's free G$ is claimed, Home shows when the next one opens
+  const nextClaimAt = verified === 'verified' && info && (claimedG !== null || info.readyG === 0) && info.nextAt > 0 ? info.nextAt : null;
+  useEffect(() => {
+    onNextClaimChange?.(nextClaimAt);
+  }, [nextClaimAt, onNextClaimChange]);
   const [problem, setProblem] = useState<string | null>(null);
   const [noGas, setNoGas] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -144,7 +152,11 @@ export const ClaimCard: React.FC<{
         <div className="gc-free__text">
           <div className="gc-free__lab">Free G$ today</div>
           <div className="gc-free__amount">{claimedG !== null ? `+${fmt(claimedG)} G$` : 'Claimed'}</div>
-          <div className="gc-free__sub">{info.nextAt > 0 ? `${claimedG !== null ? 'Claimed. ' : ''}Next in ${timeUntil(info.nextAt, now)}` : 'In your balance now'}</div>
+          <div className="gc-free__sub">
+            {info.nextAt > 0
+              ? `${claimedG !== null ? 'Claimed. ' : ''}Next free G$ ${nextClaimTime(info.nextAt, now)} · in ${timeUntil(info.nextAt, now)}`
+              : 'In your balance now'}
+          </div>
         </div>
         <span className="gc-free__done" aria-hidden="true"><svg className="gc-claim__tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
       </div>

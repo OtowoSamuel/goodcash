@@ -149,6 +149,13 @@ export function timeUntil(at: number, now = Date.now()): string {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
+/** When the next claim opens, on the phone's clock: "at 6:40 PM", or "tomorrow at 6:40 AM" when that is another day. */
+export function nextClaimTime(at: number, now = Date.now()): string {
+  const time = new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const sameDay = new Date(at).toDateString() === new Date(now).toDateString();
+  return sameDay ? `at ${time}` : `tomorrow at ${time}`;
+}
+
 /** What a customer reads when something goes wrong. Details never reach them. */
 export function friendlyClaimError(err: unknown): string {
   const e = err as { name?: string; message?: string; shortMessage?: string; code?: number; cause?: { code?: number; name?: string } } | null;

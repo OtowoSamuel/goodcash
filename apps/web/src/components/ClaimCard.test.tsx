@@ -39,18 +39,18 @@ describe('ClaimCard', () => {
     expect(await screen.findByText('+120.87 G$')).toBeInTheDocument();
     (d.readClaim as ReturnType<typeof vi.fn>).mockResolvedValue({ readyG: 0, nextAt: Date.now() + 5 * 3600_000 });
     fireEvent.click(screen.getByRole('button', { name: 'Claim' }));
-    expect(await screen.findByText(/Claimed\. Next in|In your balance now/)).toBeInTheDocument();
+    expect(await screen.findByText(/Claimed\. Next free G\$|In your balance now/)).toBeInTheDocument();
     expect(onClaimed).toHaveBeenCalledWith(120.87);
     expect(d.askClaimGas).not.toHaveBeenCalled();
     expect(d.reportClaim).toHaveBeenCalledWith(W, '0xabc'); // so it counts as a GoodCash claim
-    await waitFor(() => expect(screen.getByText(/Next in/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Next free G\$/)).toBeInTheDocument());
   });
 
   it('gets the network fee first when the wallet has none', async () => {
     const d = deps({ needsClaimGas: vi.fn(async () => true) });
     render(<ClaimCard wallet={W} verified="verified" onVerify={() => undefined} deps={d} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Claim' }));
-    expect(await screen.findByText(/Claimed\. Next in|In your balance now/)).toBeInTheDocument();
+    expect(await screen.findByText(/Claimed\. Next free G\$|In your balance now/)).toBeInTheDocument();
     expect(d.askClaimGas).toHaveBeenCalledWith(W);
     expect(d.sendClaim).toHaveBeenCalled();
   });
@@ -70,7 +70,7 @@ describe('ClaimCard', () => {
     const d = deps({ readClaim: vi.fn(async () => ({ readyG: 0, nextAt: Date.now() + 3 * 3600_000 + 5 * 60_000 })) });
     render(<ClaimCard wallet={W} verified="verified" onVerify={() => undefined} deps={d} />);
     expect(await screen.findByText('Claimed', undefined, { timeout: 4000 })).toBeInTheDocument();
-    expect(screen.getByText(/Next in 3h \d+m/)).toBeInTheDocument();
+    expect(screen.getByText(/Next free G\$ (at|tomorrow at) .* · in 3h \d+m/)).toBeInTheDocument();
   });
 
   it('a cancel in the wallet leaves the claim ready to try again', async () => {

@@ -1724,3 +1724,7 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 
 /* Recent on the phone Home: a white card like the design */
 .gc .gc--mobile-shell .gc-recent { background: #fff; border: 1px solid var(--gc-line); border-radius: 20px; padding: 14px 16px 4px; }
+
+/* Claim button while waiting for the next free G$: a softer countdown */
+.gc .gc-pact--wait { color: var(--gc-muted); }
+.gc .gc-pact--wait .gc-pact__icon { background: var(--gc-pill-default); color: var(--gc-pu-text); border-color: transparent; }
