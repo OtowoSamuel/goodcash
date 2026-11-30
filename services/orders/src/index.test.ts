@@ -42,6 +42,9 @@ class MockKV {
 // ---------------------------------------------------------------------------
 // Mock Env
 // ---------------------------------------------------------------------------
+/** A made-up three-step router: live has none (the original router is retired). */
+const TEST_ROUTER = '0x000000000000000000000000000000000000c0de';
+
 function makeEnv(kv: MockKV, overrides: Partial<Env> = {}): Env {
   return {
     PAYCREST_API_KEY: 'test-api-key',
@@ -577,6 +580,7 @@ describe('Abuse protection', () => {
     const kv = new MockKV();
     const env = makeEnv(kv, {
       VERIFY_SWAP_ONCHAIN: 'true',
+      ROUTER_ADDRESS: TEST_ROUTER,
       CELO_RPC_URL: 'https://rpc.test',
       RATE_LIMIT_MAX: '0',
     });
@@ -587,7 +591,7 @@ describe('Abuse protection', () => {
     const receipt = {
       status: '0x1',
       logs: [{
-        address: '0xA4338586d4B2f0E1641C54b8cF0d53CD06B5c407',
+        address: TEST_ROUTER,
         topics: [
           '0xfd08ba0cf09cbb75e5d99933b03678a9b307c9a4839063749004850da25931dc',
           topic(wallet),
@@ -631,6 +635,7 @@ describe('Abuse protection', () => {
     const kv = new MockKV();
     const env = makeEnv(kv, {
       VERIFY_SWAP_ONCHAIN: 'true',
+      ROUTER_ADDRESS: TEST_ROUTER,
       CELO_RPC_URL: 'https://rpc.test',
       RATE_LIMIT_MAX: '0',
     });
@@ -641,7 +646,7 @@ describe('Abuse protection', () => {
     const receipt = {
       status: '0x1',
       logs: [{
-        address: '0xA4338586d4B2f0E1641C54b8cF0d53CD06B5c407',
+        address: TEST_ROUTER,
         topics: [
           '0xfd08ba0cf09cbb75e5d99933b03678a9b307c9a4839063749004850da25931dc',
           topic(other),

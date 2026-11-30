@@ -24,8 +24,12 @@ const envRouter =
     ? (import.meta as { env?: { VITE_ROUTER_ADDRESS?: string } }).env?.VITE_ROUTER_ADDRESS
     : undefined;
 
-export const ROUTER_ADDRESS: Address =
-  (envRouter && envRouter.startsWith('0x') ? envRouter : '0xA4338586d4B2f0E1641C54b8cF0d53CD06B5c407') as Address;
+/**
+ * Only for tests and local forks of the old three-step flow. Live builds leave it empty: GoodCash cash outs use only the
+ * one-tap router owned by the GoodCash Safe. The original router is retired and GoodCash does not use it.
+ */
+export const ROUTER_ADDRESS: Address | null =
+  envRouter && /^0x[0-9a-fA-F]{40}$/.test(envRouter) ? (envRouter as Address) : null;
 
 export const G_DOLLAR_ADDRESS: Address = '0x62B8B11039FcfE5aB0C56E502b1C372A3d2a9c7A';
 export const USDT_ADDRESS: Address = '0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e';
@@ -347,6 +351,11 @@ export async function executeRouterSwap(args: ExecuteSwapArgs): Promise<SwapExec
       usdtReceived: minUsdt,
       amountG,
     };
+  }
+
+  // The three-step flow has no live router: never send anything without one
+  if (!routerAddress) {
+    throw new Error('Cash out is paused right now. Nothing was sent. Please try again later.');
   }
 
   // Real flow requires an Ethereum provider (e.g. MiniPay, MetaMask, Valora)
@@ -842,7 +851,7 @@ export async function fetchSwapForRecovery(
   const receipt = await client.getTransactionReceipt({ hash: txHash as `0x${string}` });
   if (receipt.status !== 'success') throw new Error('That transaction did not succeed.');
   for (const log of receipt.logs) {
-    if (log.address.toLowerCase() !== ROUTER_ADDRESS.toLowerCase()) continue;
+    if (!ROUTER_ADDRESS || log.address.toLowerCase() !== ROUTER_ADDRESS.toLowerCase()) continue;
     try {
       const decoded = decodeEventLog({ abi: [CASH_OUT_EVENT_ABI], data: log.data, topics: log.topics });
       if (decoded.eventName !== 'CashOut') continue;

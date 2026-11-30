@@ -1,5 +1,7 @@
 # GoodCash Deployment Record
 
+> **Retired:** the original GoodCashRouter `0xA4338586d4B2f0E1641C54b8cF0d53CD06B5c407` is no longer part of GoodCash and is not controlled by GoodCash. The app and server never use it. Do not send funds to it. The GoodCash contract is the one-tap router `0x546698368a246539Df5e641EdC2b79c5782ea359`, owned by the GoodCash Safe `0x735Ef948F746bc141D04042d2A18aA7f967bce2f`.
+
 **Network:** Celo Mainnet (Chain ID: `42220`)  
 **Deployment Date:** November 4, 2026  
 **Status:** Verified, Paused, Test Swap Completed Successfully
@@ -10,8 +12,9 @@
 
 | Component | Contract Address | Explorer Link | Notes |
 |---|---|---|---|
-| **GoodCashRouter** | `0xA4338586d4B2f0E1641C54b8cF0d53CD06B5c407` | [Blockscout](https://celo.blockscout.com/address/0xa4338586d4b2f0e1641c54b8cf0d53cd06b5c407) / [Celoscan](https://celoscan.io/address/0xa4338586d4b2f0e1641c54b8cf0d53cd06b5c407) | Verified source code |
-| **Owner / Admin** | `0xafDeEbB89Cda1669361117eA2EAe3411F1228cb6` | [Blockscout](https://celo.blockscout.com/address/0xafDeEbB89Cda1669361117eA2EAe3411F1228cb6) | Safe / Admin multisig |
+| **GoodCashRouter** | `0xA4338586d4B2f0E1641C54b8cF0d53CD06B5c407` | [Blockscout](https://celo.blockscout.com/address/0xa4338586d4b2f0e1641c54b8cf0d53cd06b5c407) / [Celoscan](https://celoscan.io/address/0xa4338586d4b2f0e1641c54b8cf0d53cd06b5c407) | Retired. Not controlled by GoodCash; never used by the app |
+| **Retired router's owner** | `0xafDeEbB89Cda1669361117eA2EAe3411F1228cb6` | [Blockscout](https://celo.blockscout.com/address/0xafDeEbB89Cda1669361117eA2EAe3411F1228cb6) | No longer a GoodCash wallet. Not a Safe and not an owner of anything GoodCash uses |
+| **GoodCash Safe** | `0x735Ef948F746bc141D04042d2A18aA7f967bce2f` | [Blockscout](https://celo.blockscout.com/address/0x735Ef948F746bc141D04042d2A18aA7f967bce2f) | Owns the one-tap router `0x546698368a246539Df5e641EdC2b79c5782ea359` |
 | **G$ (GoodDollar)** | `0x62B8B11039FcfE5aB0C56E502b1C372A3d2a9c7A` | [Blockscout](https://celo.blockscout.com/token/0x62b8b11039fcfe5ab0c56e502b1c372a3d2a9c7a) | 18 decimals |
 | **USDm (cUSD)** | `0x765DE816845861e75A25fCA122bb6898B8B1282a` | [Blockscout](https://celo.blockscout.com/token/0x765de816845861e75a25fca122bb6898b8b1282a) | 18 decimals |
 | **USDT** | `0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e` | [Blockscout](https://celo.blockscout.com/token/0x48065fbbe25f71c9282ddf5e1cd6d6a887483d5e) | 6 decimals |

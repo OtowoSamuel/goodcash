@@ -89,7 +89,8 @@ const DEFAULT_ALLOWED_ORIGINS = [
 
 // Celo mainnet contracts used for swap-proof verification.
 const CELO_USDT = '0x48065fbbE25f71c9282ddf5e1cD6D6a887483d5e'.toLowerCase();
-const DEFAULT_ROUTER_ADDRESS = '0xa4338586d4b2f0e1641c54b8cf0d53cd06b5c407'.toLowerCase();
+/** The retired original router. Read only to show people their own past cash outs (the last was 8 Nov 2026). Never used for new ones. */
+const RETIRED_ROUTER_V1 = '0xa4338586d4b2f0e1641c54b8cf0d53cd06b5c407';
 const CASH_OUT_TOPIC = '0xfd08ba0cf09cbb75e5d99933b03678a9b307c9a4839063749004850da25931dc';
 /** keccak256("CashOutPaid(address,address,uint256,uint256,uint256,uint256,uint8,bytes32)"): the one-tap router's event */
 const CASH_OUT_PAID_TOPIC = '0xf76a7b57d20e27c73ccada71d551173e9a82e46372f8dedf840cb08ad5ea60d7';
@@ -482,7 +483,9 @@ async function verifySwapOnChain(
   if (!receipt) return err('Swap transaction not found', 400);
   if (receipt.status !== '0x1') return err('Swap transaction did not succeed', 400);
 
-  const router = (env.ROUTER_ADDRESS || DEFAULT_ROUTER_ADDRESS).toLowerCase();
+  // The three-step flow is retired: with no router set, no new order is made from it
+  const router = env.ROUTER_ADDRESS?.toLowerCase();
+  if (!router) return err('This way of cashing out has stopped. Please cash out in the GoodCash app.', 410);
   const log = receipt.logs?.find(
     (entry) =>
       entry.address?.toLowerCase() === router &&
@@ -691,7 +694,7 @@ interface ScanTarget {
 function scanTargets(env: Env): ScanTarget[] {
   const targets: ScanTarget[] = [
     {
-      router: (env.ROUTER_ADDRESS || DEFAULT_ROUTER_ADDRESS).toLowerCase(),
+      router: (env.ROUTER_ADDRESS || RETIRED_ROUTER_V1).toLowerCase(),
       topic0: CASH_OUT_TOPIC,
       deployBlock: ROUTER_DEPLOY_BLOCK,
       stateKey: (w) => `wscan:${w}`,
@@ -809,7 +812,7 @@ async function getWalletSwapRows(wallet: string, env: Env): Promise<SwapRow[]> {
   // Last resort: the public block explorer (tight limits, so only when the node failed)
   if (!rows) {
     try {
-      const router = (env.ROUTER_ADDRESS || DEFAULT_ROUTER_ADDRESS).toLowerCase();
+      const router = (env.ROUTER_ADDRESS || RETIRED_ROUTER_V1).toLowerCase();
       const base = env.BLOCKSCOUT_URL || 'https://celo.blockscout.com';
       const topic1 = `0x${'0'.repeat(24)}${w.slice(2)}`;
       const res = await fetch(

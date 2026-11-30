@@ -25,6 +25,7 @@ export interface StatsEnv {
   STATS_EXCLUDE_WALLETS?: string;
 }
 
+/** The retired original router: its past cash outs (8, the last on 8 Nov 2026) still count in the totals. It is never shown or linked. */
 export const V1_ROUTER = '0xa4338586d4b2f0e1641c54b8cf0d53cd06b5c407';
 export const V1_DEPLOY_BLOCK = 81917173;
 export const V1_TOPIC = '0xfd08ba0cf09cbb75e5d99933b03678a9b307c9a4839063749004850da25931dc';
@@ -189,7 +190,6 @@ export function summarise(allRows: CashOutRow[], now: Date, v2Address: string | 
     weekly.push({ date, cashOuts: w?.cashOuts ?? 0, gDollars: round(w?.gDollars ?? 0, 0), dollars: round(w?.dollars ?? 0) });
   }
 
-  const v1 = sorted.filter((r) => r.router === 'v1');
   const v2 = sorted.filter((r) => r.router === 'v2');
   return {
     updatedAt: now.toISOString(),
@@ -202,7 +202,6 @@ export function summarise(allRows: CashOutRow[], now: Date, v2Address: string | 
     },
     last7Days: sum(sorted.filter((r) => r.time >= weekAgo)),
     routers: [
-      { name: 'Original contract', address: V1_ROUTER, cashOuts: v1.length, gDollars: round(sum(v1).gDollars, 0) },
       ...(v2Address ? [{ name: 'One-tap contract', address: v2Address, cashOuts: v2.length, gDollars: round(sum(v2).gDollars, 0) }] : []),
     ],
     daily,

@@ -51,7 +51,9 @@ describe('summarise', () => {
     const s = summarise(rows, now, '0x546698368a246539df5e641edc2b79c5782ea359');
     expect(s.totals).toMatchObject({ cashOuts: 3, wallets: 2, gDollars: 3500, dollars: 6.3 });
     expect(s.last7Days).toMatchObject({ cashOuts: 2, wallets: 2, gDollars: 2500 });
-    expect(s.routers.map((r) => r.cashOuts)).toEqual([1, 2]);
+    // The retired original router still counts in the totals, but it is never listed or linked
+    expect(s.routers.map((r) => r.cashOuts)).toEqual([2]);
+    expect(JSON.stringify(s)).not.toMatch(/a4338586/i);
   });
 
   it('gives 90 days ending today, with empty days as zero, and shortens wallets', () => {
@@ -93,7 +95,7 @@ describe('the team\'s own wallets', () => {
     const s = summarise(rows, now, '0x546698368a246539df5e641edc2b79c5782ea359', new Set([TEAM]));
     expect(s.totals).toMatchObject({ cashOuts: 1, wallets: 1, repeatWallets: 0, gDollars: 1000, dollars: 0.11 });
     expect(s.excluded).toEqual({ cashOuts: 2, gDollars: 11000 });
-    expect(s.routers.map((r) => r.cashOuts)).toEqual([0, 1]);
+    expect(s.routers.map((r) => r.cashOuts)).toEqual([1]);
     expect(s.weekly.reduce((n, w) => n + w.cashOuts, 0)).toBe(1);
     expect(s.recent).toHaveLength(1);
     expect(JSON.stringify(s)).not.toContain('afdeeb');

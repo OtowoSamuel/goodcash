@@ -3,7 +3,6 @@ import {
   computeMinAmountOut,
   executeRouterSwap,
   MIN_AMOUNT_OUT,
-  ROUTER_ADDRESS,
 } from './router';
 import type { QuoteResult } from './quote';
 import { pad, keccak256, toBytes } from 'viem';
@@ -29,7 +28,10 @@ const QUOTE: QuoteResult = {
 };
 
 // Build a CashOut event log with the specified amountOut
-function makeCashOutLog(amountOutUsdt6: bigint, address: string = ROUTER_ADDRESS) {
+/** A made-up router: live builds have no three-step router (the original one is retired). */
+const TEST_ROUTER = '0x000000000000000000000000000000000000c0de' as const;
+
+function makeCashOutLog(amountOutUsdt6: bigint, address: string = TEST_ROUTER) {
   // CashOut event signature
   const eventSig = keccak256(
     toBytes('CashOut(address,address,address,uint256,uint256,uint8,bytes32)')
@@ -104,6 +106,7 @@ describe('executeRouterSwap', () => {
     const walletClient = makeWalletClient();
 
     const result = await executeRouterSwap({
+      routerAddress: TEST_ROUTER,
       amountG: 1000,
       quote: QUOTE,
       slippageBps: 100,
@@ -126,6 +129,7 @@ describe('executeRouterSwap', () => {
 
     await expect(
       executeRouterSwap({
+        routerAddress: TEST_ROUTER,
         amountG: 1000,
         quote: QUOTE,
         slippageBps: 100,
@@ -146,6 +150,7 @@ describe('executeRouterSwap', () => {
 
     await expect(
       executeRouterSwap({
+        routerAddress: TEST_ROUTER,
         amountG: 1000,
         quote: QUOTE,
         slippageBps: 100,
@@ -163,6 +168,7 @@ describe('executeRouterSwap', () => {
 
     await expect(
       executeRouterSwap({
+        routerAddress: TEST_ROUTER,
         amountG: 1000,
         quote: QUOTE,
         slippageBps: 100,
@@ -178,11 +184,12 @@ describe('executeRouterSwap', () => {
     const spoofAddress = '0x1111111111111111111111111111111111111111';
     // The spoofed log is first and has a much larger amountOut; it must be ignored.
     const publicClient = makePublicClient({
-      logs: [makeCashOutLog(999999n, spoofAddress), makeCashOutLog(114107n, ROUTER_ADDRESS)],
+      logs: [makeCashOutLog(999999n, spoofAddress), makeCashOutLog(114107n, TEST_ROUTER)],
     });
     const walletClient = makeWalletClient();
 
     const result = await executeRouterSwap({
+      routerAddress: TEST_ROUTER,
       amountG: 1000,
       quote: QUOTE,
       slippageBps: 100,
@@ -204,6 +211,7 @@ describe('executeRouterSwap', () => {
 
     await expect(
       executeRouterSwap({
+        routerAddress: TEST_ROUTER,
         amountG: 1000,
         quote: QUOTE,
         slippageBps: 100,
@@ -243,6 +251,7 @@ describe('executeRouterSwap', () => {
     const publicClient = makePublicClient({ logs: [makeCashOutLog(510000n)] });
 
     await executeRouterSwap({
+      routerAddress: TEST_ROUTER,
       amountG: 4400,
       quote: justAboveMinimum,
       slippageBps: 100,
@@ -266,6 +275,7 @@ describe('executeRouterSwap', () => {
     const walletClient = makeWalletClient();
 
     const result = await executeRouterSwap({
+      routerAddress: TEST_ROUTER,
       amountG: 1000,
       quote: QUOTE,
       slippageBps: 100,
@@ -280,5 +290,15 @@ describe('executeRouterSwap', () => {
     // Real clients should never have been called
     expect(publicClient.readContract).not.toHaveBeenCalled();
     expect(walletClient.writeContract).not.toHaveBeenCalled();
+  });
+});
+
+describe('original router is retired', () => {
+  it('has no router in a normal build and sends nothing without one', async () => {
+    const { ROUTER_ADDRESS } = await import('./router');
+    expect(ROUTER_ADDRESS).toBeNull();
+    await expect(
+      executeRouterSwap({ amountG: 1000, quote: {} as QuoteResult, slippageBps: 100, walletAddress: '0x1111111111111111111111111111111111111111', isDemoMode: false })
+    ).rejects.toThrow('Cash out is paused');
   });
 });

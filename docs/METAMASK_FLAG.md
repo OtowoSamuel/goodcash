@@ -35,7 +35,7 @@ Where: https://support.metamask.io → Contact support → "Continue without wal
 >
 > Why we believe it is a false positive:
 > - The app never asks for unlimited approvals or blind signatures. Cash out is one wallet confirmation: `G$.transferAndCall` of the exact amount to our router contract, which swaps and pays the payout partner exactly, returns any surplus to the user in the same transaction, and holds nothing. The owner can only pause it.
-> - Contracts are verified: RouterV2 0x546698368a246539Df5e641EdC2b79c5782ea359 and V1 0xA4338586d4B2f0E1641C54b8cF0d53CD06B5c407 on Celo (Celoscan / Blockscout, Sourcify exact match). V2's owner is a Safe.
+> - Contracts are verified: RouterV2 0x546698368a246539Df5e641EdC2b79c5782ea359 on Celo (Celoscan / Blockscout, Sourcify exact match). V2's owner is a Safe.
 > - Source code is public: https://github.com/OtowoSamuel/goodcash
 > - Our API used to run on a `*.workers.dev` address, which your scanner blocks for every subdomain. We have moved it to api.goodcash.xyz on our own domain.
 > - The domain is new (registered 7 Nov 2026) because we just moved to it.
