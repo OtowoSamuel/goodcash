@@ -803,3 +803,24 @@ describe('coming back from GoodDollar face verification', () => {
     expect(screen.queryByRole('dialog', { name: /Add G\$/i })).toBeNull();
   });
 });
+
+describe('Welcome for first-time visitors', () => {
+  it('shows the sand welcome when nobody has connected here, and "Look around first" opens Home as before', () => {
+    storageMock.clear();
+    sessionStorage.clear();
+    render(<App walletAddress={null} />);
+    expect(screen.getAllByRole('heading', { name: /Your G\$,\s*now naira\./ }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryAllByText(/your balance/i)).toHaveLength(0);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Look around first' })[0]);
+    expect(screen.getAllByText(/your balance/i)[0]).toBeInTheDocument();
+  });
+
+  it('people who connected here before go straight to Home (their wallet reconnects by itself)', () => {
+    storageMock.clear();
+    sessionStorage.clear();
+    storageMock.setItem('goodcash_last_wallet', '0x1111111111111111111111111111111111111111');
+    render(<App walletAddress={null} />);
+    expect(screen.queryAllByRole('heading', { name: /now naira/ })).toHaveLength(0);
+    expect(screen.getAllByText(/your balance/i)[0]).toBeInTheDocument();
+  });
+});

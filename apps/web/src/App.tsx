@@ -31,6 +31,7 @@ import { MobileBottomNav } from './components/MobileBottomNav';
 import { DesktopRail } from './components/DesktopRail';
 import { RecentActivity } from './components/RecentActivity';
 import { Icon } from './components/Icon';
+import { WelcomeScreen } from './components/WelcomeScreen';
 import { ConfirmModal } from './components/ConfirmModal';
 import { CashOutTracker } from './components/CashOutTracker';
 import { HistoryCard, getHistoryNaira, type SwapHistoryItem } from './components/HistoryCard';
@@ -137,6 +138,22 @@ export function App({
   const [currentTab, setCurrentTab] = useState<'home' | 'cashout' | 'history' | 'offramp'>('home');
   const [language] = useState<Language>('en');
   const [miniPayBlocked, setMiniPayBlocked] = useState<boolean>(() => detectMiniPay());
+  /** The visitor chose to browse Home without a wallet this session (skips the welcome) */
+  const [lookAround, setLookAround] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem('goodcash_look_around') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const lookAroundFirst = () => {
+    setLookAround(true);
+    try {
+      sessionStorage.setItem('goodcash_look_around', '1');
+    } catch {
+      /* private windows can refuse storage; the choice still holds until reload */
+    }
+  };
   const [walletAddress, setWalletAddress] = useState<string | null>(initialWalletAddress);
   const [swapError, setSwapError] = useState<string | null>(null);
   const [pendingSwapResult, setPendingSwapResult] = useState<{
@@ -1537,6 +1554,17 @@ export function App({
   // The strip stays out of the way while a pop-up is open
   const strip = addOpen ? null : <StatusStrip notice={statusNotice} />;
 
+  // First visit with no wallet: the sand welcome. People who connected here before go straight to Home (their wallet
+  // reconnects by itself), and "Look around first" keeps the old way of browsing Home without a wallet.
+  let hadWalletHere = false;
+  try {
+    hadWalletHere = !!localStorage.getItem('goodcash_last_wallet');
+  } catch {
+    hadWalletHere = false;
+  }
+  const showWelcome = !walletAddress && !isDemoMode && !lookAround && !hadWalletHere && !miniPayBlocked && !detectMiniPay();
+  const welcomeProps = { onConnect: handleConnectWallet, onLookAround: lookAroundFirst };
+
   return (
     <div className="gc min-h-screen flex flex-col">
       {magicOpen && (
@@ -1669,6 +1697,10 @@ export function App({
       />
 
       <main className="gc-main gc-main--rail">
+        {showWelcome ? (
+          <WelcomeScreen variant="desk" {...welcomeProps} />
+        ) : (
+        <>
         <DesktopRail
           active={currentTab === 'offramp' ? 'cashout' : currentTab}
           onSelect={(tab) => {
@@ -1908,6 +1940,8 @@ export function App({
             </>
           )}
         </aside>
+        )}
+        </>
         )}
       </main>
 
@@ -2161,6 +2195,8 @@ export function App({
             onClose={() => setMobileView('home')}
             onNavigate={(tab) => setMobileView(tab)}
           />
+        ) : showWelcome ? (
+          <WelcomeScreen variant="phone" {...welcomeProps} />
         ) : (
           <>
             {/* Phone Home: the balance on full-width purple sand (wallet and help at its top), then the round buttons */}

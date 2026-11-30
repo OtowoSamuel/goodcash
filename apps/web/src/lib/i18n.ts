@@ -283,7 +283,7 @@ export const translations: Record<Language, Partial<Translations>> = {
     maxButton: 'MAX',
     reviewCashOut: 'Review cash out',
     rateUnavailableTryAgain: 'Rate unavailable, try again',
-    estimateFinalAmountNote: 'Estimate. Final amount is set by our payout partner when the order is created.',
+    estimateFinalAmountNote: 'The exact amount is fixed when your order is created.',
     stepReview: 'Review',
     stepSwap: 'Convert',
     stepOrder: 'Payment',

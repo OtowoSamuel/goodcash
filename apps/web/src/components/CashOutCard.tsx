@@ -212,7 +212,7 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
               padding: 0,
             }}
           />
-          <span className="gc-pill gc-pill--yellow">G$</span>
+          <span className="gc-pill">G$</span>
         </div>
         <div className="gc-chips">
           {[25, 50, 75, 100].map((pct) => (
@@ -228,13 +228,13 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
         </div>
         {!IS_DEMO_MODE && (
           <div className="gc-sm" role={isBelowMinimum && amountNumber > 0 ? 'alert' : undefined} style={{ marginTop: 8, fontWeight: 700, color: isBelowMinimum && amountNumber > 0 ? '#b00020' : '#444' }}>
-            Minimum cash out is about {minG.toLocaleString()} G$
+            Minimum cash out is {minG.toLocaleString()} G$
           </div>
         )}
       </div>
 
-      {/* YOU RECEIVE ABOUT Card */}
-      <div className="gc-card gc-card--mint">
+      {/* You receive (at today's rate) card */}
+      <div className="gc-card">
         <span className="gc-lab">{t.youReceiveAbout}</span>
         <div className="gc-row">
           <div className="gc-big" role="status" aria-live="polite">
@@ -249,7 +249,7 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
               t.nairaUnavailable
             )}
           </div>
-          <span className="gc-pill gc-pill--white">NGN</span>
+          <span className="gc-pill gc-pill--mint">NGN</span>
         </div>
         <div className="gc-sm" style={{ marginTop: '2px' }}>{t.estimateFinalAmountNote}</div>
         {rateError && (

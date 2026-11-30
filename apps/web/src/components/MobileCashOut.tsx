@@ -90,23 +90,26 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
       <div className="gc-card">
         <div className="gc-row mb-2">
           <span className="gc-lab">
-            YOU GIVE
+            You give
           </span>
           <button
             type="button"
             onClick={handleMax}
-            className="gc-pill gc-hit"
+            className="gc-pill gc-hit gc-pill--max"
           >
-            MAX {maxG.toLocaleString('en-US', { maximumFractionDigits: 1 })}
+            Max
           </button>
         </div>
         <div className="gc-row">
           <span className="gc-big tabular-nums">
             {amountG.toLocaleString('en-US', { maximumFractionDigits: 4 })}
           </span>
-          <span className="gc-pill gc-pill--yellow">
+          <span className="gc-pill">
             G$
           </span>
+        </div>
+        <div className="gc-sm gc-cash__have">
+          You have {maxG.toLocaleString('en-US', { maximumFractionDigits: 1 })} G$
         </div>
       </div>
 
@@ -117,10 +120,10 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
       >
         {belowMinimum
           ? `Minimum cash out is ${minG.toLocaleString()} G$. Enter a bit more to continue.`
-          : `Minimum cash out is about ${minG.toLocaleString()} G$`}
+          : `Minimum cash out is ${minG.toLocaleString()} G$`}
       </p>
 
-      <div className="gc-card gc-card--mint">
+      <div className="gc-card">
         <div className="gc-lab mb-1">
           You receive at today's rate
         </div>
@@ -128,12 +131,12 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
           <span className="gc-big">
             {nairaEstimate !== null ? `₦${nairaEstimate.toLocaleString()}` : '₦—'}
           </span>
-          <span className="gc-pill gc-pill--white">
+          <span className="gc-pill gc-pill--mint">
             NGN
           </span>
         </div>
-        <div className="gc-sm mt-1">
-          at least ${usdtEstimate > 0 ? usdtEstimate.toFixed(2) : '0.00'}
+        <div className="gc-sm mt-1 gc-cash__floor">
+          Never less than ${usdtEstimate > 0 ? usdtEstimate.toFixed(2) : '0.00'}
         </div>
       </div>
 

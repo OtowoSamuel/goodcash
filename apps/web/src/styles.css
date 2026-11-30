@@ -1728,3 +1728,79 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 /* Claim button while waiting for the next free G$: a softer countdown */
 .gc .gc-pact--wait { color: var(--gc-muted); }
 .gc .gc-pact--wait .gc-pact__icon { background: var(--gc-pill-default); color: var(--gc-pu-text); border-color: transparent; }
+
+/* ═══ Welcome (first visit, no wallet): purple sand, what GoodCash does, the ways in ═══ */
+.gc .gc-welcome {
+  position: relative;
+  overflow: hidden;
+  margin: -16px -16px 0;
+  min-height: calc(100dvh - env(safe-area-inset-top, 0px));
+  display: flex;
+  background: var(--gc-sky);
+  color: var(--gc-ink);
+}
+.gc .gc-welcome .gc-sand__dune--back { height: 44%; }
+.gc .gc-welcome .gc-sand__dune--front { height: 30%; }
+.gc .gc-welcome .gc-sand__wind { height: 46%; }
+.gc .gc-welcome .gc-sand__devil { bottom: 26%; }
+.gc .gc-welcome__body { position: relative; flex: 1; display: flex; flex-direction: column; padding: 28px 24px calc(28px + env(safe-area-inset-bottom, 0px)); }
+.gc .gc-welcome__logo { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; }
+.gc .gc-welcome__title { margin: 64px 0 14px; font-size: 44px; line-height: 1.04; font-weight: 700; letter-spacing: -0.03em; }
+.gc .gc-welcome__text { margin: 0; max-width: 300px; font-size: 17px; line-height: 1.45; color: rgba(28, 20, 52, 0.78); }
+.gc .gc-welcome__actions { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.gc .gc-welcome__primary, .gc .gc-welcome__secondary {
+  height: 54px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.gc .gc-welcome__primary { border: 0; background: #fff; color: var(--gc-ink); }
+.gc .gc-welcome__secondary { border: 1.5px solid rgba(255, 255, 255, 0.9); background: transparent; color: #fff; }
+.gc .gc-welcome__look { align-self: center; margin-top: 4px; padding: 6px 10px; border: 0; background: none; color: #fff; font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+.gc .gc-dwelcome { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 40px; padding-top: 16px; }
+.gc .gc-dwelcome__top { display: flex; flex-wrap: wrap; align-items: center; gap: 48px; }
+.gc .gc-dwelcome__copy { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.gc .gc-dwelcome__title { margin: 0; font-size: 60px; line-height: 1.02; font-weight: 700; letter-spacing: -0.03em; }
+.gc .gc-dwelcome__text { margin: 0; max-width: 460px; font-size: 19px; line-height: 1.5; color: var(--gc-muted); }
+.gc .gc-dwelcome__actions { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 8px; }
+.gc .gc-btn.gc-dwelcome__btn { width: auto; height: 54px; padding: 0 26px; font-size: 17px; }
+.gc .gc-dwelcome__look { align-self: flex-start; font-size: 15px; }
+.gc .gc-dwelcome__card {
+  position: relative;
+  overflow: hidden;
+  flex: 1 1 460px;
+  max-width: 620px;
+  min-width: 0;
+  aspect-ratio: 1.6 / 1;
+  border-radius: 28px;
+  background: var(--gc-sky);
+  box-shadow: 0 24px 50px rgba(113, 69, 210, 0.2);
+}
+.gc .gc-dwelcome__card .gc-sand__dune--back { height: 52%; }
+.gc .gc-dwelcome__card .gc-sand__dune--front { height: 34%; }
+.gc .gc-dwelcome__card .gc-sand__wind { height: 62%; }
+.gc .gc-dwelcome__card .gc-sand__devil { bottom: 22%; }
+.gc .gc-dwelcome__brand { position: absolute; right: 28px; bottom: 20px; font-size: 46px; font-weight: 800; letter-spacing: -0.03em; color: rgba(255, 255, 255, 0.94); }
+.gc .gc-dwelcome__tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.gc .gc-dwelcome__tile { display: flex; flex-direction: column; gap: 12px; padding: 20px 22px; border: 1px solid var(--gc-line); border-radius: 20px; background: #fff; }
+.gc .gc-dwelcome__tile svg { color: var(--gc-pu); }
+.gc .gc-dwelcome__tile-title { font-size: 17px; font-weight: 700; }
+.gc .gc-dwelcome__tile-text { font-size: 15px; line-height: 1.45; color: var(--gc-muted); }
+@media (max-width: 899px) { .gc .gc-dwelcome__tiles { grid-template-columns: minmax(0, 1fr); } }
+
+/* ═══ Cash out polish (approved board) ═══ */
+.gc .gc-cash__have { margin-top: 6px; color: var(--gc-muted); font-weight: 500; }
+.gc .gc-pill.gc-pill--max { color: var(--gc-pu-text); border-color: transparent; }
+.gc .gc-cash__floor { color: var(--gc-muted); font-weight: 500; }
+
+/* ═══ Cash out paid (approved receipt look) ═══ */
+.gc .gc-done__card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px 20px; text-align: center; border-radius: 24px; }
+.gc .gc-done__tick { width: 56px; height: 56px; border-radius: 999px; background: var(--gc-mi); color: var(--gc-mi-ink); display: flex; align-items: center; justify-content: center; }
+.gc .gc-done__label { padding-top: 6px; font-size: 15px; font-weight: 600; color: var(--gc-muted); }
+.gc .gc-done__amount { font-size: 44px; font-weight: 700; letter-spacing: -0.02em; }
+.gc .gc-done__when { font-size: 14px; color: var(--gc-muted); }
+.gc .gc-welcome { box-sizing: border-box; width: calc(100% + 32px); max-width: calc(100% + 32px); align-self: stretch; }
+.gc .gc-welcome__body { min-width: 0; box-sizing: border-box; width: 100%; }
+.gc .gc-welcome__actions > button { box-sizing: border-box; width: 100%; }

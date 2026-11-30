@@ -7,6 +7,11 @@ interface MobileSuccessViewProps {
   onViewTransaction: () => void;
 }
 
+function nowText(): string {
+  return new Date().toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+/** After a cash out is paid: the amount, when, and the way to the full receipt (sent, contributions, fee, reference). */
 export const MobileSuccessView: React.FC<MobileSuccessViewProps> = ({
   nairaEstimate,
   onClose,
@@ -16,38 +21,28 @@ export const MobileSuccessView: React.FC<MobileSuccessViewProps> = ({
 
   return (
     <div className="gc fixed inset-0 z-50 flex flex-col overflow-hidden md:hidden">
-      <div
-        className="gc-col"
-        style={{ padding: '14px 14px 0', gap: '10px', flex: 1 }}
-      >
-        {/* Success hero */}
-        <div className="gc-hero">
-          <div className="absolute left-1/2 top-0 w-[138px] -translate-x-1/2">
-            <i className="gc-c1" style={{ width: '62px', height: '62px', left: '38px', top: '60px' }} />
-            <i className="gc-c1" style={{ width: '40px', height: '40px', left: '98px', top: '112px' }} />
-            <i className="gc-c1" style={{ width: '28px', height: '28px', left: '0px', top: '116px' }} />
-          </div>
+      <div className="gc-col gc-done" style={{ padding: '28px 18px 0', gap: '12px', flex: 1 }}>
+        <div className="gc-card gc-done__card">
+          <span className="gc-done__tick" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22ZM17.4571 9.45711L11 15.9142L6.79289 11.7071L8.20711 10.2929L11 13.0858L16.0429 8.04289L17.4571 9.45711Z" fill="currentColor" />
+            </svg>
+          </span>
+          <div className="gc-done__label">Paid to your bank</div>
+          <div className="gc-done__amount">{nairaStr}</div>
+          <div className="gc-done__when">{nowText()}</div>
+          <span className="gc-tag gc-tag--paid">Paid</span>
         </div>
-
-        {/* Success card, overlapping the hero by 6px */}
-        <div className="gc-card" style={{ textAlign: 'center', marginTop: '-6px' }}>
-          <div className="gc-ok">✓</div>
-          <div className="gc-lab">Cash out complete</div>
-          <div className="gc-big gc-big--success">{nairaStr}</div>
-          <div className="gc-sm">paid to your bank</div>
-        </div>
-
         <div className="gc-sp" />
-
         <button onClick={onClose} className="gc-btn gc-hit">
-          Close
+          Done
         </button>
         <button
           onClick={onViewTransaction}
           className="gc-btn gc-btn--white gc-hit"
           style={{ marginBottom: 'calc(env(safe-area-inset-bottom, 0px) + 14px)' }}
         >
-          View transaction
+          View receipt
         </button>
       </div>
     </div>
