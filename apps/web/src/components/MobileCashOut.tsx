@@ -3,7 +3,8 @@ import { getNetQuote } from '../lib/quote';
 import { getMinimumCashOutG } from '../lib/rate';
 import { IS_DEMO_MODE } from '../lib/router';
 import { StepBar, CASH_OUT_STEPS } from './StepBar';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { LIVE_QUOTES, getLiveNetQuote } from '../lib/liveQuote';
 
 export interface MobileCashOutProps {
   balanceG: number;
@@ -29,7 +30,8 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
   const maxG = Math.max(0, Math.floor(balanceG * 10) / 10);
   const amountG = Math.min(parseFloat(rawInput || '0') || 0, maxG);
 
-  const usdtEstimate = (() => {
+  // Fixed prices in dev and tests; live on-chain prices in production (the same quote the desktop screen uses)
+  const fixedUsdt = (() => {
     if (amountG <= 0) return 0;
     try {
       return Number(getNetQuote({ amountIn: BigInt(Math.floor(amountG)) * 10n ** 18n }).usdtOut) / 1e6;
@@ -37,6 +39,29 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
       return amountG * USDT_PER_G;
     }
   })();
+  const [liveUsdt, setLiveUsdt] = useState<{ amountG: number; usdt: number } | null>(null);
+  const [liveFailed, setLiveFailed] = useState(false);
+  useEffect(() => {
+    if (!LIVE_QUOTES || amountG <= 0) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      getLiveNetQuote(BigInt(Math.floor(amountG)) * 10n ** 18n)
+        .then((q) => {
+          if (cancelled) return;
+          setLiveUsdt({ amountG, usdt: Number(q.usdtOut) / 1e6 });
+          setLiveFailed(false);
+        })
+        .catch(() => {
+          if (!cancelled) setLiveFailed(true);
+        });
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [amountG]);
+  const usdtEstimate = !LIVE_QUOTES ? fixedUsdt : liveUsdt && liveUsdt.amountG === amountG ? liveUsdt.usdt : 0;
+  const pricing = LIVE_QUOTES && amountG > 0 && usdtEstimate === 0 && !liveFailed;
   const nairaEstimate =
     ngnPerUsdt && ngnPerUsdt > 0 && usdtEstimate > 0
       ? Math.round(nairaFromUsdt(usdtEstimate, ngnPerUsdt))
@@ -129,14 +154,16 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
         </div>
         <div className="gc-row">
           <span className="gc-big">
-            {nairaEstimate !== null ? `₦${nairaEstimate.toLocaleString()}` : '₦—'}
+            {pricing ? 'Working it out…' : nairaEstimate !== null ? `₦${nairaEstimate.toLocaleString()}` : '₦—'}
           </span>
           <span className="gc-pill gc-pill--mint">
             NGN
           </span>
         </div>
         <div className="gc-sm mt-1 gc-cash__floor">
-          Never less than ${usdtEstimate > 0 ? usdtEstimate.toFixed(2) : '0.00'}
+          {liveFailed && usdtEstimate === 0
+            ? 'We could not get today\'s price. Check your connection and try again.'
+            : 'The exact amount is fixed on the next screen, before you confirm.'}
         </div>
       </div>
 

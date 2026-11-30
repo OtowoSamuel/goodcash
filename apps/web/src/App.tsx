@@ -227,6 +227,12 @@ export function App({
     bankCode?: string;
   } | null>(null);
 
+  /** The naira actually paid: the partner's own order amount × its locked rate, else what this cash out converted at */
+  const paidNaira = (): number | null => {
+    const fromOrder = Number(trackerData?.initialOrder?.expectedNaira);
+    if (Number.isFinite(fromOrder) && fromOrder > 0) return Math.round(fromOrder);
+    return trackerData?.ngnPerUsdt ? nairaFromUsdt(trackerData.usdtReceived, trackerData.ngnPerUsdt) : null;
+  };
   const [trackerData, setTrackerData] = useState<{
     txHash: string;
     usdtReceived: number;
@@ -322,7 +328,7 @@ export function App({
     let alive = true;
     const finish = () => {
       if (!alive) return;
-      const naira = trackerData?.ngnPerUsdt ? nairaFromUsdt(trackerData.usdtReceived, trackerData.ngnPerUsdt) : null;
+      const naira = paidNaira();
       setHistory((prev) =>
         prev.map((h) =>
           h.kind !== 'onramp' && h.orderId === orderId
@@ -443,10 +449,12 @@ export function App({
   }, [pendingQuote, isDemoMode]);
 
   const [magicOpen, setMagicOpen] = useState(false);
+  const [magicStart, setMagicStart] = useState<'magic' | undefined>(undefined);
   const MagicConnect = React.useMemo(() => React.lazy(() => import('./components/MagicConnect')), []);
 
-  const handleConnectWallet = async () => {
+  const handleConnectWallet = async (start?: 'magic') => {
     if (miniPayBlocked || detectMiniPay()) return;
+    setMagicStart(start === 'magic' ? 'magic' : undefined);
     if (isDemoMode) {
       setWalletAddress('0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF');
       setWalletMessage(null);
@@ -828,7 +836,7 @@ export function App({
       if (LIVE_QUOTES) {
         quote = await getLiveNetQuote(gToWei(amountG));
         if (Number(quote.usdtOut) / 1e6 < MIN_NET_USDT_REQUIRED) {
-          throw new Error(`Minimum cash out is about ${getMinimumCashOutG().toLocaleString()} G$. Your amount is a little below it.`);
+          throw new Error(`Minimum cash out is ${getMinimumCashOutG().toLocaleString()} G$. Your amount is a little below it.`);
         }
       }
       if (await isOneTapRouterPaused()) {
@@ -959,7 +967,7 @@ export function App({
       if (LIVE_QUOTES) {
         quote = await getLiveNetQuote(gToWei(amountG));
         if (Number(quote.usdtOut) / 1e6 < MIN_NET_USDT_REQUIRED) {
-          throw new Error(`Minimum cash out is about ${getMinimumCashOutG().toLocaleString()} G$. Your amount is a little below it.`);
+          throw new Error(`Minimum cash out is ${getMinimumCashOutG().toLocaleString()} G$. Your amount is a little below it.`);
         }
       }
       const swapResult = await executeRouterSwap({
@@ -1563,13 +1571,19 @@ export function App({
     hadWalletHere = false;
   }
   const showWelcome = !walletAddress && !isDemoMode && !lookAround && !hadWalletHere && !miniPayBlocked && !detectMiniPay();
-  const welcomeProps = { onConnect: handleConnectWallet, onLookAround: lookAroundFirst };
+  const welcomeProps = {
+    onWalletApp: () => void handleConnectWallet(),
+    onEmail: () => void handleConnectWallet('magic'),
+    onLookAround: lookAroundFirst,
+    connectMessage: walletMessage,
+  };
 
   return (
     <div className="gc min-h-screen flex flex-col">
       {magicOpen && (
         <React.Suspense fallback={null}>
           <MagicConnect
+            start={magicStart}
             onConnected={onMagicConnected}
             onError={onMagicError}
             onClose={() => setMagicOpen(false)}
@@ -2034,7 +2048,7 @@ export function App({
                 const amountWei = gToWei(amountG);
                 quote = LIVE_QUOTES ? await getLiveNetQuote(amountWei) : getNetQuote({ amountIn: amountWei });
                 if (LIVE_QUOTES && Number(quote.usdtOut) / 1e6 < MIN_NET_USDT_REQUIRED) {
-                  setWalletMessage(`Minimum cash out is about ${getMinimumCashOutG().toLocaleString()} G$. Your amount is a little below it.`);
+                  setWalletMessage(`Minimum cash out is ${getMinimumCashOutG().toLocaleString()} G$. Your amount is a little below it.`);
                   return;
                 }
               } catch {
@@ -2059,6 +2073,7 @@ export function App({
                 : null
             }
             usdtEstimate={pendingQuote?.quote ? Number(pendingQuote.quote.usdtOut) / 1e6 : null}
+            usdtMin={pendingQuote?.quote ? Number(computeOneTapMinOut(pendingQuote.quote)) / 1e6 : null}
             oneTap={ONE_TAP_ENABLED}
             networkFee={networkFee}
             ngnPerUsd={pendingQuote?.ngnPerUsdt ?? liveNgnRate}
@@ -2144,11 +2159,10 @@ export function App({
         ) : mobileView === 'success' ? (
           <MobileSuccessView
             nairaEstimate={
-              pendingQuote?.quote && pendingQuote.ngnPerUsdt
+              paidNaira() ??
+              (pendingQuote?.quote && pendingQuote.ngnPerUsdt
                 ? nairaFromUsdt(Number(pendingQuote.quote.usdtOut) / 1e6, pendingQuote.ngnPerUsdt)
-                : trackerData?.ngnPerUsdt
-                ? nairaFromUsdt(trackerData.usdtReceived, trackerData.ngnPerUsdt)
-                : null
+                : null)
             }
             onClose={() => {
               setTrackerData(null);
@@ -2208,7 +2222,7 @@ export function App({
                     <button
                       type="button"
                       className="gc-phero__wallet gc-hit"
-                      onClick={walletAddress ? () => setWalletSheetOpen(true) : handleConnectWallet}
+                      onClick={walletAddress ? () => setWalletSheetOpen(true) : () => void handleConnectWallet()}
                     >
                       <span className="gc-phero__avatar"><Icon name="user" size={18} /></span>
                       {walletAddress ? walletAddress.slice(0, 6) + '…' + walletAddress.slice(-4) + ' ▾' : 'Connect wallet'}

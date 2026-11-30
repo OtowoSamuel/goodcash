@@ -12,20 +12,22 @@ interface Props {
   onClose: () => void;
   /** A wallet app on the customer's phone connected (straight to Celo, outside Magic's panel). */
   onWalletApp: (address: string) => void;
+  /** 'magic' opens straight at email and passkey sign-in (the Welcome screen's "Sign in with email or passkey") */
+  start?: 'magic';
 }
 
 /**
  * The "Connect wallet" panel from Magic's Wallet Kit, shown as a pop-up. It is loaded on demand: the Magic SDK
  * must be created first (it carries the Wallet Kit extension the panel needs).
  */
-export default function MagicConnect({ onConnected, onError, onClose, onWalletApp }: Props) {
+export default function MagicConnect({ onConnected, onError, onClose, onWalletApp, start }: Props) {
   const [ready, setReady] = useState(false);
   // A browser with no wallet in it (a phone browser, or a computer without a wallet extension) first asks how to
   // connect. Magic's own wallet list only knows Ethereum, not Celo, so wallet apps connect through our own link
   // that asks for Celo. Email and passkey sign-in stay with Magic.
   // A browser with OKX Wallet in it also asks first, so OKX can be picked (Magic's own list has no OKX).
   const hasOkx = okxProvider() !== null;
-  const [choice, setChoice] = useState<'ask' | 'magic'>(() => (browserHasWallet() && !hasOkx ? 'magic' : 'ask'));
+  const [choice, setChoice] = useState<'ask' | 'magic'>(() => (start === 'magic' || (browserHasWallet() && !hasOkx) ? 'magic' : 'ask'));
   const [busy, setBusy] = useState(false);
 
   const useWalletApp = async () => {

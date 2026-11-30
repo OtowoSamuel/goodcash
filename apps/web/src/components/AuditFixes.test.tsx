@@ -1,0 +1,93 @@
+import React from 'react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import { ReadinessCard } from './ReadinessCard';
+import { RecentActivity } from './RecentActivity';
+import { WelcomeScreen } from './WelcomeScreen';
+import { MobileCashOut } from './MobileCashOut';
+import { MobileReviewView } from './MobileReviewView';
+import { MobileSuccessView } from './MobileSuccessView';
+import type { SwapHistoryItem } from './HistoryCard';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('Money words say only what is true', () => {
+  it('Cash out does not promise a floor it cannot guarantee', () => {
+    render(<MobileCashOut balanceG={20000} ngnPerUsdt={1500} onClose={vi.fn()} onReview={vi.fn()} />);
+    expect(document.body.textContent).not.toMatch(/Never less than/);
+    expect(screen.getByText(/exact amount is fixed on the next screen/)).toBeInTheDocument();
+    expect(screen.getByText('You give')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/about/);
+  });
+
+  it('Review shows the minimum the swap enforces, not the expected amount', () => {
+    render(
+      <MobileReviewView amountG={8000} nairaEstimate={1302} usdtEstimate={0.9} usdtMin={0.89} onBack={vi.fn()} onConfirm={vi.fn()} />
+    );
+    expect(screen.getByText("You receive at today's rate")).toBeInTheDocument();
+    expect(screen.getByText(/never less than \$0\.89, or nothing is sent/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\$0\.90/);
+  });
+
+  it('Welcome states the 10% GoodDollar reserve cost, never a lone "1% fee"', () => {
+    render(<WelcomeScreen variant="desk" onWalletApp={vi.fn()} onEmail={vi.fn()} onLookAround={vi.fn()} />);
+    expect(screen.getByText(/10% goes to the GoodDollar reserve/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/A 1% GoodCash fee/);
+  });
+
+  it('the Paid screen says when payment was confirmed', () => {
+    render(<MobileSuccessView nairaEstimate={1302} onClose={vi.fn()} onViewTransaction={vi.fn()} />);
+    expect(screen.getByText('Paid to your bank')).toBeInTheDocument();
+    expect(screen.getByText(/^Confirmed /)).toBeInTheDocument();
+  });
+});
+
+describe('Welcome buttons each do their own thing', () => {
+  it('"Use my wallet app" and "Sign in with email or passkey" call different handlers', () => {
+    const onWalletApp = vi.fn();
+    const onEmail = vi.fn();
+    render(<WelcomeScreen variant="phone" onWalletApp={onWalletApp} onEmail={onEmail} onLookAround={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with email or passkey' }));
+    expect(onEmail).toHaveBeenCalledTimes(1);
+    expect(onWalletApp).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Use my wallet app' }));
+    expect(onWalletApp).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows why connecting could not start instead of a button that seems dead', () => {
+    render(<WelcomeScreen variant="phone" onWalletApp={vi.fn()} onEmail={vi.fn()} onLookAround={vi.fn()} connectMessage="Wallet connection is not set up in this build yet." />);
+    expect(screen.getByRole('alert')).toHaveTextContent('not set up');
+  });
+});
+
+describe('Hidden balance stays hidden', () => {
+  it('hiding the balance also hides "G$ to go", which would give the balance away', () => {
+    render(<ReadinessCard variant="phoneHero" balanceG={1240} language="en" ngnPerUsdt={1500} onCashOutClick={vi.fn()} />);
+    expect(document.body.textContent).toMatch(/to go/);
+    fireEvent.click(screen.getByRole('button', { name: 'Hide balance' }));
+    expect(document.body.textContent).not.toMatch(/to go/);
+    expect(document.body.textContent).not.toMatch(/1,240/);
+    fireEvent.click(screen.getByRole('button', { name: 'Show balance' }));
+  });
+});
+
+describe('Recent uses the live status', () => {
+  it('a cash out the partner has paid shows Paid on Home even if this device saved it as processing', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: 'fulfilled' }) }));
+    const item = {
+      id: 'x1',
+      orderId: 'ord-1',
+      timestamp: Date.now(),
+      amountInG: 8000,
+      amountOutUsdt: 0.9,
+      txHash: '0xabc',
+      nairaAmount: 1302,
+      steps: { swapped: 'completed', sentToPartner: 'completed', paidInNaira: 'processing' },
+    } as unknown as SwapHistoryItem;
+    render(<RecentActivity history={[item]} ngnPerUsdt={1500} onSeeAll={vi.fn()} />);
+    await waitFor(() => expect(screen.getByText('Paid')).toBeInTheDocument());
+  });
+});

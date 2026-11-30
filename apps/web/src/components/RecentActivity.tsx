@@ -3,8 +3,9 @@ import { Icon } from './Icon';
 import {
   getHistoryNaira,
   getHistoryStatusLabel,
-  getSavedHistoryStatus,
+  getLiveHistoryStatus,
   isListedInHistory,
+  useLiveOrderStatuses,
   type SwapHistoryItem,
 } from './HistoryCard';
 
@@ -27,6 +28,8 @@ function shortDate(ts: number): string {
 /** Desktop Home: the last few cash outs and top-ups, with the same Paid / Processing words as History. */
 export const RecentActivity: React.FC<RecentActivityProps> = ({ history, ngnPerUsdt = null, onSeeAll, limit = 5, title = 'Recent activity' }) => {
   const items = history.filter(isListedInHistory).slice(0, limit);
+  // The same live check History does, so a paid cash out never still says Processing here
+  const live = useLiveOrderStatuses(items);
   const headingId = `gc-recent-title-${limit}`;
   return (
     <section className="gc-recent" aria-labelledby={headingId}>
@@ -43,7 +46,7 @@ export const RecentActivity: React.FC<RecentActivityProps> = ({ history, ngnPerU
       ) : (
         <ul className="gc-recent__list">
           {items.map((item) => {
-            const status = getSavedHistoryStatus(item);
+            const status = getLiveHistoryStatus(item, item.orderId ? live[item.orderId] : undefined);
             const naira = getHistoryNaira(item, ngnPerUsdt);
             const isTopUp = item.kind === 'onramp';
             const title = isTopUp ? `Added ${item.asset === 'celo' ? 'CELO' : 'G$'}` : 'Cash out to bank';

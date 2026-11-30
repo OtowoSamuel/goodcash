@@ -81,7 +81,7 @@ function describeOnramp(
     return { title: 'Paid', text: `Your ${what} is in your wallet.`, tone: 'mint' };
   }
   if (stage === 'waiting') {
-    return { title: 'Processing', text: `We have not seen your bank transfer yet. Open Add ${what} to see the bank details again.`, tone: 'yellow' };
+    return { title: 'Waiting for your transfer', text: `We have not seen your bank transfer yet. Open Add ${what} to see the bank details again.`, tone: 'yellow' };
   }
   return { title: 'Processing', text: `We have your naira and your ${what} is being added to your wallet. This usually takes a few minutes.`, tone: 'yellow' };
 }

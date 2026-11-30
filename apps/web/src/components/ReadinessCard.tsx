@@ -9,6 +9,40 @@ import { Icon } from './Icon';
 import { Modal } from './Modal';
 import { timeUntil } from '../lib/claim';
 
+// Hide balance: one choice for every balance on screen (phone and both desktop cards), remembered on this device
+const HIDE_KEY = 'goodcash_hide_balance';
+const HIDE_EVENT = 'goodcash-hide-balance';
+// Kept in memory too, so the choice holds (and stays in step across cards) when the browser refuses storage
+let hiddenInMemory = false;
+function readHidden(): boolean {
+  try {
+    const saved = localStorage.getItem(HIDE_KEY);
+    return saved === null ? hiddenInMemory : saved === '1';
+  } catch {
+    return hiddenInMemory;
+  }
+}
+function useHiddenBalance(): [boolean, () => void] {
+  const [hidden, setHidden] = useState(readHidden);
+  useEffect(() => {
+    const sync = () => setHidden(readHidden());
+    window.addEventListener(HIDE_EVENT, sync);
+    return () => window.removeEventListener(HIDE_EVENT, sync);
+  }, []);
+  const toggle = () => {
+    const next = !hidden;
+    hiddenInMemory = next;
+    setHidden(next);
+    try {
+      localStorage.setItem(HIDE_KEY, next ? '1' : '0');
+    } catch {
+      /* storage can be refused; the choice still holds until reload */
+    }
+    window.dispatchEvent(new Event(HIDE_EVENT));
+  };
+  return [hidden, toggle];
+}
+
 interface ReadinessCardProps {
   balanceG: number;
   dailyClaimG?: number;
@@ -98,7 +132,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
   const missingCelo = celoShort ? Math.max(0, celoShort.needCelo - celoShort.haveCelo) : 0;
   const feeNaira =
     celoShort?.celoUsd && ngnPerUsdt ? Math.max(10, Math.ceil((missingCelo * celoShort.celoUsd * ngnPerUsdt) / 10) * 10) : null;
-  const [hidden, setHidden] = useState(false);
+  const [hidden, toggleHidden] = useHiddenBalance();
   const [explainOpen, setExplainOpen] = useState(false);
   // The Claim button counts down to the next free G$; it ticks every 30 seconds while waiting
   const [now, setNow] = useState(() => Date.now());
@@ -115,7 +149,10 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
     ? `Almost there. You need a small CELO fee${feeNaira ? ` (₦${feeNaira.toLocaleString('en-US')} at today's rate)` : ''}.`
     : minimumReached
       ? t.readyToCashOutShort
-      : t.gToGo.replace('{n}', Math.ceil(gToGo).toLocaleString());
+      : hidden
+        // "X G$ to go" would give the balance away (minimum minus balance), so say only where cash out opens
+        ? t.cashOutOpensAt.replace('{n}', getMinimumCashOutG().toLocaleString())
+        : t.gToGo.replace('{n}', Math.ceil(gToGo).toLocaleString());
 
   // ── Phone Home: the balance on full-width purple sand, then round buttons for the four things people do ──
   if (variant === 'phoneHero') {
@@ -135,7 +172,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
                 className="gc-dbal__eye gc-hit"
                 aria-label={hidden ? 'Show balance' : 'Hide balance'}
                 aria-pressed={hidden}
-                onClick={() => setHidden((h) => !h)}
+                onClick={toggleHidden}
               >
                 <Icon name={hidden ? 'eyeSlash' : 'eye'} size={18} />
               </button>
@@ -258,7 +295,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
             className="gc-dbal__eye gc-hit"
             aria-label={hidden ? 'Show balance' : 'Hide balance'}
             aria-pressed={hidden}
-            onClick={() => setHidden((h) => !h)}
+            onClick={toggleHidden}
           >
             <Icon name={hidden ? 'eyeSlash' : 'eye'} size={18} />
           </button>

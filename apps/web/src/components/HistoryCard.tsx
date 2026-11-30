@@ -111,6 +111,44 @@ function formatDisplayDate(timestamp: number): string {
   return `${day} ${month} ${year}`;
 }
 
+/** A row's status from the partner's live order status when we have it, else from what was saved on this device. */
+export function getLiveHistoryStatus(item: SwapHistoryItem, liveStatus?: string | null): HistoryStatus {
+  if (item.kind === 'onramp') return getSavedHistoryStatus(item);
+  if (isPaidOutStatus(liveStatus ?? undefined) || item.steps?.paidInNaira === 'completed') return 'paid';
+  if (liveStatus && ['initiated', 'deposited', 'pending', 'fulfilling'].includes(liveStatus)) return 'onItsWay';
+  if (item.steps?.paidInNaira === 'processing' || item.steps?.sentToPartner === 'completed') return 'onItsWay';
+  return 'unknown';
+}
+
+/** Live partner status for the cash outs among these rows that are not already marked paid (keyed by order id). */
+export function useLiveOrderStatuses(items: SwapHistoryItem[]): Record<string, string> {
+  const [statuses, setStatuses] = React.useState<Record<string, string>>({});
+  const ids = items
+    .filter((h) => h.kind !== 'onramp' && h.steps?.paidInNaira !== 'completed')
+    .map((h) => h.orderId)
+    .filter((id): id is string => Boolean(id));
+  const key = ids.join(',');
+  React.useEffect(() => {
+    if (!key) return;
+    let cancelled = false;
+    key.split(',').forEach(async (id) => {
+      try {
+        const res = await fetch(`${ORDERS_API_BASE}/orders/${id}`);
+        if (res.ok && !cancelled) {
+          const data = (await res.json()) as { status?: string };
+          if (data.status) setStatuses((prev) => ({ ...prev, [id]: data.status as string }));
+        }
+      } catch {
+        // Keep the saved status when the lookup fails
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [key]);
+  return statuses;
+}
+
 export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClick: _onCashOutClick, language, ngnPerUsdt = null, walletAddress = null }) => {
   const t = getTranslations(language);
   const [currentFilter, setCurrentFilter] = useState<FilterType>('all');
@@ -146,22 +184,8 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
   }, [history]);
 
   // Derive overall status for each item
-  const getItemStatus = (item: SwapHistoryItem): 'paid' | 'onItsWay' | 'unknown' => {
-    if (item.kind === 'onramp') return getSavedHistoryStatus(item);
-    const liveOrder = item.orderId ? orderStatuses[item.orderId] : undefined;
-    const liveStatus = liveOrder?.status;
-
-    if (isPaidOutStatus(liveStatus) || item.steps?.paidInNaira === 'completed') {
-      return 'paid';
-    }
-    if (liveStatus && ['initiated', 'deposited', 'pending', 'fulfilling'].includes(liveStatus)) {
-      return 'onItsWay';
-    }
-    if (item.steps?.paidInNaira === 'processing' || item.steps?.sentToPartner === 'completed') {
-      return 'onItsWay';
-    }
-    return 'unknown';
-  };
+  const getItemStatus = (item: SwapHistoryItem): HistoryStatus =>
+    getLiveHistoryStatus(item, item.orderId ? orderStatuses[item.orderId]?.status : undefined);
 
   // Filter history
   const filteredHistory = history.filter(isListedInHistory).filter((item) => {

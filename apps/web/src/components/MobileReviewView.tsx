@@ -10,6 +10,8 @@ export interface MobileReviewViewProps {
   amountG: number | null;
   nairaEstimate: number | null;
   usdtEstimate: number | null;
+  /** The smallest USDT the swap accepts; below it the swap stops and the G$ stays in the wallet */
+  usdtMin?: number | null;
   /** True when one tap does everything (the one-tap router is on and open). */
   oneTap?: boolean;
   /** The network fee for this cash out and whether the wallet can pay it (null while unknown). */
@@ -30,6 +32,7 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
   amountG,
   nairaEstimate,
   usdtEstimate,
+  usdtMin,
   oneTap,
   networkFee,
   ngnPerUsd,
@@ -56,7 +59,7 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
   };
 
   const nairaStr = nairaEstimate != null ? formatNaira(nairaEstimate) : '₦ -';
-  const usdtStr = usdtEstimate != null ? `$${usdtEstimate.toFixed(2)}` : '—';
+  const floorUsdt = usdtMin ?? null;
   const amountStr = amountG != null ? `${amountG.toLocaleString()} G$` : '— G$';
 
   return (
@@ -85,10 +88,11 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
 
         {/* Top Card: YOU RECEIVE */}
         <div className="gc-card">
-          <div className="gc-lab">You receive</div>
+          <div className="gc-lab">You receive at today's rate</div>
           <div className="gc-big">{nairaStr}</div>
           <div className="gc-sm">
-            for {amountStr} · at least {usdtStr}
+            for {amountStr}
+            {floorUsdt != null && floorUsdt > 0 ? ` · never less than $${floorUsdt.toFixed(2)}, or nothing is sent` : ''}
           </div>
         </div>
 

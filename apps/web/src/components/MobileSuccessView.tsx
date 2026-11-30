@@ -18,6 +18,8 @@ export const MobileSuccessView: React.FC<MobileSuccessViewProps> = ({
   onViewTransaction,
 }) => {
   const nairaStr = nairaEstimate != null ? formatNaira(nairaEstimate) : '₦ -';
+  // When GoodCash saw the payment confirmed (this screen opens at that moment); fixed so it never changes while open
+  const [confirmedAt] = React.useState(nowText);
 
   return (
     <div className="gc fixed inset-0 z-50 flex flex-col overflow-hidden md:hidden">
@@ -30,7 +32,7 @@ export const MobileSuccessView: React.FC<MobileSuccessViewProps> = ({
           </span>
           <div className="gc-done__label">Paid to your bank</div>
           <div className="gc-done__amount">{nairaStr}</div>
-          <div className="gc-done__when">{nowText()}</div>
+          <div className="gc-done__when">Confirmed {confirmedAt}</div>
           <span className="gc-tag gc-tag--paid">Paid</span>
         </div>
         <div className="gc-sp" />

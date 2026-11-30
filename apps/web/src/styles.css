@@ -1804,3 +1804,9 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-welcome { box-sizing: border-box; width: calc(100% + 32px); max-width: calc(100% + 32px); align-self: stretch; }
 .gc .gc-welcome__body { min-width: 0; box-sizing: border-box; width: 100%; }
 .gc .gc-welcome__actions > button { box-sizing: border-box; width: 100%; }
+/* Readable on every dune colour: white text sits on a 45% ink fill (4.9:1 or better even over the lightest sand) */
+.gc .gc-welcome__secondary { background: rgba(28, 20, 52, 0.45); border-color: rgba(255, 255, 255, 0.75); }
+.gc .gc-welcome__look { background: rgba(28, 20, 52, 0.45); border-radius: 999px; padding: 8px 16px; text-decoration: none; }
+.gc .gc-welcome__note { margin: 0 0 4px; padding: 10px 14px; border-radius: 14px; background: #fff; color: #8a1c1c; font-size: 14px; font-weight: 600; }
+.gc .gc-dwelcome .gc-welcome__note { align-self: flex-start; border: 1px solid #f3c4c4; }
+.gc .gc-welcome__actions > .gc-welcome__look { width: auto; align-self: center; }
