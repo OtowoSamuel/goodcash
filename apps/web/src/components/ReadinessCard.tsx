@@ -1,10 +1,11 @@
 import { nairaFromUsdt } from '../lib/units';
-import React from 'react';
+import React, { useState } from 'react';
 import type { Language } from '../lib/i18n';
 import { getTranslations } from '../lib/i18n';
 import { getCashoutRate, getMinimumCashOutG } from '../lib/rate';
 import type { SwapHistoryItem } from './HistoryCard';
 import { SandDunes } from './SandDunes';
+import { DuotoneIcon } from './DuotoneIcon';
 
 interface ReadinessCardProps {
   balanceG: number;
@@ -29,6 +30,11 @@ interface ReadinessCardProps {
   onAddCelo?: () => void;
   /** Opens "What it costs" */
   onSeeCosts?: () => void;
+  /**
+   * `phone` (default): the sand balance card and its buttons. Desktop splits it in two: `deskBalance` is the balance on
+   * the page with its actions as pills, `deskCard` is the GoodCash card on sand that shows where you stand.
+   */
+  variant?: 'phone' | 'deskBalance' | 'deskCard';
 }
 
 function formatG(amount: number): string {
@@ -56,6 +62,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
   celoShort = null,
   onAddCelo,
   onSeeCosts,
+  variant = 'phone',
 }) => {
   const t = getTranslations('en');
   const rate = getCashoutRate(balanceG, dailyClaimG, ngnPerUsdt);
@@ -77,6 +84,91 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
   const missingCelo = celoShort ? Math.max(0, celoShort.needCelo - celoShort.haveCelo) : 0;
   const feeNaira =
     celoShort?.celoUsd && ngnPerUsdt ? Math.max(10, Math.ceil((missingCelo * celoShort.celoUsd * ngnPerUsdt) / 10) * 10) : null;
+  const [hidden, setHidden] = useState(false);
+
+  const statusKind = needsCelo ? 'warn' : minimumReached ? 'ok' : 'wait';
+  const statusText = needsCelo
+    ? `Almost there. You need a small CELO fee${feeNaira ? ` (about ₦${feeNaira.toLocaleString('en-US')})` : ''}.`
+    : minimumReached
+      ? t.readyToCashOutShort
+      : t.gToGo.replace('{n}', Math.ceil(gToGo).toLocaleString());
+
+  // ── Desktop: the GoodCash card on purple sand, carrying where you stand ──
+  if (variant === 'deskCard') {
+    return (
+      <div className="gc-dcard">
+        <SandDunes />
+        <div className="gc-dcard__status">
+          <span className={`gc-status__dot gc-status__dot--${statusKind}`} aria-hidden="true" />
+          <span>{statusText}</span>
+        </div>
+        <div className="gc-dcard__brand" aria-hidden="true">GoodCash</div>
+      </div>
+    );
+  }
+
+  // ── Desktop: the balance on the page, with its actions as pills ──
+  if (variant === 'deskBalance') {
+    const [whole, frac] = formatG(balanceG).split('.');
+    return (
+      <section className="gc-dbal" aria-label={t.yourBalance}>
+        <div className="gc-dbal__lab">
+          {t.yourBalance}
+          <button
+            type="button"
+            className="gc-dbal__eye gc-hit"
+            aria-label={hidden ? 'Show balance' : 'Hide balance'}
+            aria-pressed={hidden}
+            onClick={() => setHidden((h) => !h)}
+          >
+            <DuotoneIcon name={hidden ? 'eyeSlash' : 'eye'} size={18} />
+          </button>
+        </div>
+        <div className="gc-dbal__amount">
+          {hidden ? '••••••' : (
+            <>
+              {whole}
+              <span className="gc-dbal__frac">.{frac}</span>
+              <span className="gc-dbal__unit">G$</span>
+            </>
+          )}
+        </div>
+        <div className="gc-dbal__naira">
+          {hidden ? 'about ₦••• after fees' : t.aboutNairaAfterFees.replace('{naira}', nairaStr)}
+          {onSeeCosts && (
+            <button type="button" className="gc-linkbtn gc-hit" onClick={onSeeCosts}>
+              See breakdown
+            </button>
+          )}
+        </div>
+        <div className="gc-dbal__actions">
+          {needsCelo ? (
+            <button type="button" onClick={onAddCelo} disabled={!onAddCelo} className={`gc-btn gc-hit gc-dbal__main${onAddCelo ? '' : ' gc-btn--dis'}`}>
+              <DuotoneIcon name="plus" size={20} />
+              Add CELO to cash out
+            </button>
+          ) : minimumReached ? (
+            <button type="button" onClick={onCashOutClick} className="gc-btn gc-hit gc-dbal__main">
+              <DuotoneIcon name="cashOut" size={20} />
+              {t.cashOut}
+            </button>
+          ) : (
+            <button type="button" disabled className="gc-btn gc-btn--dis gc-hit gc-dbal__main">
+              {t.cashOutOpensAt.replace('{n}', getMinimumCashOutG().toLocaleString())}
+            </button>
+          )}
+          {onAddClick && (
+            <button type="button" onClick={onAddClick} className="gc-btn gc-btn--white gc-hit gc-dbal__main">
+              <DuotoneIcon name="plus" size={20} />
+              Buy G$ or CELO with naira
+            </button>
+          )}
+        </div>
+        {needsCelo && <div className="gc-help">Smallest top-up is ₦1,000. What's left stays in your wallet for next time.</div>}
+        {isStale && <div className="gc-sm gc-dbal__stale">Balance refresh pending</div>}
+      </section>
+    );
+  }
 
   return (
     <>

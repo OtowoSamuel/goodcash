@@ -28,6 +28,8 @@ import { MobileProcessingView } from './components/MobileProcessingView';
 import { MobileSuccessView } from './components/MobileSuccessView';
 import { MobileHistoryView } from './components/MobileHistoryView';
 import { MobileBottomNav } from './components/MobileBottomNav';
+import { DesktopRail } from './components/DesktopRail';
+import { RecentActivity } from './components/RecentActivity';
 import { ConfirmModal } from './components/ConfirmModal';
 import { CashOutTracker } from './components/CashOutTracker';
 import { HistoryCard, getHistoryNaira, type SwapHistoryItem } from './components/HistoryCard';
@@ -1650,26 +1652,49 @@ export function App({
         isDemoMode={isDemoMode}
       />
 
-      <main className="gc-main">
-        <div className="gc-col gc-col--desk">
-          {(currentTab === 'home') && strip}
+      <main className="gc-main gc-main--rail">
+        <DesktopRail
+          active={currentTab === 'offramp' ? 'cashout' : currentTab}
+          onSelect={(tab) => {
+            setCurrentTab(tab);
+            setTrackerData(null);
+          }}
+        />
+        <div className={currentTab === 'home' ? 'gc-dhome' : 'gc-col gc-col--desk'}>
           {currentTab === 'home' ? (
             <>
-            {inviteCard}
-            <ReadinessCard
-              balanceG={balanceG}
-              dailyClaimG={123.48}
-              onCashOutClick={() => setCurrentTab('cashout')}
-              onAddClick={ADDG_ENABLED ? () => handleAddClick() : undefined}
-              language={language}
-              isStale={balanceIsStale}
-              ngnPerUsdt={liveNgnRate}
-              celoShort={celoShort}
-              onAddCelo={ADDG_ENABLED && !isDemoMode ? () => handleAddClick('celo') : undefined}
-              onSeeCosts={() => setCostsTick((n) => n + 1)}
-            />
-            {claimCard}
-            <HomeLinks language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} />
+            {/* Desktop Home: the balance and its actions on the left, the sand card and recent activity on the right */}
+            <div className="gc-dhome__main">
+              {strip}
+              {inviteCard}
+              <ReadinessCard
+                variant="deskBalance"
+                balanceG={balanceG}
+                dailyClaimG={123.48}
+                onCashOutClick={() => setCurrentTab('cashout')}
+                onAddClick={ADDG_ENABLED ? () => handleAddClick() : undefined}
+                language={language}
+                isStale={balanceIsStale}
+                ngnPerUsdt={liveNgnRate}
+                celoShort={celoShort}
+                onAddCelo={ADDG_ENABLED && !isDemoMode ? () => handleAddClick('celo') : undefined}
+                onSeeCosts={() => setCostsTick((n) => n + 1)}
+              />
+              {claimCard}
+              <HomeLinks language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} />
+            </div>
+            <aside className="gc-dhome__side">
+              <ReadinessCard
+                variant="deskCard"
+                balanceG={balanceG}
+                dailyClaimG={123.48}
+                onCashOutClick={() => setCurrentTab('cashout')}
+                language={language}
+                ngnPerUsdt={liveNgnRate}
+                celoShort={celoShort}
+              />
+              <RecentActivity history={history} ngnPerUsdt={liveNgnRate} onSeeAll={() => setCurrentTab('history')} />
+            </aside>
             </>
           ) : currentTab === 'cashout' ? (
             <>

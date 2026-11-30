@@ -4,8 +4,11 @@ import { getTranslations, type Language } from '../lib/i18n';
 import { BLOCKSCOUT_URL, SHORT_ROUTER_ADDRESS } from './SafetyBanner';
 import { InviteModal } from './InviteModal';
 import { VoteModal } from './VoteModal';
+import { DuotoneIcon, type DuotoneIconName } from './DuotoneIcon';
 
 type Sheet = 'how' | 'costs' | 'safe';
+
+const TILE_ICON: Record<Sheet, DuotoneIconName> = { how: 'question', costs: 'coins', safe: 'shield' };
 
 /**
  * Help, Invite and Vote are things people look for once in a while, so Home shows a single "More" link. It opens one
@@ -31,23 +34,31 @@ export const HomeLinks: React.FC<{ language: Language; wallet?: string | null; o
 
   return (
     <>
-      {/* Desktop: the five links as pills, as before */}
-      <div className="gc-pills gc-only-desk" role="group" aria-label="More about GoodCash">
-        {items.map(([k, text]) => (
-          <button key={k} type="button" className="gc-pill-btn gc-hit" onClick={() => setOpen(k)}>
-            {text}
-          </button>
-        ))}
+      {/* Desktop: Invite as a banner, then the help links as tiles */}
+      <div className="gc-dlinks gc-only-desk">
         {wallet && (
-          <button type="button" className="gc-pill-btn gc-hit" onClick={() => setInviting(true)}>
-            Invite friends
+          <button type="button" className="gc-dinvite gc-hit" onClick={() => setInviting(true)}>
+            <span className="gc-dinvite__text">
+              <span className="gc-dinvite__title">Invite friends</span>
+              <span className="gc-dinvite__sub">Share your link with people you know</span>
+            </span>
+            <DuotoneIcon name="users" size={44} />
           </button>
         )}
-        {wallet && (
-          <button type="button" className="gc-pill-btn gc-hit" onClick={() => setVoting(true)}>
-            Vote for GoodCash
-          </button>
-        )}
+        <div className="gc-tiles" role="group" aria-label="More about GoodCash">
+          {items.map(([k, text]) => (
+            <button key={k} type="button" className="gc-tile gc-hit" onClick={() => setOpen(k)}>
+              <DuotoneIcon name={TILE_ICON[k]} size={26} />
+              <span>{text}</span>
+            </button>
+          ))}
+          {wallet && (
+            <button type="button" className="gc-tile gc-hit" onClick={() => setVoting(true)}>
+              <DuotoneIcon name="thumbsUp" size={26} />
+              <span>Vote for GoodCash</span>
+            </button>
+          )}
+        </div>
       </div>
       {/* Phones: one calm "More" link that opens a sheet with all of them */}
       <div className="gc-more-row gc-only-phone">
