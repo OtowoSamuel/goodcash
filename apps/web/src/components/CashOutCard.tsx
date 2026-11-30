@@ -240,7 +240,7 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
           <div className="gc-big" role="status" aria-live="polite">
             {isCalculating ? (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, fontSize: 18 }}>
-                <span className="w-5 h-5 shrink-0 rounded-full border-4 border-[#111] border-t-transparent animate-spin" aria-hidden="true" />
+                <span className="w-5 h-5 shrink-0 rounded-full border-4 border-[#e1ddfe] border-t-transparent animate-spin" aria-hidden="true" />
                 Working it out…
               </span>
             ) : Number.isFinite(rate.netNaira) ? (
@@ -268,7 +268,7 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
               <button
                 key={val}
                 type="button"
-                className={`border-2 border-[#111] rounded-full px-4 py-1 font-medium transition-colors ${slippagePercent === val ? 'bg-[#7b39fc] text-white' : 'bg-white text-[#111] hover:bg-gray-100'}`}
+                className={`border-2 border-[#e1ddfe] rounded-full px-4 py-1 font-medium transition-colors ${slippagePercent === val ? 'bg-[#7145d2] text-white' : 'bg-white text-[#1c1434] hover:bg-gray-100'}`}
                 onClick={() => setSlippagePercent(val)}
               >
                 {val}%
@@ -309,14 +309,14 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
             value={accountIdentifier}
             onChange={(e) => setAccountIdentifier(e.target.value)}
             placeholder="10-digit account number"
-            className="w-full rounded-xl border-2 border-[#111] bg-white px-3 py-3 text-base text-[#111] outline-none placeholder:text-[#666] relative z-10"
+            className="w-full rounded-xl border-2 border-[#e1ddfe] bg-white px-3 py-3 text-base text-[#1c1434] outline-none placeholder:text-[#666] relative z-10"
             style={{ marginTop: '4px' }}
           />
         </div>
         <div style={{ marginTop: '12px' }}>
           <label className="gc-lab">Account name</label>
           <div
-            className="min-h-[48px] rounded-xl border-2 border-[#111] bg-white px-3 py-3 text-base text-[#111]"
+            className="min-h-[48px] rounded-xl border-2 border-[#e1ddfe] bg-white px-3 py-3 text-base text-[#1c1434]"
             style={{ marginTop: '4px' }}
           >
             {verificationStatus === 'loading' && <span className="text-[#666]">Checking your account…</span>}
@@ -332,7 +332,7 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
                 value="yes"
                 checked={confirmed}
                 onChange={(e) => setConfirmed(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#7b39fc]"
+                className="mt-0.5 h-4 w-4 accent-[#7145d2]"
               />
               I confirm this is my account name
             </label>

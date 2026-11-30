@@ -101,10 +101,10 @@ export const BankDetailsModal: React.FC<BankDetailsModalProps> = ({ isOpen, onCl
         value={accountIdentifier}
         onChange={(e) => setAccountIdentifier(e.target.value.replace(/\D/g, ''))}
         placeholder="10-digit account number"
-        className="w-full rounded-xl border-[2.5px] border-[#111] bg-white px-4 py-3 text-base font-bold text-[#111] outline-none"
+        className="w-full rounded-xl border border-[#e1ddfe] bg-white px-4 py-3 text-base font-bold text-[#1c1434] outline-none"
       />
 
-      <div className="gc-note mt-3" style={{ background: verificationStatus === 'verified' ? '#8cf0c0' : '#fff' }}>
+      <div className="gc-note mt-3" style={{ background: verificationStatus === 'verified' ? '#d9f9e8' : '#fff' }}>
         {verificationStatus === 'loading' && 'Checking your account…'}
         {verificationStatus === 'idle' && 'Enter a 10-digit account number'}
         {verificationStatus === 'error' && (verificationError || 'Could not verify this account')}

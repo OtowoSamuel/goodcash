@@ -525,7 +525,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
             value={notifyEmail}
             onChange={(e) => { setNotifyEmail(e.target.value); if (notifyState === 'error') setNotifyState('idle'); }}
             placeholder="you@example.com"
-                    className="min-w-0 flex-1 rounded-xl border-[2.5px] border-[#111] bg-white px-3 py-2 text-sm font-bold text-[#111] outline-none"
+                    className="min-w-0 flex-1 rounded-xl border border-[#e1ddfe] bg-white px-3 py-2 text-sm font-bold text-[#1c1434] outline-none"
           />
           <button type="button" onClick={handleNotify} disabled={notifyState === 'sending'} className="gc-pill gc-pill--on gc-hit" style={{ flex: 'none' }}>
             {notifyState === 'sending' ? 'Saving…' : 'Email me'}
@@ -605,7 +605,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
 
       {/* FAILURE STATES */}
       {activeFailure === 'expired' && (
-        <div className={failureCard} style={{ background: '#ffd23f' }}>
+        <div className={failureCard} style={{ background: '#fff1bf' }}>
           <div className="gc-lab" style={{ display: 'flex', alignItems: 'center', gap: 6 }}><WarnIcon /> payment window expired</div>
           <p className="gc-sm" style={{ margin: '6px 0' }}>
             The payment window closed before the payment arrived. Nothing was taken. Please do not send anything to the old address.
@@ -633,7 +633,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
       )}
 
       {activeFailure === 'delayed' && (
-        <div className={failureCard} style={{ background: '#ffd23f' }}>
+        <div className={failureCard} style={{ background: '#fff1bf' }}>
           <div className="gc-lab" style={{ display: 'flex', alignItems: 'center', gap: 6 }}><ClockIcon /> Payment sent but naira not received after {delayedTimeoutMinutes} minutes</div>
           <p className="gc-sm" style={{ margin: '6px 0' }}>
             Your payment is safe and was received. The bank payout is taking longer than usual. It normally takes a few minutes, but it can take up to about 20 minutes. If it is still not there soon, tap Contact support and we will look into it straight away.
@@ -659,7 +659,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
       {!activeFailure && currentStep === 2 && (
         <>
           {userSent && !paymentConfirmed && (
-            <div className="gc-note" role="status" style={{ background: '#ffd23f' }}>
+            <div className="gc-note" role="status" style={{ background: '#fff1bf' }}>
               <b>Checking for your payment…</b> If you already sent it, you don't need to do anything. It can take a minute or two to show up here.
             </div>
           )}
@@ -739,7 +739,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
               </div>
             )}
 
-            <div className="gc-note" style={{ background: '#ffd23f' }}>
+            <div className="gc-note" style={{ background: '#fff1bf' }}>
               <b>Warning:</b> A smaller amount is refunded. Please send the exact amount specified.
             </div>
           </div>
@@ -779,7 +779,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
 
       {!activeFailure && currentStep === 3 && (
         <div className="gc-card" style={{ textAlign: 'center' }}>
-          <div className="w-10 h-10 rounded-full border-4 border-[#7b39fc] border-t-transparent animate-spin mx-auto mb-3" />
+          <div className="w-10 h-10 rounded-full border-4 border-[#7145d2] border-t-transparent animate-spin mx-auto mb-3" />
           <h3 className="gc-big" style={{ fontSize: 22 }}>Paying to your bank</h3>
           <p className="gc-sm" style={{ margin: '6px 0 4px' }}>{payoutStageText(localOrder.status)}</p>
           <p className="gc-sm" style={{ margin: '0 0 10px', opacity: 0.85 }}>
@@ -806,7 +806,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
 
       {!activeFailure && currentStep === 4 && (
         <>
-          <div className="gc-hero" style={{ height: 120, margin: 0, borderRadius: 18, border: '2.5px solid #111' }}>
+          <div className="gc-hero" style={{ height: 120, margin: 0, borderRadius: 18, border: '1px solid #e1ddfe' }}>
             <div className="absolute left-1/2 top-0 w-[138px] -translate-x-1/2">
               <i className="gc-c1" style={{ width: 44, height: 44, left: 38, top: 24 }} />
               <i className="gc-c1" style={{ width: 30, height: 30, left: 98, top: 62 }} />

@@ -304,7 +304,7 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
     <button type="button" onClick={onClick} disabled={!enabled || busy} className={`gc-btn gc-hit ${enabled && !busy ? '' : 'gc-btn--dis'}`} style={{ height: 46, width: '100%' }}>
       {busy ? (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-          <span className="w-4 h-4 rounded-full border-[3px] border-current border-t-transparent animate-spin" aria-hidden="true" />
+          <span className="w-4 h-4 rounded-full border border-current border-t-transparent animate-spin" aria-hidden="true" />
           {gettingFee ? 'Sending you the network fee…' : phase === 'sending' ? 'Approve in your wallet…' : phase === 'registering' ? 'Setting up your vote…' : 'Confirming…'}
         </span>
       ) : (
@@ -326,14 +326,14 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
   const showSteps = phase !== 'loading' && phase !== 'unavailable' && !!ballot && ballot.active;
   const stepStyle = (done: boolean, active: boolean): React.CSSProperties => ({ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', fontWeight: 800, opacity: done || active ? 1 : 0.55 });
   const badge = (done: boolean, n: number) => (
-    <span aria-hidden="true" style={{ width: 26, height: 26, borderRadius: 13, border: '2px solid #111', background: done ? '#8cf0c0' : '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flex: '0 0 auto' }}>
+    <span aria-hidden="true" style={{ width: 26, height: 26, borderRadius: 13, border: '1px solid #e1ddfe', background: done ? '#d9f9e8' : '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flex: '0 0 auto' }}>
       {done ? '✓' : n}
     </span>
   );
 
   return (
     <Modal label="Vote for GoodCash" title="Vote for GoodCash" onClose={busy ? () => undefined : onClose} z={70} tone="white" footer={footer}>
-      <div className="gc-note" style={{ background: '#8cf0c0' }}>
+      <div className="gc-note" style={{ background: '#d9f9e8' }}>
         <b>Voting is free.</b> GoodCash is in the GoodBuilders programme, and verified GoodDollar members help decide how much funding each project gets. Your vote uses voting points, not G$. Only a small network fee is paid, in CELO.
       </div>
 
@@ -450,7 +450,7 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
       )}
 
       {phase === 'done' && (
-        <div className="gc-note" style={{ background: '#8cf0c0', marginTop: 12 }} role="status">
+        <div className="gc-note" style={{ background: '#d9f9e8', marginTop: 12 }} role="status">
           <b>Thank you!</b> GoodCash now has {gave.gc} {gave.gc === 1 ? 'point' : 'points'} from you
           {gave.gb > 0 ? <>, and GoodBuildIt has {gave.gb}</> : null}.
         </div>

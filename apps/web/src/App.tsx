@@ -1617,7 +1617,7 @@ export function App({
           role="status"
           className="gc-note fixed left-1/2 z-[200] w-[min(92vw,420px)] -translate-x-1/2 bottom-[96px] md:bottom-auto md:top-3"
           onClick={() => setOkNotice(null)}
-          style={{ background: '#8cf0c0', cursor: 'pointer', fontWeight: 800 }}
+          style={{ background: '#d9f9e8', cursor: 'pointer', fontWeight: 800 }}
         >
           ✓ {okNotice}
         </div>
@@ -1777,11 +1777,11 @@ export function App({
             <>
               <div className="gc-card">
                 <div className="flex justify-between items-center mb-4">
-                  <h3 className="font-bold uppercase text-[#111]">WHAT YOU'LL PAY</h3>
+                  <h3 className="font-bold uppercase text-[#1c1434]">WHAT YOU'LL PAY</h3>
                 </div>
                 <div className="gc-row border-b-2 border-dashed border-[#d4c5fb] pt-3 pb-3">
                   <span>GoodDollar contribution</span>
-                  <span className="bg-[#ffd23f] px-2 py-0.5 rounded text-[#111] font-medium">10% of your G$</span>
+                  <span className="bg-[#fff1bf] px-2 py-0.5 rounded text-[#1c1434] font-medium">10% of your G$</span>
                 </div>
                 {GOODCASH_FEE_PERCENT > 0 && (
                   <div className="gc-row border-b-2 border-dashed border-[#d4c5fb] pt-3 pb-3">
@@ -1899,32 +1899,32 @@ export function App({
         />
       )}
 
-      <footer className="mt-auto flex justify-between items-center w-full bg-white border-t-4 border-[#111] px-6 py-4 text-xs">
-        <span className="font-bold text-[#111]">{t.footerText}</span>
+      <footer className="mt-auto flex justify-between items-center w-full bg-white border-t-4 border-[#e1ddfe] px-6 py-4 text-xs">
+        <span className="font-bold text-[#1c1434]">{t.footerText}</span>
         <div className="flex items-center gap-4">
           <a
             href={BLOCKSCOUT_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[#111] hover:text-[#111]/80 text-decoration-none font-bold"
+            className="text-[#1c1434] hover:text-[#1c1434]/80 text-decoration-none font-bold"
           >
             {t.contractLinkText}
           </a>
-          <span className="text-[#111] font-bold">·</span>
+          <span className="text-[#1c1434] font-bold">·</span>
           <a
             href="https://gooddollar.org"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[#111] hover:text-[#111]/80 text-decoration-none font-bold"
+            className="text-[#1c1434] hover:text-[#1c1434]/80 text-decoration-none font-bold"
           >
             {t.goodDollarLinkText}
           </a>
-          <span className="text-[#111] font-bold">·</span>
-          <a href="/about" target="_blank" rel="noopener noreferrer" className="text-[#111] hover:text-[#111]/80 text-decoration-none font-bold">About</a>
-          <span className="text-[#111] font-bold">·</span>
-          <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-[#111] hover:text-[#111]/80 text-decoration-none font-bold">Privacy</a>
-          <span className="text-[#111] font-bold">·</span>
-          <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-[#111] hover:text-[#111]/80 text-decoration-none font-bold">Terms</a>
+          <span className="text-[#1c1434] font-bold">·</span>
+          <a href="/about" target="_blank" rel="noopener noreferrer" className="text-[#1c1434] hover:text-[#1c1434]/80 text-decoration-none font-bold">About</a>
+          <span className="text-[#1c1434] font-bold">·</span>
+          <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-[#1c1434] hover:text-[#1c1434]/80 text-decoration-none font-bold">Privacy</a>
+          <span className="text-[#1c1434] font-bold">·</span>
+          <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-[#1c1434] hover:text-[#1c1434]/80 text-decoration-none font-bold">Terms</a>
         </div>
       </footer>
       {/* ── End Desktop Layout ── */}
@@ -2125,12 +2125,12 @@ export function App({
             {/* Mobile Header */}
             <div className="gc-top">
               <div className="flex items-center gap-2">
-                <span className="gc-logo text-[#111]">GoodCash</span>
+                <span className="gc-logo text-[#1c1434]">GoodCash</span>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  className="gc-chip text-[#111]"
+                  className="gc-chip text-[#1c1434]"
                   onClick={walletAddress ? () => setWalletSheetOpen(true) : handleConnectWallet}
                 >
                   {walletAddress ? walletAddress.slice(0, 6) + '…' + walletAddress.slice(-4) + ' ▾' : 'Connect wallet'}

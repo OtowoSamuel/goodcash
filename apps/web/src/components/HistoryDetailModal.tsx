@@ -92,7 +92,7 @@ const Dot: React.FC<{ state: 'done' | 'current' | 'wait'; label: string; sub: st
       className={`gc-dot ${state === 'done' ? 'gc-dot--done' : state === 'current' ? 'gc-dot--current' : ''}`}
       style={{ display: 'inline-block' }}
     />
-    <div style={{ font: "800 12px 'Bricolage Grotesque'", marginTop: 4 }}>{label}</div>
+    <div style={{ font: "800 12px Manrope", marginTop: 4 }}>{label}</div>
     <div className="gc-sm" style={{ fontSize: 11, color: '#444' }}>{sub}</div>
   </div>
 );
@@ -153,7 +153,7 @@ export const HistoryDetailModal: React.FC<HistoryDetailModalProps> = ({ item, na
   const paid = info.title === 'Paid';
   const failedFinal = info.tone === 'red';
   const step2Done = paid || info.title === 'On its way';
-  const bg = { mint: '#8cf0c0', yellow: '#ffd23f', red: '#ff9b9b', white: '#fff' }[info.tone];
+  const bg = { mint: '#d9f9e8', yellow: '#fff1bf', red: '#ff9b9b', white: '#fff' }[info.tone];
   const nairaIn = item.nairaIn ?? naira;
   const assetOutText = item.assetOut != null && Number.isFinite(item.assetOut)
     ? item.asset === 'celo'

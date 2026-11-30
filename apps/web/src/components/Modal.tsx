@@ -48,8 +48,8 @@ export const Modal: React.FC<ModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="flex w-full max-w-md flex-col overflow-hidden rounded-3xl border-[2.5px] border-[#111] shadow-[5px_5px_0_#111]"
-        style={{ maxHeight: 'min(88vh, 720px)', background: tone === 'white' ? '#fff' : '#cdb8ff' }}
+        className="flex w-full max-w-md flex-col overflow-hidden rounded-3xl border border-[#e1ddfe] shadow-sm"
+        style={{ maxHeight: 'min(88vh, 720px)', background: tone === 'white' ? '#fff' : '#bcaef9' }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 pt-4 pb-2">
@@ -61,8 +61,8 @@ export const Modal: React.FC<ModalProps> = ({
         </div>
         {footer && (
           <div
-            className="flex gap-2 border-t-[2.5px] border-[#111] px-4 py-3"
-            style={{ background: tone === 'white' ? '#fff' : '#cdb8ff' }}
+            className="flex gap-2 border-t-[2.5px] border-[#e1ddfe] px-4 py-3"
+            style={{ background: tone === 'white' ? '#fff' : '#bcaef9' }}
           >
             {footer}
           </div>

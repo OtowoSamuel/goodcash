@@ -137,7 +137,7 @@ export const SupportModal: React.FC<SupportModalProps> = ({ context, defaultTopi
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="w-full rounded-xl border-[2.5px] border-[#111] bg-white px-4 py-3 text-base font-bold text-[#111] outline-none"
+              className="w-full rounded-xl border border-[#e1ddfe] bg-white px-4 py-3 text-base font-bold text-[#1c1434] outline-none"
             />
           </div>
 
@@ -150,7 +150,7 @@ export const SupportModal: React.FC<SupportModalProps> = ({ context, defaultTopi
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder="For example: I confirmed the payment an hour ago and my bank hasn't received anything."
-              className="w-full rounded-xl border-[2.5px] border-[#111] bg-white px-4 py-3 text-base font-semibold text-[#111] outline-none"
+              className="w-full rounded-xl border border-[#e1ddfe] bg-white px-4 py-3 text-base font-semibold text-[#1c1434] outline-none"
               style={{ resize: 'vertical', minHeight: 96 }}
             />
           </div>

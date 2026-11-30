@@ -78,7 +78,7 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
         >
           ✕
         </button>
-        <span className="gc-title absolute left-1/2 -translate-x-1/2 text-[#111]">
+        <span className="gc-title absolute left-1/2 -translate-x-1/2 text-[#1c1434]">
           Cash out
         </span>
         <div className="w-10" />
@@ -159,7 +159,7 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
           disabled={!canReview}
           onClick={() => onReview(amountG, nairaEstimate, usdtEstimate)}
           className="gc-btn"
-          style={{ background: canReview ? '#7b39fc' : '#b9a6e6' }}
+          style={{ background: canReview ? '#7145d2' : '#b9a6e6' }}
         >
           Review
         </button>

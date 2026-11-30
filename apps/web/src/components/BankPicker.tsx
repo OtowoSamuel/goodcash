@@ -59,8 +59,8 @@ const Row: React.FC<{ bank: BankInstitution; selected: boolean; onPick: () => vo
       textAlign: 'left',
       padding: '10px 12px',
       borderRadius: 14,
-      border: '2.5px solid #111',
-      background: selected ? '#8cf0c0' : '#fff',
+      border: '1px solid #e1ddfe',
+      background: selected ? '#d9f9e8' : '#fff',
       fontWeight: 700,
       color: '#111',
     }}
@@ -72,7 +72,7 @@ const Row: React.FC<{ bank: BankInstitution; selected: boolean; onPick: () => vo
         height: 32,
         flex: 'none',
         borderRadius: 10,
-        border: '2px solid #111',
+        border: '1px solid #e1ddfe',
         background: '#ede6ff',
         display: 'flex',
         alignItems: 'center',
@@ -114,7 +114,7 @@ export const BankPicker: React.FC<Props> = ({ banks, loading = false, value, onC
         aria-haspopup="listbox" aria-expanded={open}
         disabled={loading}
         onClick={() => setOpen(true)}
-        className="w-full rounded-xl border-[2.5px] border-[#111] bg-white px-4 py-3 text-base font-bold text-[#111] outline-none gc-hit"
+        className="w-full rounded-xl border border-[#e1ddfe] bg-white px-4 py-3 text-base font-bold text-[#1c1434] outline-none gc-hit"
         style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, textAlign: 'left' }}
       >
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: selected ? '#111' : '#6b6585' }}>
@@ -127,7 +127,7 @@ export const BankPicker: React.FC<Props> = ({ banks, loading = false, value, onC
         <div
           role="listbox"
           aria-label="Banks"
-          style={{ marginTop: 8, border: '2.5px solid #111', borderRadius: 16, background: '#fff', padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}
+          style={{ marginTop: 8, border: '1px solid #e1ddfe', borderRadius: 16, background: '#fff', padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}
         >
           <input
             ref={searchRef}
@@ -136,7 +136,7 @@ export const BankPicker: React.FC<Props> = ({ banks, loading = false, value, onC
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search banks"
             aria-label="Search banks"
-            className="w-full rounded-xl border-[2.5px] border-[#111] bg-white px-4 py-3 text-base font-bold text-[#111] outline-none"
+            className="w-full rounded-xl border border-[#e1ddfe] bg-white px-4 py-3 text-base font-bold text-[#1c1434] outline-none"
           />
           <div style={{ maxHeight: 280, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, paddingRight: 2 }}>
             {popular.length > 0 && (

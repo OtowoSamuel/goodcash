@@ -60,7 +60,7 @@ export const InviteModal: React.FC<{ wallet: string; onClose: () => void; onVote
         </button>
       }
     >
-      <div className="gc-note" style={info && !info.open ? undefined : { background: '#8cf0c0' }}>
+      <div className="gc-note" style={info && !info.open ? undefined : { background: '#d9f9e8' }}>
         {info && !info.open ? (
           <>
             <b>The invite rewards have ended.</b> Thank you for sharing GoodCash. Your link still works as a normal link.

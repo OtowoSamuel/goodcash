@@ -95,7 +95,7 @@ function timeLeft(validUntil: string, now: number): string | null {
   return `${m}:${String(sec).padStart(2, '0')}`;
 }
 
-const INPUT = 'w-full rounded-xl border-[2.5px] border-[#111] bg-white px-4 py-3 text-base font-bold text-[#111] outline-none';
+const INPUT = 'w-full rounded-xl border border-[#e1ddfe] bg-white px-4 py-3 text-base font-bold text-[#1c1434] outline-none';
 
 export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrderCreated, initialAsset = 'g' }) => {
   const saved = useRef(loadSaved(wallet));
@@ -307,7 +307,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
 
   const emailBox = order ? (
     emailState === 'saved' ? (
-      <div className="gc-note" style={{ background: '#8cf0c0' }}>
+      <div className="gc-note" style={{ background: '#d9f9e8' }}>
         <b>We'll email you</b> when your money arrives, and again when your {what} is in your wallet.
       </div>
     ) : (
@@ -345,7 +345,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
     <button type="button" onClick={onClick} disabled={!enabled || busy} className={`gc-btn gc-hit ${enabled && !busy ? '' : 'gc-btn--dis'}`} style={{ height: 46, width: '100%' }}>
       {busy ? (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-          <span className="w-4 h-4 rounded-full border-[3px] border-current border-t-transparent animate-spin" aria-hidden="true" />
+          <span className="w-4 h-4 rounded-full border border-current border-t-transparent animate-spin" aria-hidden="true" />
           {step === 'swap' ? `Getting your ${what}…` : 'Please wait…'}
         </span>
       ) : (
@@ -389,17 +389,17 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
           <input className={INPUT} inputMode="numeric" placeholder="₦5,000" value={naira} onChange={(e) => setNaira(e.target.value.replace(/[^\d,]/g, ''))} aria-label="Amount in naira" />
         </Field>
         {!quote && !quoteError && amount >= ONRAMP_MIN_NAIRA && (
-          <div className="gc-note" style={{ background: '#8cf0c0' }} role="status" aria-live="polite">
+          <div className="gc-note" style={{ background: '#d9f9e8' }} role="status" aria-live="polite">
             <div className="gc-lab">You will get about</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span className="w-6 h-6 shrink-0 rounded-full border-4 border-[#111] border-t-transparent animate-spin" aria-hidden="true" />
+              <span className="w-6 h-6 shrink-0 rounded-full border-4 border-[#e1ddfe] border-t-transparent animate-spin" aria-hidden="true" />
               <b style={{ fontSize: 18 }}>Working out your {what}…</b>
             </div>
             <div className="gc-sm">for {formatNaira(amount)}. This only takes a moment.</div>
           </div>
         )}
         {quote && (
-          <div className="gc-note" style={{ background: '#8cf0c0' }}>
+          <div className="gc-note" style={{ background: '#d9f9e8' }}>
             <div className="gc-lab">You will get about</div>
             <b style={{ fontSize: 24 }}>{formatAssetAmount(quote.amountOutMin ?? quote.gOutMin, asset)}</b>
             <div className="gc-sm">
@@ -426,7 +426,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
         <Field label="Account number">
           <input className={INPUT} inputMode="numeric" maxLength={10} value={bank.accountIdentifier} onChange={(e) => bank.setAccountIdentifier(e.target.value.replace(/\D/g, ''))} placeholder="10-digit account number" aria-label="Account number" />
         </Field>
-        <div className="gc-note" style={{ background: bank.verificationStatus === 'verified' ? '#8cf0c0' : '#fff' }}>
+        <div className="gc-note" style={{ background: bank.verificationStatus === 'verified' ? '#d9f9e8' : '#fff' }}>
           {bank.verificationStatus === 'loading' && 'Checking your account…'}
           {bank.verificationStatus === 'idle' && 'Choose your bank and enter your account number'}
           {bank.verificationStatus === 'error' && (bank.verificationError || 'Could not verify this account')}
@@ -573,10 +573,10 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
     body = (
       <>
         {stage === 'received' ? (
-          <div className="gc-note" style={{ background: '#8cf0c0' }}>
+          <div className="gc-note" style={{ background: '#d9f9e8' }}>
             <b>We got your {formatNaira(Number(order.amountToTransfer))}.</b>
             <div className="gc-sm" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span className="w-4 h-4 shrink-0 rounded-full border-[3px] border-[#111] border-t-transparent animate-spin" aria-hidden="true" />
+              <span className="w-4 h-4 shrink-0 rounded-full border border-[#e1ddfe] border-t-transparent animate-spin" aria-hidden="true" />
               <span>Your money is being turned into {what}. Keep this page open. In a few minutes it will ask you to tap once to get your {what}.</span>
             </div>
           </div>
@@ -615,7 +615,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
     title = `Get your ${what} now`;
     body = (
       <>
-        <div className="gc-note" style={{ background: '#8cf0c0' }}>
+        <div className="gc-note" style={{ background: '#d9f9e8' }}>
           <b style={{ fontSize: 18 }}>{order ? `Your ${formatNaira(Number(order.amountToTransfer))} has arrived!` : 'Your money has arrived!'}</b>
           <div className="gc-sm" style={{ marginTop: 4 }}>
             It is waiting for you. <b>Tap "Get my {what}" below to receive your {what} in your wallet.</b> Your {what} is only added after you tap.
@@ -630,9 +630,9 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
     title = `Getting your ${what}`;
     body = (
       <>
-        <div className="gc-note" style={{ background: '#8cf0c0' }} role="status" aria-live="polite">
+        <div className="gc-note" style={{ background: '#d9f9e8' }} role="status" aria-live="polite">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span className="w-8 h-8 shrink-0 rounded-full border-4 border-[#111] border-t-transparent animate-spin" aria-hidden="true" />
+            <span className="w-8 h-8 shrink-0 rounded-full border-4 border-[#e1ddfe] border-t-transparent animate-spin" aria-hidden="true" />
             <b style={{ fontSize: 18 }}>
               {order ? `Turning your ${formatNaira(Number(order.amountToTransfer))} into ${what}…` : `Turning your money into ${what}…`}
             </b>
@@ -648,7 +648,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
   } else {
     title = 'All done';
     body = (
-      <div className="gc-note" style={{ background: '#8cf0c0' }}>
+      <div className="gc-note" style={{ background: '#d9f9e8' }}>
         <b style={{ fontSize: 20 }}>Your {what} has arrived.</b>
         <div className="gc-sm">It is in your wallet now. {asset === 'celo' ? 'It will pay the small network fee when you cash out.' : 'You can cash out any time.'}{emailState === 'saved' ? " We've also sent you an email." : ''}</div>
       </div>

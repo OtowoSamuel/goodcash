@@ -1220,3 +1220,118 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 @media (min-width: 768px) {
   .gc .gc-only-phone { display: none !important; }
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   Purple sand (redesign, 30 Nov 2026)
+   One purple in twelve tones, Manrope, calm surfaces: thin lavender borders and soft shadows instead of the
+   sticker look's black outlines and hard shadows. This block overrides the Sticker Pop rules above.
+   ═══════════════════════════════════════════════════════════════ */
+.gc {
+  --gc-bg: #f5f4fd;
+  --gc-card: #fff;
+  --gc-ink: #1c1434;
+  --gc-muted: #5c5670;
+  --gc-pu: #7145d2;
+  --gc-pu-press: #6032bb;
+  --gc-pu-text: #5b39a9;
+  --gc-sky: #bcaef9;
+  --gc-line: #ebe8fe;
+  --gc-line-strong: #d8d1fd;
+  --gc-ye: #fff1bf;
+  --gc-ye-ink: #6b4e00;
+  --gc-mi: #d9f9e8;
+  --gc-mi-ink: #0b6b3f;
+  --gc-pill-default: #ebe8fe;
+  --gc-dis-bg: #ebe8fe;
+  --gc-dis-txt: #6b5f8a;
+  --gc-dash-div: #ebe8fe;
+  color: var(--gc-ink);
+  font-variant-numeric: tabular-nums;
+}
+.gc, .gc * { font-family: Manrope, system-ui, sans-serif !important; }
+.gc *:focus-visible { outline: 3px solid #a491ec; outline-offset: 2px; }
+
+/* Calm surfaces */
+.gc .gc-card, .gc .gc-note, .gc .gc-chip, .gc .gc-back, .gc .gc-pill, .gc .gc-pill-btn, .gc .gc-more,
+.gc .gc-menu__item, .gc .gc-bar {
+  border: 1px solid var(--gc-line);
+  box-shadow: 0 1px 2px rgba(28, 20, 52, 0.05);
+}
+.gc .gc-card { border-radius: 20px; }
+.gc .gc-note { border-radius: 14px; }
+.gc .gc-back { border-radius: 999px; }
+.gc .gc-card--dashed, .gc .gc-free { border: 1.5px dashed var(--gc-line-strong); box-shadow: none; }
+.gc .gc-card--ye, .gc .gc-card--yellow { background: var(--gc-ye); border-color: transparent; }
+.gc .gc-card--mint { background: var(--gc-mi); border-color: transparent; }
+
+/* Buttons: pill shaped, no outline, deeper purple when pressed */
+.gc .gc-btn, .gc .gc-free__btn, .gc .gc-btn--yellow {
+  border: 0;
+  box-shadow: none;
+  border-radius: 999px;
+  background: var(--gc-pu);
+  color: #fff;
+  font-weight: 700;
+}
+.gc .gc-btn:active, .gc .gc-free__btn:active { background: var(--gc-pu-press); }
+.gc .gc-btn--white { background: #fff; color: var(--gc-ink); border: 1px solid var(--gc-line-strong); }
+.gc .gc-btn--dis { background: var(--gc-dis-bg); color: var(--gc-dis-txt); }
+.gc .gc-free__btn:disabled, .gc .gc-claim__btn:disabled { box-shadow: none; transform: none; opacity: .75; }
+.gc .gc-vote-nudge__btn { box-shadow: none; border-radius: 999px; }
+
+/* Pills and tags: soft fills, the same green and yellow meanings as before */
+.gc .gc-pill--yellow { background: var(--gc-ye); color: var(--gc-ye-ink); border-color: transparent; }
+.gc .gc-pill--mint { background: var(--gc-mi); color: var(--gc-mi-ink); border-color: transparent; }
+.gc .gc-pill--on { background: var(--gc-pu); color: #fff; border-color: transparent; }
+.gc .gc-pill--link, .gc .gc-linkbtn, .gc .gc-claim__link, .gc .gc-menu__legal a { color: var(--gc-pu-text); }
+
+/* Sentence-case labels instead of small capitals */
+.gc .gc-lab, .gc .gc-free__lab {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--gc-muted);
+}
+
+/* The sticker decorations go */
+.gc .gc-coin, .gc .gc-sticker, .gc .gc-c1 { display: none; }
+.gc .gc-big--balance { padding-right: 0; }
+.gc .gc-big, .gc .gc-claim__amount, .gc .gc-free__amount { font-weight: 700; letter-spacing: -0.02em; }
+.gc .gc-claim__done, .gc .gc-free__done, .gc .gc-ok { border: 0; box-shadow: none; transform: none; }
+.gc .gc-ok { background: var(--gc-mi); color: var(--gc-mi-ink); }
+.gc .gc-st__num { background: var(--gc-pill-default); border: 0; color: var(--gc-pu-text); }
+.gc .gc-hero { background: var(--gc-sky); border-bottom: 0; }
+.gc .gc-mark { background: var(--gc-ye); }
+
+/* Lines, timeline, progress */
+.gc .gc-divider { border-top: 1px solid var(--gc-line); }
+.gc .gc-cost .gc-row { border-bottom: 1px solid var(--gc-line); }
+.gc .gc-dot { border: 2px solid var(--gc-line-strong); }
+.gc .gc-dot--done { background: var(--gc-pu); border-color: var(--gc-pu); }
+.gc .gc-dot--current { background: #fff; border-color: var(--gc-pu); box-shadow: 0 0 0 4px #e1ddfe; }
+.gc .gc-ln { width: 2px; background: var(--gc-pu); }
+.gc .gc-ln--wait { background: #e1ddfe; }
+.gc .gc-status__dot { border: 0; }
+.gc input[type='checkbox'] { border: 1.5px solid #a491ec; }
+
+/* Navigation */
+.gc .gc-nav {
+  border: 1px solid var(--gc-line);
+  border-radius: 22px;
+  padding: 6px;
+  box-shadow: 0 8px 24px rgba(28, 20, 52, 0.10);
+}
+.gc .gc-nav__item { color: var(--gc-muted); font-weight: 600; }
+.gc .gc-nav__item--on { background: var(--gc-pill-default); color: var(--gc-pu-text); }
+.gc .gc-nav-desktop__item--on { background: var(--gc-pill-default); color: var(--gc-pu-text); border-color: transparent; }
+.gc .gc-bar-top { border-bottom: 1px solid var(--gc-line); }
+.gc .gc-foot { border-top: 1px solid var(--gc-line); }
+.gc-nav-backdrop { background: linear-gradient(to bottom, rgba(245, 244, 253, 0) 0, #f5f4fd 18px, #f5f4fd 100%); }
+
+/* Top bar and footer sit outside the .gc scope on some screens */
+.gc-foot, .gc .gc-foot { border-top: 1px solid #ebe8fe; }
+.gc-bar-top, .gc .gc-bar-top { border-bottom: 1px solid #ebe8fe; }
+@media (min-width: 900px) {
+  .gc-foot, .gc .gc-foot { border-top: 1px solid #ebe8fe; }
+}
