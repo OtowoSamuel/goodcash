@@ -1335,3 +1335,56 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 @media (min-width: 900px) {
   .gc-foot, .gc .gc-foot { border-top: 1px solid #ebe8fe; }
 }
+
+/* ── Purple sand: the Home balance card ───────────────────────── */
+.gc .gc-card.gc-card--sand { padding: 0; overflow: hidden; }
+.gc .gc-sand {
+  position: relative;
+  overflow: hidden;
+  background: var(--gc-sky);
+  padding: 18px 18px 92px;
+}
+.gc .gc-sand__content { position: relative; }
+.gc .gc-sand .gc-lab, .gc .gc-sand .gc-naira { color: rgba(28, 20, 52, 0.78); }
+.gc .gc-sand .gc-linkbtn { color: var(--gc-ink); }
+.gc .gc-sand__foot { padding: 14px 18px 16px; }
+@media (max-width: 899px) {
+  .gc .gc-card.gc-card--sand { padding: 0; }
+  .gc .gc-sand { padding: 20px 20px 96px; }
+}
+
+.gc-sand__art { position: absolute; inset: 0; pointer-events: none; }
+.gc-sand__breathe { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; transform-origin: 50% 100%; animation: gc-sand-breathe ease-in-out infinite alternate; }
+.gc-sand__breathe--slow { animation-duration: 7s; }
+.gc-sand__breathe--fast { animation-duration: 4.5s; animation-delay: -2s; }
+.gc-sand__dune { position: absolute; left: 0; bottom: 0; width: 200%; display: block; animation: gc-sand-drift linear infinite; }
+.gc-sand__dune--back { height: 74px; animation-duration: 38s; }
+.gc-sand__dune--front { height: 46px; animation-duration: 21s; }
+.gc-sand__wind { position: absolute; left: 0; bottom: 0; width: 100%; height: 110px; overflow: visible; filter: blur(0.5px); }
+.gc-sand__wisp { animation: gc-sand-air cubic-bezier(.4, 0, .35, 1) infinite; }
+.gc-sand__devil { position: absolute; bottom: 30px; width: 48px; height: 60px; animation: gc-sand-roam 24s linear infinite; }
+.gc-sand__ring { position: absolute; left: 50%; height: 4px; }
+.gc-sand__grain { position: absolute; top: 0; border-radius: 2px; background: rgba(255, 255, 255, 0.75); animation: gc-sand-orbit ease-in-out infinite alternate; }
+
+@keyframes gc-sand-drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes gc-sand-breathe { from { transform: scaleY(1); } to { transform: scaleY(1.2); } }
+@keyframes gc-sand-air {
+  0% { stroke-dashoffset: 36; opacity: 0; }
+  10% { opacity: 1; }
+  56% { opacity: 1; }
+  72% { stroke-dashoffset: -100; opacity: 0; }
+  100% { stroke-dashoffset: -100; opacity: 0; }
+}
+@keyframes gc-sand-roam { from { left: -12%; } to { left: 104%; } }
+@keyframes gc-sand-orbit { from { left: 0; } to { left: 100%; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gc-sand__breathe, .gc-sand__dune, .gc-sand__devil, .gc-sand__grain { animation: none !important; }
+  .gc-sand__wisp { animation: none !important; opacity: 0; }
+}
+
+/* Bottom tab bar: duotone icon above each label */
+.gc .gc-nav__item { flex-direction: column; gap: 3px; padding: 7px 0 6px; }
+@media (max-width: 899px) {
+  .gc .gc-nav__item { padding: 7px 0 6px; font-size: 13px; }
+}

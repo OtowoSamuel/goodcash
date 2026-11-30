@@ -1,4 +1,5 @@
 import React from 'react';
+import { DuotoneIcon, type DuotoneIconName } from './DuotoneIcon';
 
 export type MobileTab = 'home' | 'cashout' | 'history';
 
@@ -7,10 +8,10 @@ interface MobileBottomNavProps {
   onNavigate: (tab: MobileTab) => void;
 }
 
-const TABS: { id: MobileTab; label: string }[] = [
-  { id: 'home', label: 'Home' },
-  { id: 'cashout', label: 'Cash out' },
-  { id: 'history', label: 'History' },
+const TABS: { id: MobileTab; label: string; icon: DuotoneIconName }[] = [
+  { id: 'home', label: 'Home', icon: 'house' },
+  { id: 'cashout', label: 'Cash out', icon: 'cashOut' },
+  { id: 'history', label: 'History', icon: 'history' },
 ];
 
 /** Bottom tab bar shared by the mobile Home and History screens. */
@@ -30,7 +31,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ active, onNavi
         aria-current={active === tab.id ? 'page' : undefined}
         className={active === tab.id ? 'gc-nav__item gc-nav__item--on' : 'gc-nav__item'}
       >
-        {tab.label}
+        <DuotoneIcon name={tab.icon} />
+        <span>{tab.label}</span>
       </button>
     ))}
   </nav>

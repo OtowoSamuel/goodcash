@@ -67,7 +67,7 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
   const canReview = amountG > 0 && amountG <= maxG && !belowMinimum;
 
   return (
-    <div className="gc--mobile-shell fixed inset-0 bg-[#d4c5fb] z-40 overflow-y-auto">
+    <div className="gc--mobile-shell fixed inset-0 bg-[#f5f4fd] z-40 overflow-y-auto">
       {/* Header */}
       <header className="gc-top relative">
         <button

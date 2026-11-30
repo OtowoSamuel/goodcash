@@ -1779,17 +1779,17 @@ export function App({
                 <div className="flex justify-between items-center mb-4">
                   <h3 className="font-bold uppercase text-[#1c1434]">WHAT YOU'LL PAY</h3>
                 </div>
-                <div className="gc-row border-b-2 border-dashed border-[#d4c5fb] pt-3 pb-3">
+                <div className="gc-row border-b border-solid border-[#ebe8fe] pt-3 pb-3">
                   <span>GoodDollar contribution</span>
                   <span className="bg-[#fff1bf] px-2 py-0.5 rounded text-[#1c1434] font-medium">10% of your G$</span>
                 </div>
                 {GOODCASH_FEE_PERCENT > 0 && (
-                  <div className="gc-row border-b-2 border-dashed border-[#d4c5fb] pt-3 pb-3">
+                  <div className="gc-row border-b border-solid border-[#ebe8fe] pt-3 pb-3">
                     <span>GoodCash fee</span>
                     <span>{GOODCASH_FEE_PERCENT}% of your naira</span>
                   </div>
                 )}
-                <div className="gc-row border-b-2 border-dashed border-[#d4c5fb] pt-3 pb-3">
+                <div className="gc-row border-b border-solid border-[#ebe8fe] pt-3 pb-3">
                   <span>Network fee (paid in CELO)</span>
                   <span>{networkFee ? `about ₦${networkFee.celoUsd && liveNgnRate ? Math.max(1, Math.ceil(networkFee.feeCelo * networkFee.celoUsd * liveNgnRate)).toLocaleString('en-US') : '—'}` : 'checking…'}</span>
                 </div>
@@ -1931,7 +1931,7 @@ export function App({
       </div>
 
       {/* ── Mobile Shell ── */}
-      <div className="gc--mobile-shell md:!hidden w-full bg-[#d4c5fb] relative">
+      <div className="gc--mobile-shell md:!hidden w-full bg-[#f5f4fd] relative">
         {/* Debug Panel - Only visible in development */}
         {isDemoMode && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug') && (
           <div className="fixed bottom-24 right-2 z-[100] bg-black/80 text-white p-2 rounded-lg text-xs">

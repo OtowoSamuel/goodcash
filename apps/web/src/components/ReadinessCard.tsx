@@ -4,6 +4,7 @@ import type { Language } from '../lib/i18n';
 import { getTranslations } from '../lib/i18n';
 import { getCashoutRate, getMinimumCashOutG } from '../lib/rate';
 import type { SwapHistoryItem } from './HistoryCard';
+import { SandDunes } from './SandDunes';
 
 interface ReadinessCardProps {
   balanceG: number;
@@ -80,22 +81,26 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
   return (
     <>
       {/* ── Balance card ────────────────────────────────────────────── */}
-      <div className="gc-card">
-        <div className="gc-coin">G$</div>
-        <div className="gc-lab">{t.yourBalance}</div>
-        {/* Long balances get a smaller size so they never run into the G$ coin */}
-        <div className={`gc-big gc-big--home-desktop gc-big--balance${formatG(balanceG).length >= 12 ? ' gc-big--xlong' : formatG(balanceG).length >= 9 ? ' gc-big--long' : ''}`}>{formatG(balanceG)}</div>
-        <div className="gc-naira">
-          {t.aboutNairaAfterFees.replace('{naira}', nairaStr)}
+      <div className="gc-card gc-card--sand">
+        {/* The balance sits on the purple sand */}
+        <div className="gc-sand">
+          <SandDunes />
+          <div className="gc-sand__content">
+            <div className="gc-lab">{t.yourBalance}</div>
+            {/* Long balances get a smaller size so they always fit on one line */}
+            <div className={`gc-big gc-big--home-desktop gc-big--balance${formatG(balanceG).length >= 12 ? ' gc-big--xlong' : formatG(balanceG).length >= 9 ? ' gc-big--long' : ''}`}>{formatG(balanceG)}</div>
+            <div className="gc-naira">
+              {t.aboutNairaAfterFees.replace('{naira}', nairaStr)}
+            </div>
+            {onSeeCosts && (
+              <button type="button" className="gc-linkbtn gc-hit gc-see" onClick={onSeeCosts}>
+                See breakdown
+              </button>
+            )}
+          </div>
         </div>
-        {onSeeCosts && (
-          <button type="button" className="gc-linkbtn gc-hit gc-see" onClick={onSeeCosts}>
-            See breakdown
-          </button>
-        )}
-        <div className="gc-divider" />
         {/* One status row with a dot (no progress bar or percent badge: they repeated this and could contradict it) */}
-        <div className="gc-status">
+        <div className="gc-status gc-sand__foot">
           <span className={`gc-status__dot gc-status__dot--${needsCelo ? 'warn' : minimumReached ? 'ok' : 'wait'}`} aria-hidden="true" />
           <span>
             {needsCelo
