@@ -81,3 +81,15 @@ describe('ClaimCard', () => {
     expect(screen.getByRole('button', { name: 'Claim' })).toBeEnabled();
   });
 });
+
+describe('ClaimCard tells Home whether it is on screen', () => {
+  it('hidden while verification is being checked, shown for someone not verified yet, shown once today is loaded', async () => {
+    const shown = vi.fn();
+    const { rerender } = render(<ClaimCard wallet={W} verified="checking" onVerify={() => undefined} deps={deps()} onShownChange={shown} />);
+    expect(shown).toHaveBeenLastCalledWith(false);
+    rerender(<ClaimCard wallet={W} verified="not_verified" onVerify={() => undefined} deps={deps()} onShownChange={shown} />);
+    expect(shown).toHaveBeenLastCalledWith(true);
+    rerender(<ClaimCard wallet={W} verified="verified" onVerify={() => undefined} deps={deps()} onShownChange={shown} />);
+    await waitFor(() => expect(shown).toHaveBeenLastCalledWith(true));
+  });
+});

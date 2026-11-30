@@ -640,7 +640,10 @@ describe('dev mock gates', () => {
 
     render(<App />);
 
-    expect(screen.getAllByText('0.00').length).toBeGreaterThanOrEqual(1);
+    // The balance draws its decimals smaller, in their own span, so read each balance as a whole
+    const balances = [...document.querySelectorAll('.gc-phero__amount, .gc-dbal__amount')].map((el) => el.textContent?.replace(/\s/g, ''));
+    expect(balances.length).toBeGreaterThanOrEqual(1);
+    expect(balances.every((b) => b === '0.00G$')).toBe(true);
     expect(screen.queryByText('1,297.5')).not.toBeInTheDocument();
     expect(screen.queryByText('50,000')).not.toBeInTheDocument();
   });

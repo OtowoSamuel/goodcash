@@ -30,6 +30,7 @@ import { MobileHistoryView } from './components/MobileHistoryView';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { DesktopRail } from './components/DesktopRail';
 import { RecentActivity } from './components/RecentActivity';
+import { Icon } from './components/Icon';
 import { ConfirmModal } from './components/ConfirmModal';
 import { CashOutTracker } from './components/CashOutTracker';
 import { HistoryCard, getHistoryNaira, type SwapHistoryItem } from './components/HistoryCard';
@@ -509,6 +510,17 @@ export function App({
   const [networkFee, setNetworkFee] = useState<NetworkFeeInfo | null>(null);
   /** Bumped by "See breakdown" on the balance card to open "What it costs" */
   const [costsTick, setCostsTick] = useState(0);
+  /** Bumped by the help button on the phone Home to open the "More" sheet */
+  const [moreTick, setMoreTick] = useState(0);
+  /** The free G$ card is actually on screen, so the phone's Claim button has somewhere to go */
+  const [claimShown, setClaimShown] = useState(false);
+  /** Phone Home "Claim" button: bring the free G$ card into view and put focus on its button */
+  const goToClaim = () => {
+    const card = document.querySelector<HTMLElement>('.gc--mobile-shell [data-testid="claim-card"]');
+    if (!card) return;
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+  };
   const celoShort = networkFee && !networkFee.enough ? { needCelo: networkFee.needCelo, haveCelo: networkFee.haveCelo, celoUsd: networkFee.celoUsd } : null;
 
   const reviewing = !!pendingQuote || mobileView === 'review';
@@ -562,6 +574,7 @@ export function App({
         void fetchGBalance(walletAddress).then((b) => setBalanceG(Math.floor(b * 100) / 100)).catch(() => undefined);
       }}
       onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined}
+      onShownChange={setClaimShown}
     />
   ) : null;
   const continueAfterVerify = () => {
@@ -2147,31 +2160,31 @@ export function App({
           />
         ) : (
           <>
-            {/* Mobile Header */}
-            <div className="gc-top">
-              <div className="flex items-center gap-2">
-                <span className="gc-logo text-[#1c1434]">GoodCash</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  className="gc-chip text-[#1c1434]"
-                  onClick={walletAddress ? () => setWalletSheetOpen(true) : handleConnectWallet}
-                >
-                  {walletAddress ? walletAddress.slice(0, 6) + '…' + walletAddress.slice(-4) + ' ▾' : 'Connect wallet'}
-                </button>
-              </div>
-            </div>
-
-            {/* Mobile Content */}
+            {/* Phone Home: the balance on full-width purple sand (wallet and help at its top), then the round buttons */}
             <div className="gc-col">
-              {strip}
-              {inviteCard}
               <ReadinessCard
+                variant="phoneHero"
+                topBar={
+                  <>
+                    <button
+                      type="button"
+                      className="gc-phero__wallet gc-hit"
+                      onClick={walletAddress ? () => setWalletSheetOpen(true) : handleConnectWallet}
+                    >
+                      <span className="gc-phero__avatar"><Icon name="user" size={18} /></span>
+                      {walletAddress ? walletAddress.slice(0, 6) + '…' + walletAddress.slice(-4) + ' ▾' : 'Connect wallet'}
+                    </button>
+                    <button type="button" className="gc-phero__help gc-hit" aria-label="Help and more" onClick={() => setMoreTick((n) => n + 1)}>
+                      <Icon name="question" size={22} />
+                    </button>
+                  </>
+                }
                 balanceG={balanceG}
                 dailyClaimG={123.48}
                 onCashOutClick={() => setMobileView('cashout')}
                 onAddClick={ADDG_ENABLED ? () => handleAddClick() : undefined}
+                onClaimClick={claimCard && claimShown ? goToClaim : undefined}
+                onHistoryClick={() => setMobileView('history')}
                 language={language}
                 isStale={balanceIsStale}
                 ngnPerUsdt={liveNgnRate}
@@ -2179,8 +2192,11 @@ export function App({
                 onAddCelo={ADDG_ENABLED && !isDemoMode ? () => handleAddClick('celo') : undefined}
                 onSeeCosts={() => setCostsTick((n) => n + 1)}
               />
+              {strip}
+              {inviteCard}
               {claimCard}
-              <HomeLinks language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} />
+              <RecentActivity history={history} ngnPerUsdt={liveNgnRate} limit={3} title="Recent" onSeeAll={() => setMobileView('history')} />
+              <HomeLinks language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} openMore={moreTick} />
 {/* About, Privacy and Terms are in the More sheet on phones (and in the footer on desktop) */}
             </div>
 

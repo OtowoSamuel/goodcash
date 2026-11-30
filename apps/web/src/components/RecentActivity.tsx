@@ -12,6 +12,9 @@ interface RecentActivityProps {
   history: SwapHistoryItem[];
   ngnPerUsdt?: number | null;
   onSeeAll: () => void;
+  /** How many rows to show (desktop 5, phone 3) */
+  limit?: number;
+  title?: string;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -22,12 +25,13 @@ function shortDate(ts: number): string {
 }
 
 /** Desktop Home: the last few cash outs and top-ups, with the same Paid / Processing words as History. */
-export const RecentActivity: React.FC<RecentActivityProps> = ({ history, ngnPerUsdt = null, onSeeAll }) => {
-  const items = history.filter(isListedInHistory).slice(0, 5);
+export const RecentActivity: React.FC<RecentActivityProps> = ({ history, ngnPerUsdt = null, onSeeAll, limit = 5, title = 'Recent activity' }) => {
+  const items = history.filter(isListedInHistory).slice(0, limit);
+  const headingId = `gc-recent-title-${limit}`;
   return (
-    <section className="gc-recent" aria-labelledby="gc-recent-title">
+    <section className="gc-recent" aria-labelledby={headingId}>
       <div className="gc-recent__head">
-        <h2 id="gc-recent-title" className="gc-recent__title">Recent activity</h2>
+        <h2 id={headingId} className="gc-recent__title">{title}</h2>
         {items.length > 0 && (
           <button type="button" className="gc-linkbtn gc-hit" onClick={onSeeAll}>
             See all

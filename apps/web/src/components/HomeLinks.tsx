@@ -14,7 +14,7 @@ const TILE_ICON: Record<Sheet, IconName> = { how: 'question', costs: 'coins', sa
  * Help, Invite and Vote are things people look for once in a while, so Home shows a single "More" link. It opens one
  * sheet with every option (and About, Privacy and Terms), and each option opens its own pop-up.
  */
-export const HomeLinks: React.FC<{ language: Language; wallet?: string | null; onAddCelo?: () => void; openCosts?: number }> = ({ language, wallet, onAddCelo, openCosts = 0 }) => {
+export const HomeLinks: React.FC<{ language: Language; wallet?: string | null; onAddCelo?: () => void; openCosts?: number; openMore?: number }> = ({ language, wallet, onAddCelo, openCosts = 0, openMore = 0 }) => {
   const t = getTranslations(language);
   const [open, setOpen] = useState<Sheet | null>(null);
   const [inviting, setInviting] = useState(false);
@@ -30,6 +30,10 @@ export const HomeLinks: React.FC<{ language: Language; wallet?: string | null; o
   useEffect(() => {
     if (openCosts > 0) setOpen('costs');
   }, [openCosts]);
+  // The help button at the top of the phone Home opens the same "More" sheet
+  useEffect(() => {
+    if (openMore > 0) setMore(true);
+  }, [openMore]);
 
 
   return (

@@ -1620,3 +1620,107 @@ body:has([role="dialog"]) .gc-banner { display: none; }
   .gc .gc-dhome__main:has([data-testid="claim-card"]):has(.gc-dinvite) [data-testid="claim-card"],
   .gc .gc-dhome__main:has([data-testid="claim-card"]):has(.gc-dinvite) .gc-dinvite { grid-column: 1 / -1; }
 }
+
+/* ═══ Phone Home: balance on full-width purple sand, round quick actions (matches the phone design) ═══ */
+.gc .gc-phero {
+  position: relative;
+  overflow: hidden;
+  margin: -16px -16px 0;
+  padding: 16px 20px 96px;
+  background: var(--gc-sky);
+  color: var(--gc-ink);
+}
+.gc .gc-phero__top { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gc .gc-phero__wallet {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px 5px 5px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--gc-ink);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gc .gc-phero__avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--gc-pu-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.gc .gc-phero__help {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--gc-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.gc .gc-phero__body { position: relative; display: flex; flex-direction: column; gap: 6px; padding-top: 22px; }
+.gc .gc-phero__lab { color: rgba(28, 20, 52, 0.78); }
+.gc .gc-phero__lab .gc-dbal__eye { color: rgba(28, 20, 52, 0.78); }
+.gc .gc-phero__amount { font-size: 44px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; white-space: nowrap; }
+.gc .gc-phero__unit { font-size: 0.5em; margin-left: 8px; font-weight: 600; color: rgba(28, 20, 52, 0.78); }
+.gc .gc-phero__naira { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 16px; font-weight: 600; color: rgba(28, 20, 52, 0.78); }
+.gc .gc-phero__naira .gc-linkbtn { color: var(--gc-ink); }
+.gc .gc-phero__status {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.7);
+  font-size: 14px;
+  font-weight: 600;
+}
+.gc .gc-phero__status .gc-status__dot { width: 12px; height: 12px; margin-top: 0; }
+.gc .gc-phero__status .gc-status__dot--wait { background: #a491ec; }
+.gc .gc-phero__stale { color: rgba(28, 20, 52, 0.78); }
+
+.gc .gc-pactions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; padding-top: 4px; }
+.gc .gc-pact {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gc-ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gc .gc-pact__icon {
+  width: 58px;
+  height: 58px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--gc-line);
+  color: var(--gc-pu);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.gc .gc-pact:active .gc-pact__icon { background: var(--gc-pill-default); }
+.gc .gc-pact:disabled { opacity: .5; cursor: not-allowed; }
+
+.gc-explain__text { margin: 0 0 8px; font-size: 16px; line-height: 1.5; }
+.gc-explain__actions { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.gc-explain__actions .gc-btn { height: 50px; width: 100%; }
+
+/* Recent on the phone Home: a white card like the design */
+.gc .gc--mobile-shell .gc-recent { background: #fff; border: 1px solid var(--gc-line); border-radius: 20px; padding: 14px 16px 4px; }

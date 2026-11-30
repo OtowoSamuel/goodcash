@@ -46,8 +46,14 @@ export const ClaimCard: React.FC<{
   onClaimed?: (g: number) => void;
   onAddCelo?: () => void;
   deps?: ClaimDeps;
-}> = ({ wallet, verified, onVerify, onClaimed, onAddCelo, deps = live }) => {
+  /** Told whether the card is on screen (it waits hidden while verification or today's claim is still loading) */
+  onShownChange?: (shown: boolean) => void;
+}> = ({ wallet, verified, onVerify, onClaimed, onAddCelo, deps = live, onShownChange }) => {
   const [info, setInfo] = useState<ClaimInfo | null>(null);
+  const shown = verified === 'not_verified' || (verified === 'verified' && info !== null);
+  useEffect(() => {
+    onShownChange?.(shown);
+  }, [shown, onShownChange]);
   const [step, setStep] = useState<Step>('idle');
   const [claimedG, setClaimedG] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
