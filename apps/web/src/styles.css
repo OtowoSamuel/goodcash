@@ -1581,3 +1581,42 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-tag--onItsWay { background: var(--gc-ye); color: var(--gc-ye-ink); }
 .gc .gc-tag--unknown { background: var(--gc-pill-default); color: var(--gc-muted); }
 .gc .gc-dcard__status .gc-status__dot--wait { background: #a491ec; }
+
+/* ── Desktop Home, full width (designer review 30 Nov): edges line up with the top bar, faint purple right panel ── */
+@media (min-width: 768px) {
+  .gc .gc-main.gc-main--rail {
+    max-width: none;
+    margin: 0;
+    padding: 32px 28px 48px;
+    justify-content: flex-start;
+    gap: 36px;
+  }
+  .gc .gc-dhome {
+    max-width: none;
+    grid-template-columns: minmax(0, 1fr) minmax(0, min(38%, 520px));
+    gap: 40px;
+  }
+  .gc .gc-dhome__main {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-content: start;
+  }
+  .gc .gc-dhome__main > *, .gc .gc-dhome__main .gc-dlinks > * { grid-column: 1 / -1; }
+  .gc .gc-dhome__main .gc-dlinks { display: contents; }
+  /* The free G$ card and Invite friends side by side, when both are there */
+  .gc .gc-dhome__main:has([data-testid="claim-card"]):has(.gc-dinvite) [data-testid="claim-card"] { grid-column: 1; }
+  .gc .gc-dhome__main:has([data-testid="claim-card"]):has(.gc-dinvite) .gc-dinvite { grid-column: 2; }
+  .gc .gc-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .gc .gc-dhome__side { padding: 24px; border-radius: 28px; background: #eeebfe; }
+  .gc .gc-dhome__side .gc-recent__icon { background: #fff; }
+  .gc .gc-dhome__side .gc-recent__row { border-bottom-color: #ddd7fd; }
+}
+@media (min-width: 768px) and (max-width: 1099px) {
+  .gc .gc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 768px) and (max-width: 899px) {
+  .gc .gc-dhome { grid-template-columns: minmax(0, 1fr); }
+  .gc .gc-dhome__main:has([data-testid="claim-card"]):has(.gc-dinvite) [data-testid="claim-card"],
+  .gc .gc-dhome__main:has([data-testid="claim-card"]):has(.gc-dinvite) .gc-dinvite { grid-column: 1 / -1; }
+}
