@@ -6,6 +6,7 @@ import {
   friendlyClaimError,
   needsClaimGas,
   readClaim,
+  reportClaim,
   sendClaim,
   timeUntil,
   waitForClaimGas,
@@ -21,8 +22,10 @@ export interface ClaimDeps {
   waitForClaimGas: typeof waitForClaimGas;
   sendClaim: typeof sendClaim;
   confirmClaim: typeof confirmClaim;
+  /** Tells GoodCash the claim happened here (referrals, stats). Optional so tests can leave it out. */
+  reportClaim?: (wallet: string, hash: string) => Promise<boolean>;
 }
-const live: ClaimDeps = { readClaim, needsClaimGas, askClaimGas, waitForClaimGas, sendClaim, confirmClaim };
+const live: ClaimDeps = { readClaim, needsClaimGas, askClaimGas, waitForClaimGas, sendClaim, confirmClaim, reportClaim: (w, h) => reportClaim(w, h) };
 
 const fmt = (g: number) => g.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -97,6 +100,7 @@ export const ClaimCard: React.FC<{
       const hash = await deps.sendClaim(wallet);
       setStep('confirming');
       const got = await deps.confirmClaim(hash);
+      void deps.reportClaim?.(wallet, hash).catch(() => false);
       const amount = got || info?.readyG || 0;
       if (!alive.current) return;
       setClaimedG(amount);

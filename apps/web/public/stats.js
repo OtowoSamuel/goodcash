@@ -111,6 +111,8 @@
       if (uw && uw.topUps) chip(nf.format(uw.topUps) + plural(uw.topUps, ' top-up', ' top-ups') + ', ' + naira.format(uw.naira));
       $('week').hidden = false;
     }
+    var cl = s.claims;
+    if (cl && cl.thisWeek && cl.thisWeek.claims) { chip(nf.format(cl.thisWeek.claims) + plural(cl.thisWeek.claims, ' free G$ claim', ' free G$ claims')); $('week').hidden = false; }
 
     setupChart(s);
 
@@ -137,6 +139,15 @@
         ['Average top-up', u.topUps ? naira.format(u.naira / u.topUps) : '–'],
         ['Came back for more', us ? nf.format(us.topUpCameBack) : null],
       ]);
+    }
+    if (cl && cl.claims) {
+      if (cl.firstAt) $('claims-since').textContent = 'Counted since ' + new Date(cl.firstAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Lagos' }) + '.';
+      rows('r-claims', [
+        ['Claims', nf.format(cl.claims)],
+        ['People who claimed', nf.format(cl.wallets)],
+        ['G$ claimed', nf.format(Math.round(cl.gDollars))],
+      ]);
+      $('claims-card').hidden = false;
     }
 
     // Latest cash outs

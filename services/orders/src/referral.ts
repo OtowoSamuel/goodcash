@@ -30,6 +30,7 @@
  *   refpay-day:<yyyy-mm-dd>        -> G$ paid that day
  */
 import { createPublicClient, createWalletClient, decodeFunctionResult, encodeFunctionData, http, parseAbi, type Hex } from 'viem';
+import { lastGoodCashClaim } from './claimRecord';
 import { privateKeyToAccount } from 'viem/accounts';
 import { celo } from 'viem/chains';
 import { claimLock } from './lock';
@@ -183,7 +184,8 @@ export function liveChain(env: Pick<ReferralEnv, 'CELO_RPC_URL' | 'ORDER_STORE' 
       return null;
     },
     async lastClaimedAt(wallet) {
-      return Number((await call(GOODDOLLAR_UBI, 'lastClaimed', wallet)) as bigint) * 1000;
+      // Only claims made with the Claim button in GoodCash count (recorded by POST /claim/record, see claimRecord.ts)
+      return lastGoodCashClaim(env.ORDER_STORE, wallet);
     },
     async firstUseAt(wallet) {
       const me = wallet.toLowerCase();
@@ -327,7 +329,7 @@ export async function checkFriend(store: Store, chain: Chain, friend: string, no
 
   const person = await chain.personOf(friend);
   if (!person) return 'waiting'; // not verified yet
-  // Claimed their free daily G$ after accepting the invite (the Claim button in GoodCash, or anywhere)
+  // Claimed their free daily G$ in GoodCash after accepting the invite (claims in other apps do not count)
   const claimed = Math.max(await chain.lastClaimedAt(friend), person === friend ? 0 : await chain.lastClaimedAt(person));
   if (claimed <= join.at) return 'waiting';
   // Someone who used GoodCash before is not new, even when they join with a fresh wallet tied to their main one

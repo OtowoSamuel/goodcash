@@ -11,6 +11,7 @@
 import { countActivePartners } from './partnerActive';
 import { summarisePeople, type PeopleSummary } from './people';
 import { excludedWallets, readTopUpTotals, summariseTopUps, type TopUpSummary } from './topupStats';
+import { readClaimTotals, summariseClaims } from './claimRecord';
 import { listTopUpWallets, summariseUsage, type UsageSummary } from './usage';
 
 export interface StatsEnv {
@@ -261,7 +262,8 @@ export async function handleStats(env: StatsEnv): Promise<Response> {
 
   const topUps = summariseTopUps(await readTopUpTotals(env.ORDER_STORE).catch(() => ({ topUps: 0, wallets: 0, naira: 0, firstAt: null, weeks: {} })));
   const partners = await countActivePartners(env.ORDER_STORE).then((active) => ({ active })).catch(() => null);
-  const response = new Response(JSON.stringify({ ...stats, topUps, partners }), { status: 200, headers });
+  const claims = summariseClaims(await readClaimTotals(env.ORDER_STORE).catch(() => ({ claims: 0, wallets: 0, g: 0, firstAt: null, weeks: {} })));
+  const response = new Response(JSON.stringify({ ...stats, topUps, partners, claims }), { status: 200, headers });
   await edge?.put(cacheKey, response.clone());
   return response;
 }

@@ -20,7 +20,8 @@ import { processLiveApprovals } from './v1/liveKeys';
 import { clearWorkIfIdle, markWork, shouldList } from './v1/work';
 import { claimLock } from './lock';
 import { askClaimGas } from './claimGas';
-import { checkWaitingFriends, inviterFrom, isWallet, joinReferral, liveChain, payRewards, referralSummary, type ReferralEnv } from './referral';
+import { checkWaitingFriends, inviterFrom, isWallet, joinReferral, liveChain, payRewards, referralSummary, rpcFor, type ReferralEnv } from './referral';
+import { recordClaim, type ClaimRecordEnv } from './claimRecord';
 import { parseRegisterBody, registerWithFlowState } from './vote';
 import { giveVoteFee, tankStatusInfo, tankStatus, type TankEnv } from './voteTank';
 
@@ -3111,6 +3112,21 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
     }
     const result = await askClaimGas(env, body?.wallet);
     return json(result, !result.ok && result.reason === 'bad_wallet' ? 400 : !result.ok && result.reason === 'error' ? 502 : 200);
+  }
+
+  // POST /claim/record { wallet, tx } - the app reports a daily claim it just made with the Claim button in GoodCash.
+  // Recorded only when the chain shows a successful claim for that wallet, within minutes (claimRecord.ts).
+  if (m === 'POST' && pathname === '/claim/record') {
+    const limited = await checkRateLimit(request, env, 'claim-record', 'strict');
+    if (limited) return limited;
+    let body: { wallet?: unknown; tx?: unknown };
+    try {
+      body = (await request.json()) as typeof body;
+    } catch {
+      return err('Invalid JSON body');
+    }
+    const result = await recordClaim(env as ClaimRecordEnv, { wallet: body?.wallet, tx: body?.tx }, { rpc: rpcFor(env), now: Date.now });
+    return json(result, !result.ok && result.reason === 'bad_input' ? 400 : !result.ok && result.reason === 'error' ? 502 : 200);
   }
 
   // POST /referral/join { wallet, ref, signature, issuedAt } - a friend accepts an invite, signed by their own wallet.

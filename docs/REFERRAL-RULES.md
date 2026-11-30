@@ -14,7 +14,7 @@ Written 24 November 2026 and changed on 29 November 2026 (a friend now counts on
 
 6. The friend opens the inviter's link, connects their wallet in GoodCash on the same phone or browser, and taps Accept. Their wallet signs a free message naming the inviter, so nobody can sign up someone else's wallet under their link. They must accept before they first cash out or top up in GoodCash.
 7. The friend is verified with GoodDollar. Already verified is fine, and so is verifying after opening the link. GoodDollar's first verification lasts only 3 days; someone whose verification has run out still counts.
-8. The friend claims their free daily G$ after opening the link (the Claim button in GoodCash). Nobody has to cash out or top up. Someone who used GoodCash before opening the link cannot accept an invite, and does not count either if they join with a fresh wallet tied to their main GoodDollar wallet.
+8. The friend claims their free daily G$ with the Claim button in GoodCash after opening the link. Since 30 November 2026 only claims made in GoodCash count: the app reports the claim right after it confirms, and the server records it only when Celo shows a successful claim for that wallet from the last 15 minutes (`services/orders/src/claimRecord.ts`). A claim in another app does not count. Nobody has to cash out or top up. Someone who used GoodCash before opening the link cannot accept an invite, and does not count either if they join with a fresh wallet tied to their main GoodDollar wallet.
 9. If a person opens several links, only the first one they connect with counts.
 10. A friend has 30 days from connecting to verify and claim.
 

@@ -13,6 +13,7 @@ function deps(over: Partial<ClaimDeps> = {}): ClaimDeps {
     waitForClaimGas: vi.fn(async () => true),
     sendClaim: vi.fn(async () => '0xabc' as const),
     confirmClaim: vi.fn(async () => 120.87),
+    reportClaim: vi.fn(async () => true),
     ...over,
   };
 }
@@ -41,6 +42,7 @@ describe('ClaimCard', () => {
     expect(await screen.findByText(/Claimed\. Next in|In your balance now/)).toBeInTheDocument();
     expect(onClaimed).toHaveBeenCalledWith(120.87);
     expect(d.askClaimGas).not.toHaveBeenCalled();
+    expect(d.reportClaim).toHaveBeenCalledWith(W, '0xabc'); // so it counts as a GoodCash claim
     await waitFor(() => expect(screen.getByText(/Next in/)).toBeInTheDocument());
   });
 

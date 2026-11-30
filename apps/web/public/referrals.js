@@ -62,8 +62,8 @@
 
     step('Joined', 'opened a link and tapped Accept', f.joined, f.joined, 'gr');
     step('Not verified yet', 'still to do the GoodDollar face check', f.notVerified, f.joined, 'gr');
-    step('Verified, not claimed', 'still to claim their free G$', f.verifiedNotClaimed, f.joined, 'ye');
-    step('Counted', 'verified and claimed', f.counted, f.joined, 'mi');
+    step('Verified, not claimed', 'still to claim their free G$ in GoodCash', f.verifiedNotClaimed, f.joined, 'ye');
+    step('Counted', 'verified and claimed in GoodCash', f.counted, f.joined, 'mi');
     var notes = [];
     if (f.notChecked) notes.push(nf.format(f.notChecked) + ' more waiting friends not checked in this update.');
     if (f.dropped) notes.push(nf.format(f.dropped) + ' did not finish within 30 days, or did not count (for example, the same person twice).');
@@ -124,7 +124,7 @@
       list.appendChild(item);
     });
 
-    $('rules').textContent = 'For every ' + s.perFriends + ' friends who count, the inviter gets ' + g(s.rewardG) + '. Each friend who counts gets ' + g(s.welcomeG) + '. A friend counts once they open the link in GoodCash and tap Accept, are verified with GoodDollar (already verified is fine), and claim their free G$. There is no limit on friends per person. Each person counts once. Everything is checked and paid automatically.';
+    $('rules').textContent = 'For every ' + s.perFriends + ' friends who count, the inviter gets ' + g(s.rewardG) + '.' + (s.welcomeG ? ' Each friend who counts gets ' + g(s.welcomeG) + '.' : '') + ' A friend counts once they open the link in GoodCash and tap Accept, are verified with GoodDollar (already verified is fine), and claim their free G$ with the Claim button in GoodCash (claims in other apps do not count). There is no limit on friends per person. Each person counts once. Everything is checked and paid automatically.';
   }
 
   fetch(API).then(function (res) { if (!res.ok) throw new Error(String(res.status)); return res.json(); }).then(show).catch(function () {

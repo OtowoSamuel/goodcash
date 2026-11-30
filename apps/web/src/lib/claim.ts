@@ -75,6 +75,31 @@ export async function askClaimGas(wallet: string, fetchFn: typeof fetch = fetch)
   return 'refused';
 }
 
+/**
+ * Tell GoodCash about a claim just made with the Claim button here, so it counts as a GoodCash claim (referrals and
+ * the stats page). The server checks it on the chain. Tries again while the claim is still reaching the server's
+ * node. Never throws: the claim itself already worked.
+ */
+export async function reportClaim(wallet: string, hash: string, fetchFn: typeof fetch = fetch, opts: { tries?: number; everyMs?: number } = {}): Promise<boolean> {
+  const tries = opts.tries ?? 4;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const res = await fetchFn(`${ORDERS_API_BASE}/claim/record`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ wallet: wallet.toLowerCase(), tx: hash }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; reason?: string };
+      if (body.ok) return true;
+      if (res.status < 500 && body.reason !== 'pending') return false; // refused for good: nothing to retry
+    } catch {
+      // network trouble: try again
+    }
+    if (i < tries - 1) await new Promise((r) => setTimeout(r, opts.everyMs ?? 3000));
+  }
+  return false;
+}
+
 /** Wait until the fee has arrived. Resolves false when it did not come in time. */
 export async function waitForClaimGas(wallet: string, client: Client = claimClient(), opts: { tries?: number; everyMs?: number } = {}): Promise<boolean> {
   const tries = opts.tries ?? 15;

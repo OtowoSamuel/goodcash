@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { encodeAbiParameters, keccak256, toHex } from 'viem';
-import { askClaimGas, confirmClaim, friendlyClaimError, needsClaimGas, readClaim, timeUntil, UBI_SCHEME } from './claim';
+import { askClaimGas, confirmClaim, friendlyClaimError, needsClaimGas, readClaim, reportClaim, timeUntil, UBI_SCHEME } from './claim';
 
 const W = '0x2222222222222222222222222222222222222222';
 const DAY = 24 * 3600 * 1000;
@@ -42,6 +42,30 @@ describe('askClaimGas', () => {
     const f = (body: unknown) => vi.fn(async () => Response.json(body)) as unknown as typeof fetch;
     expect(await askClaimGas(W, f({ ok: true, status: 'sent' }))).toBe('sent');
     expect(await askClaimGas(W, f({ ok: false, reason: 'refused' }))).toBe('refused');
+  });
+});
+
+describe('reportClaim', () => {
+  const TX = `0x${'a'.repeat(64)}`;
+  it('sends the wallet and transaction to GoodCash and stops once recorded', async () => {
+    const f = vi.fn(async () => Response.json({ ok: true, status: 'recorded', g: 119 })) as unknown as typeof fetch;
+    expect(await reportClaim(W, TX, f, { everyMs: 0 })).toBe(true);
+    expect(f).toHaveBeenCalledTimes(1);
+    const [url, init] = (f as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    expect(url).toMatch(/\/claim\/record$/);
+    expect(JSON.parse(String(init.body))).toEqual({ wallet: W.toLowerCase(), tx: TX });
+  });
+  it('tries again while the claim is still reaching the server, then gives up quietly', async () => {
+    const f = vi.fn(async () => Response.json({ ok: false, reason: 'pending' })) as unknown as typeof fetch;
+    expect(await reportClaim(W, TX, f, { tries: 3, everyMs: 0 })).toBe(false);
+    expect(f).toHaveBeenCalledTimes(3);
+  });
+  it('does not retry a claim the server refuses, and never throws on network trouble', async () => {
+    const refused = vi.fn(async () => Response.json({ ok: false, reason: 'too_old' })) as unknown as typeof fetch;
+    expect(await reportClaim(W, TX, refused, { everyMs: 0 })).toBe(false);
+    expect(refused).toHaveBeenCalledTimes(1);
+    const down = vi.fn(async () => { throw new Error('offline'); }) as unknown as typeof fetch;
+    expect(await reportClaim(W, TX, down, { tries: 2, everyMs: 0 })).toBe(false);
   });
 });
 
