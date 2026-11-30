@@ -38,7 +38,7 @@ export const MobileProcessingView: React.FC<MobileProcessingViewProps> = ({
         </header>
 
         <div>
-          <div className="gc-title gc-title--status">On its way</div>
+          <div className="gc-title gc-title--status">Processing</div>
           <p className="gc-sm" style={{ color: '#333', margin: '2px 0 0' }}>
             We&rsquo;ll update this page as each step finishes.
           </p>
@@ -92,7 +92,7 @@ export const MobileProcessingView: React.FC<MobileProcessingViewProps> = ({
             <span>{amountStr}</span>
           </div>
           <div className="gc-row">
-            <span>You get about</span>
+            <span>You receive</span>
             <span>{nairaStr}</span>
           </div>
           <div className="gc-row">

@@ -127,7 +127,7 @@ export const InviteModal: React.FC<{ wallet: string; onClose: () => void; onVote
           )}
           {info.pendingG > 0 && (
             <div style={{ marginBottom: 6 }}>
-              On its way: <b>{g(info.pendingG)}</b>. It usually arrives within a day.
+              Processing: <b>{g(info.pendingG)}</b>. It usually arrives within a day.
             </div>
           )}
         </div>

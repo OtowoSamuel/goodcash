@@ -563,7 +563,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
     <div className="gc-tracker flex flex-col gap-3 w-full max-w-xl mx-auto animate-fade-in" aria-live="polite">
       {/* Headline */}
       <div>
-        <div className="gc-title gc-title--status">{currentStep === 4 ? 'All done' : 'On its way'}</div>
+        <div className="gc-title gc-title--status">{currentStep === 4 ? 'All done' : 'Processing'}</div>
         <p className="gc-sm" style={{ margin: '2px 0 0', color: '#222' }}>
           We’ll update this page as each step finishes.
         </p>
@@ -572,7 +572,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
       {/* Amount */}
       {currentStep !== 4 && (
       <div className="gc-card gc-card--mint">
-        <div className="gc-lab">You get about</div>
+        <div className="gc-lab">You receive</div>
         <div className="gc-big">
           ≈ ₦{nairaEstimate !== null ? nairaEstimate.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}
         </div>

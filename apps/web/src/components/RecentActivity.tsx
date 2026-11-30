@@ -21,7 +21,7 @@ function shortDate(ts: number): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-/** Desktop Home: the last few cash outs and top-ups, with the same Paid / On its way words as History. */
+/** Desktop Home: the last few cash outs and top-ups, with the same Paid / Processing words as History. */
 export const RecentActivity: React.FC<RecentActivityProps> = ({ history, ngnPerUsdt = null, onSeeAll }) => {
   const items = history.filter(isListedInHistory).slice(0, 5);
   return (

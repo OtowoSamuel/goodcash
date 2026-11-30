@@ -55,7 +55,7 @@ describe('InviteModal', () => {
     expect(await screen.findByText('4')).toBeInTheDocument();
     expect(screen.getByText(/Joined, still to verify and claim/)).toBeInTheDocument();
     expect(screen.getByText(/Sent to your wallet/)).toBeInTheDocument();
-    expect(screen.getByText(/On its way/)).toBeInTheDocument();
+    expect(screen.getByText(/Processing/)).toBeInTheDocument();
   });
 
   it('asks an unverified inviter to verify, and says when the rewards have ended', async () => {

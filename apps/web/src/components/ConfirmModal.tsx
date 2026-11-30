@@ -157,7 +157,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
                 {result.settled ? 'Cash out complete' : result.paid ? 'Payment sent' : 'One more step'}
               </div>
               <div className="mt-1 text-4xl font-black">
-                {result.settled ? (t.nairaDelivered || 'Naira Delivered!') : result.paid ? 'On its way!' : result.nairaText}
+                {result.settled ? (t.nairaDelivered || 'Naira Delivered!') : result.paid ? 'Processing' : result.nairaText}
               </div>
               <div className="mt-1 text-sm font-semibold">
                 {result.settled ? `${result.nairaText} ${t.paidToYourBank || 'paid to your bank'}` : result.paid ? `${result.nairaText} is on its way to your bank` : 'Confirm the payment in your wallet to finish'}

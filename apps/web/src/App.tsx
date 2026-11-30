@@ -1876,7 +1876,7 @@ export function App({
                 <div className="gc-lab">{t.whatStatusesMean}</div>
                 <div className="gc-st">
                   <b className="gc-st__num">1</b>
-                  <span className="gc-sm"><u>On its way</u>: {t.statusOnItsWayExplanation.replace(/^[^:]*:\s*/, '')}</span>
+                  <span className="gc-sm"><u>Processing</u>: {t.statusOnItsWayExplanation.replace(/^[^:]*:\s*/, '')}</span>
                 </div>
                 <div className="gc-st">
                   <b className="gc-st__num">2</b>

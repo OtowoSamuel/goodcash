@@ -15,7 +15,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('HistoryDetailModal', () => {
   it('explains an in-progress cash out in plain words, with no technical terms', () => {
     render(<HistoryDetailModal item={item} naira={780} savedStage="onItsWay" onClose={() => {}} />);
-    expect(screen.getByText('On its way')).toBeInTheDocument();
+    expect(screen.getByText('Processing')).toBeInTheDocument();
     expect(screen.getByText(/5,000 G\$ → ₦780/)).toBeInTheDocument();
     expect(screen.getByText('G$ converted')).toBeInTheDocument();
     expect(screen.queryByText(/USDT|Paycrest/i)).not.toBeInTheDocument();

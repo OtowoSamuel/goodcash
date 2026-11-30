@@ -60,14 +60,14 @@ export const MobileHistoryView: React.FC<MobileHistoryViewProps> = ({ history, o
 
         <div className="flex gap-2">
           {pill('all', 'All')}
-          {pill('onItsWay', 'On its way')}
+          {pill('onItsWay', 'Processing')}
           {pill('paid', 'Paid')}
         </div>
 
         {visible.length === 0 ? (
           <div className="gc-card gc-card--dashed" style={{ textAlign: 'center' }}>
             <div className="gc-title" style={{ fontSize: 18 }}>
-              {history.length === 0 ? 'No cash outs yet' : filter === 'onItsWay' ? 'Nothing is on its way' : filter === 'paid' ? 'No paid cash outs yet' : 'Nothing here'}
+              {history.length === 0 ? 'No cash outs yet' : filter === 'onItsWay' ? 'Nothing is processing' : filter === 'paid' ? 'No paid cash outs yet' : 'Nothing here'}
             </div>
             <div className="gc-sm" style={{ marginTop: 4 }}>
               {history.length === 0
@@ -143,7 +143,7 @@ export const MobileHistoryView: React.FC<MobileHistoryViewProps> = ({ history, o
           <div className="gc-lab">What the statuses mean</div>
           <div className="gc-st">
             <span className="gc-st__num">1</span>
-            <span className="gc-sm"><u>On its way</u>: your G$ was converted and your bank is being paid.</span>
+            <span className="gc-sm"><u>Processing</u>: your G$ was converted and your bank is being paid.</span>
           </div>
           <div className="gc-st">
             <span className="gc-st__num">2</span>

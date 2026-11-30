@@ -83,9 +83,9 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
 
         <StepBar steps={CASH_OUT_STEPS} at={1} />
 
-        {/* Top Card: YOU GET ABOUT */}
+        {/* Top Card: YOU RECEIVE */}
         <div className="gc-card">
-          <div className="gc-lab">You get about</div>
+          <div className="gc-lab">You receive</div>
           <div className="gc-big">{nairaStr}</div>
           <div className="gc-sm">
             for {amountStr} · at least {usdtStr}

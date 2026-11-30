@@ -54,13 +54,13 @@ function describe(live: OffRampStatus | null, stage: Stage): { title: string; te
     return { title: 'Paid', text: 'Your naira has been sent to your bank account.', tone: 'mint' };
   }
   if (live === 'deposited' || live === 'pending' || live === 'fulfilling') {
-    return { title: 'On its way', text: 'We have your payment and your bank is being paid now. This usually takes a few minutes.', tone: 'yellow' };
+    return { title: 'Processing', text: 'We have your payment and your bank is being paid now. This usually takes a few minutes.', tone: 'yellow' };
   }
   if (live === 'initiated') {
     return { title: 'Waiting for payment', text: 'Your payment has not been confirmed yet. Open Cash out to finish it.', tone: 'yellow' };
   }
   if (stage === 'onItsWay') {
-    return { title: 'On its way', text: 'Your G$ was converted and your payout is being processed.', tone: 'yellow' };
+    return { title: 'Processing', text: 'Your G$ was converted and your payout is being processed.', tone: 'yellow' };
   }
   return { title: 'Checking status', text: 'We are checking this cash out. Tap Refresh in a moment.', tone: 'white' };
 }
@@ -81,9 +81,9 @@ function describeOnramp(
     return { title: 'Paid', text: `Your ${what} is in your wallet.`, tone: 'mint' };
   }
   if (stage === 'waiting') {
-    return { title: 'On its way', text: `We have not seen your bank transfer yet. Open Add ${what} to see the bank details again.`, tone: 'yellow' };
+    return { title: 'Processing', text: `We have not seen your bank transfer yet. Open Add ${what} to see the bank details again.`, tone: 'yellow' };
   }
-  return { title: 'On its way', text: `We have your naira and your ${what} is being added to your wallet. This usually takes a few minutes.`, tone: 'yellow' };
+  return { title: 'Processing', text: `We have your naira and your ${what} is being added to your wallet. This usually takes a few minutes.`, tone: 'yellow' };
 }
 
 const Dot: React.FC<{ state: 'done' | 'current' | 'wait'; label: string; sub: string }> = ({ state, label, sub }) => (
@@ -152,7 +152,7 @@ export const HistoryDetailModal: React.FC<HistoryDetailModalProps> = ({ item, na
   const info = isOnramp ? describeOnramp(onrampStage, arrived, what) : describe(live, savedStage);
   const paid = info.title === 'Paid';
   const failedFinal = info.tone === 'red';
-  const step2Done = paid || info.title === 'On its way';
+  const step2Done = paid || info.title === 'Processing';
   const bg = { mint: '#d9f9e8', yellow: '#fff1bf', red: '#ff9b9b', white: '#fff' }[info.tone];
   const nairaIn = item.nairaIn ?? naira;
   const assetOutText = item.assetOut != null && Number.isFinite(item.assetOut)
@@ -221,12 +221,12 @@ export const HistoryDetailModal: React.FC<HistoryDetailModalProps> = ({ item, na
           {isOnramp ? (
             <>
               <div className="gc-row"><span>You gave</span><span>{nairaIn != null ? formatNaira(nairaIn) : '—'}</span></div>
-              <div className="gc-row"><span>{arrived ? 'You received' : 'You get about'}</span><span>{assetOutText}</span></div>
+              <div className="gc-row"><span>{arrived ? 'You received' : 'You receive'}</span><span>{assetOutText}</span></div>
             </>
           ) : (
             <>
               <div className="gc-row"><span>You gave</span><span>{item.amountInG.toLocaleString()} G$</span></div>
-              <div className="gc-row"><span>{paid ? 'You received' : 'You get about'}</span><span>{naira != null ? formatNaira(naira) : '—'}</span></div>
+              <div className="gc-row"><span>{paid ? 'You received' : 'You receive'}</span><span>{naira != null ? formatNaira(naira) : '—'}</span></div>
             </>
           )}
           {reference && <div className="gc-row"><span>Bank reference</span><span className="font-mono" style={{ fontSize: 12 }}>{reference}</span></div>}

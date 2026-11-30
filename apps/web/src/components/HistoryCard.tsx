@@ -80,13 +80,13 @@ export function getHistoryStatusLabel(
   labels?: { paid?: string; onItsWay?: string; unknown?: string }
 ): string {
   if (status === 'paid') return labels?.paid || 'Paid';
-  if (status === 'onItsWay') return labels?.onItsWay || 'On its way';
+  if (status === 'onItsWay') return labels?.onItsWay || 'Processing';
   return labels?.unknown || 'Checking status';
 }
 
 /**
  * Naira orders that were never paid (the payment window closed) are not a transaction, so they are not listed:
- * History only shows real ones, each either Paid or On its way, exactly like a cash out.
+ * History only shows real ones, each either Paid or Processing, exactly like a cash out.
  */
 export function isListedInHistory(item: SwapHistoryItem): boolean {
   return !(item.kind === 'onramp' && item.onrampStage === 'expired' && item.arrived !== true);
@@ -176,7 +176,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
   const hasListed = history.some(isListedInHistory);
   const emptyText =
     hasListed && currentFilter === 'onItsWay'
-      ? 'Nothing is on its way right now.'
+      ? 'Nothing is processing right now.'
       : hasListed && currentFilter === 'paid'
         ? 'No paid cash outs yet.'
         : t.noCashOutsYet || 'No cash outs yet. Your first one will show up here.';
@@ -199,7 +199,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
             onClick={() => setCurrentFilter('onItsWay')}
             className={`gc-pill gc-hit ${currentFilter === 'onItsWay' ? 'gc-pill--on' : 'gc-pill--white'} focus-visible:outline focus-visible:outline-3 focus-visible:outline-black focus-visible:outline-offset-2`}
           >
-            {t.filterOnItsWay || 'On its way'}
+            {t.filterOnItsWay || 'Processing'}
           </button>
           <button
             type="button"

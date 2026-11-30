@@ -134,7 +134,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
           )}
         </div>
         <div className="gc-dbal__naira">
-          {hidden ? 'about ₦••• after fees' : t.aboutNairaAfterFees.replace('{naira}', nairaStr)}
+          {hidden ? 'Worth ₦••• after fees' : t.aboutNairaAfterFees.replace('{naira}', nairaStr)}
           {onSeeCosts && (
             <button type="button" className="gc-linkbtn gc-hit" onClick={onSeeCosts}>
               See breakdown

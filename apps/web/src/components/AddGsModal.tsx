@@ -390,7 +390,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
         </Field>
         {!quote && !quoteError && amount >= ONRAMP_MIN_NAIRA && (
           <div className="gc-note" style={{ background: '#d9f9e8' }} role="status" aria-live="polite">
-            <div className="gc-lab">You will get about</div>
+            <div className="gc-lab">You get at least</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span className="w-6 h-6 shrink-0 rounded-full border-4 border-[#e1ddfe] border-t-transparent animate-spin" aria-hidden="true" />
               <b style={{ fontSize: 18 }}>Working out your {what}…</b>
@@ -400,7 +400,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
         )}
         {quote && (
           <div className="gc-note" style={{ background: '#d9f9e8' }}>
-            <div className="gc-lab">You will get about</div>
+            <div className="gc-lab">You get at least</div>
             <b style={{ fontSize: 24 }}>{formatAssetAmount(quote.amountOutMin ?? quote.gOutMin, asset)}</b>
             <div className="gc-sm">
               for {formatNaira(quote.naira)}. Fees are included.
@@ -497,7 +497,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
       ['You pay', formatNaira(amount)],
       ['From', `${bank.selectedInstitution?.name?.trim() ?? 'your bank'} ••• ${bank.accountIdentifier.slice(-4)}`],
       ['Account name', bank.accountName ?? ''],
-      ['You get about', quote ? formatAssetAmount(quote.amountOutMin ?? quote.gOutMin, asset) : '—'],
+      ['You get at least', quote ? formatAssetAmount(quote.amountOutMin ?? quote.gOutMin, asset) : '—'],
       ['To your wallet', `${wallet.slice(0, 6)}…${wallet.slice(-4)}`],
       [idType, `••••••• ${idNumber.slice(-4)}`],
     ];

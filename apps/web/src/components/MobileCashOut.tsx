@@ -122,7 +122,7 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
 
       <div className="gc-card gc-card--mint">
         <div className="gc-lab mb-1">
-          YOU RECEIVE ABOUT
+          You receive at today's rate
         </div>
         <div className="gc-row">
           <span className="gc-big">
