@@ -14,7 +14,18 @@ const TILE_ICON: Record<Sheet, IconName> = { how: 'question', costs: 'coins', sa
  * Help, Invite and Vote are things people look for once in a while, so Home shows a single "More" link. It opens one
  * sheet with every option (and About, Privacy and Terms), and each option opens its own pop-up.
  */
-export const HomeLinks: React.FC<{ language: Language; wallet?: string | null; onAddCelo?: () => void; openCosts?: number; openMore?: number }> = ({ language, wallet, onAddCelo, openCosts = 0, openMore = 0 }) => {
+export const HomeLinks: React.FC<{
+  language: Language;
+  wallet?: string | null;
+  onAddCelo?: () => void;
+  openCosts?: number;
+  openMore?: number;
+  /**
+   * Desktop Home places its two pieces apart: `deskInvite` is the Invite friends card (right of the balance),
+   * `deskLearn` is the "Learn about GoodCash" card with the help tiles. Left out: the phone's "More" link and sheet.
+   */
+  part?: 'deskInvite' | 'deskLearn';
+}> = ({ language, wallet, onAddCelo, openCosts = 0, openMore = 0, part }) => {
   const t = getTranslations(language);
   const [open, setOpen] = useState<Sheet | null>(null);
   const [inviting, setInviting] = useState(false);
@@ -38,39 +49,47 @@ export const HomeLinks: React.FC<{ language: Language; wallet?: string | null; o
 
   return (
     <>
-      {/* Desktop: Invite as a banner, then the help links as tiles */}
-      <div className="gc-dlinks gc-only-desk">
-        {wallet && (
-          <button type="button" className="gc-dinvite gc-hit" onClick={() => setInviting(true)}>
-            <span className="gc-dinvite__text">
-              <span className="gc-dinvite__title">Invite friends</span>
-              <span className="gc-dinvite__sub">Share your link with people you know</span>
-            </span>
-            <Icon name="users" size={44} />
-          </button>
-        )}
-        <div className="gc-tiles" role="group" aria-label="More about GoodCash">
-          {items.map(([k, text]) => (
-            <button key={k} type="button" className="gc-tile gc-hit" onClick={() => setOpen(k)}>
-              <Icon name={TILE_ICON[k]} size={26} />
-              <span>{text}</span>
-            </button>
-          ))}
-          {wallet && (
-            <button type="button" className="gc-tile gc-hit" onClick={() => setVoting(true)}>
-              <Icon name="thumbsUp" size={26} />
-              <span>Vote for GoodCash</span>
-            </button>
-          )}
-        </div>
-      </div>
-      {/* Phones: one calm "More" link that opens a sheet with all of them */}
-      <div className="gc-more-row gc-only-phone">
-        <button type="button" className="gc-more gc-hit" onClick={() => setMore(true)} aria-haspopup="dialog">
-          More
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="gc-more__icon"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      {/* Desktop: Invite friends as its own card, beside the balance */}
+      {part === 'deskInvite' && wallet && (
+        <button type="button" className="gc-dinvite gc-hit" onClick={() => setInviting(true)} aria-label="Invite friends. Share your link with people you know">
+          <Icon name="users" size={40} />
+          <span className="gc-dinvite__text">
+            <span className="gc-dinvite__title">Invite friends</span>
+            <span className="gc-dinvite__sub">Share your link with people you know</span>
+          </span>
+          <span className="gc-dinvite__btn" aria-hidden="true">Invite</span>
         </button>
-      </div>
+      )}
+      {/* Desktop: what GoodCash is, as tiles that each open an explanation */}
+      {part === 'deskLearn' && (
+        <section className="gc-dlearn" aria-labelledby="gc-dlearn-title">
+          <h2 id="gc-dlearn-title" className="gc-dlearn__title">Learn about GoodCash</h2>
+          <p className="gc-dlearn__sub">How it works, what it costs, and how to keep your money safe</p>
+          <div className="gc-tiles" role="group" aria-label="More about GoodCash">
+            {items.map(([k, text]) => (
+              <button key={k} type="button" className="gc-tile gc-hit" onClick={() => setOpen(k)}>
+                <Icon name={TILE_ICON[k]} size={24} />
+                <span>{text}</span>
+              </button>
+            ))}
+            {wallet && (
+              <button type="button" className="gc-tile gc-hit" onClick={() => setVoting(true)}>
+                <Icon name="thumbsUp" size={24} />
+                <span>Vote for GoodCash</span>
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+      {/* Phones: one calm "More" link that opens a sheet with all of them */}
+      {!part && (
+        <div className="gc-more-row gc-only-phone">
+          <button type="button" className="gc-more gc-hit" onClick={() => setMore(true)} aria-haspopup="dialog">
+            More
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="gc-more__icon"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </button>
+        </div>
+      )}
       {more && (
         <Modal label="More" title="More" onClose={() => setMore(false)} z={70} tone="white">
           <div className="gc-menu">

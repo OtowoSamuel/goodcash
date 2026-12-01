@@ -1810,3 +1810,166 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-welcome__note { margin: 0 0 4px; padding: 10px 14px; border-radius: 14px; background: #fff; color: #8a1c1c; font-size: 14px; font-weight: 600; }
 .gc .gc-dwelcome .gc-welcome__note { align-self: flex-start; border: 1px solid #f3c4c4; }
 .gc .gc-welcome__actions > .gc-welcome__look { width: auto; align-self: center; }
+
+/* ═══ Desktop Home, approved board (2 Dec 2026): cards arranged like the reference, colours and words from the phone ═══
+   Row 1: the balance on purple sand | Invite friends.  Row 2: free G$ + Learn about GoodCash | Recent activity. */
+@media (min-width: 768px) {
+  .gc .gc-main.gc-main--rail { max-width: 1280px; margin: 0 auto; padding: 40px 32px 56px; gap: 32px; justify-content: center; }
+  .gc .gc-dhome {
+    max-width: none;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    grid-template-areas: "top top" "bal invite" "left recent";
+    gap: 16px;
+    align-items: stretch;
+  }
+  .gc .gc-dhome__top { grid-area: top; display: flex; flex-direction: column; gap: 12px; }
+  .gc .gc-dhome__top:empty { display: none; }
+  .gc .gc-dhome > .gc-dbal { grid-area: bal; }
+  .gc .gc-dhome > .gc-dinvite { grid-area: invite; }
+  .gc .gc-dhome > .gc-dhome__left { grid-area: left; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .gc .gc-dhome > .gc-recent { grid-area: recent; }
+  /* No wallet yet: no Invite card, so the balance takes the whole row */
+  .gc .gc-dhome:not(:has(> .gc-dinvite)) > .gc-dbal { grid-column: 1 / -1; }
+}
+@media (min-width: 768px) and (max-width: 979px) {
+  .gc .gc-dhome { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "bal" "invite" "left" "recent"; }
+  .gc .gc-dhome:not(:has(> .gc-dinvite)) > .gc-dbal { grid-column: auto; }
+}
+
+/* Menu: a round icon and a pill label for each place, the open one in soft purple (like the phone's tab bar) */
+@media (min-width: 768px) {
+  .gc .gc-rail { gap: 12px; top: 40px; }
+  .gc .gc-rail__item { width: auto; height: 44px; gap: 8px; justify-content: flex-start; background: transparent; color: var(--gc-muted); font-family: inherit; font-size: 17px; font-weight: 600; }
+  .gc .gc-rail__item:hover { background: transparent; }
+  .gc .gc-rail__item svg { box-sizing: content-box; padding: 10px; border-radius: 999px; background: #fff; }
+  .gc .gc-rail__label { position: static; width: auto; height: 44px; overflow: visible; clip: auto; display: inline-flex; align-items: center; padding: 0 18px; border-radius: 999px; }
+  .gc .gc-rail__item:hover .gc-rail__label, .gc .gc-rail__item:hover svg { background: #f0edfe; }
+  .gc .gc-rail__item--on { color: var(--gc-pu); }
+  .gc .gc-rail__item--on svg, .gc .gc-rail__item--on .gc-rail__label { background: var(--gc-pill-default); }
+}
+@media (min-width: 768px) and (max-width: 1099px) {
+  /* Narrower screens keep the icons only, so the cards have room */
+  .gc .gc-rail__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); padding: 0; }
+}
+
+/* The balance on the same purple sand as the phone */
+.gc .gc-dhome .gc-dbal {
+  position: relative;
+  overflow: hidden;
+  min-height: 330px;
+  box-sizing: border-box;
+  padding: 32px 32px 30px;
+  border-radius: 22px;
+  background: var(--gc-sky);
+  color: var(--gc-ink);
+  gap: 6px;
+}
+.gc .gc-dhome .gc-dbal > :not(.gc-sand__art) { position: relative; }
+.gc .gc-dbal .gc-sand__dune--back { height: 40%; }
+.gc .gc-dbal .gc-sand__dune--front { height: 26%; }
+.gc .gc-dbal .gc-sand__wind { height: 56%; }
+.gc .gc-dbal .gc-sand__devil { bottom: 16%; }
+.gc .gc-dbal__status {
+  position: absolute !important;
+  top: 28px;
+  right: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 45%;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  font-size: 14px;
+  font-weight: 600;
+}
+.gc .gc-dbal__status .gc-status__dot { width: 10px; height: 10px; margin-top: 0; flex: none; }
+.gc .gc-dhome .gc-dbal__lab { font-size: 17px; font-weight: 500; color: var(--gc-ink); }
+.gc .gc-dhome .gc-dbal__eye { color: var(--gc-ink); }
+.gc .gc-dhome .gc-dbal__eye:hover { background: rgba(255, 255, 255, 0.55); }
+.gc .gc-dhome .gc-dbal__amount { font-size: 60px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+.gc .gc-dhome .gc-dbal__unit { color: var(--gc-ink); }
+.gc .gc-dhome .gc-dbal__naira {
+  align-self: flex-start;
+  margin-top: 10px;
+  padding: 6px 8px 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.55);
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--gc-ink);
+}
+.gc .gc-dhome .gc-dbal__naira .gc-linkbtn { color: var(--gc-ink); }
+.gc .gc-dhome .gc-dbal__actions { margin-top: auto; padding-top: 28px; gap: 12px; }
+.gc .gc-dhome .gc-btn.gc-dbal__main {
+  height: 54px;
+  padding: 0 24px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--gc-ink);
+  font-size: 17px;
+  font-weight: 600;
+  box-shadow: none;
+}
+.gc .gc-dhome .gc-btn.gc-dbal__main:hover:not(:disabled) { background: #fff; }
+.gc .gc-dhome .gc-btn.gc-dbal__main.gc-btn--dis { background: rgba(255, 255, 255, 0.5); color: var(--gc-muted); }
+.gc .gc-dhome .gc-dbal .gc-help, .gc .gc-dhome .gc-dbal__stale { color: var(--gc-ink); }
+
+/* Invite friends: a tall lavender card */
+.gc .gc-dhome .gc-dinvite {
+  min-height: 330px;
+  box-sizing: border-box;
+  padding: 32px;
+  border-radius: 22px;
+  background: var(--gc-pill-default);
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.gc .gc-dhome .gc-dinvite > svg { color: var(--gc-pu); margin-bottom: auto; }
+.gc .gc-dhome .gc-dinvite__title { font-size: 28px; font-weight: 600; }
+.gc .gc-dhome .gc-dinvite__sub { margin-top: 4px; font-size: 17px; color: var(--gc-muted); }
+.gc .gc-dinvite__btn {
+  margin-top: 16px;
+  height: 54px;
+  padding: 0 44px;
+  border-radius: 999px;
+  background: var(--gc-pu);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  font-size: 17px;
+  font-weight: 600;
+}
+.gc .gc-dhome .gc-dinvite:hover .gc-dinvite__btn { background: var(--gc-pu-text); }
+
+/* Learn about GoodCash: the help tiles in a lavender card */
+.gc .gc-dlearn { flex: 1; box-sizing: border-box; padding: 28px 32px 32px; border-radius: 22px; background: var(--gc-pill-default); }
+.gc .gc-dlearn__title { margin: 0; font-size: 28px; font-weight: 600; }
+.gc .gc-dlearn__sub { margin: 6px 0 0; font-size: 17px; color: var(--gc-muted); }
+.gc .gc-dlearn .gc-tiles { margin-top: 18px; gap: 10px; }
+.gc .gc-dlearn .gc-tile { min-height: 0; gap: 14px; padding: 16px; border: 0; border-radius: 16px; font-size: 15px; }
+.gc .gc-dlearn .gc-tile:hover { background: #faf9fe; }
+
+/* Recent activity: a white card with a pill heading */
+.gc .gc-dhome .gc-recent { box-sizing: border-box; padding: 24px 28px; border-radius: 22px; background: #fff; }
+.gc .gc-dhome .gc-recent__head { align-items: center; margin-bottom: 4px; }
+.gc .gc-dhome .gc-recent__title { padding: 8px 14px; border-radius: 999px; background: var(--gc-pill-default); font-size: 17px; font-weight: 600; }
+
+/* Top bar and footer line up with the Home content (same 1280px column, 32px sides) */
+@media (min-width: 768px) {
+  .gc .gc-bar-top { padding: 18px max(32px, calc((100% - 1280px) / 2 + 32px)); }
+  .gc .gc-dfoot { padding-left: max(32px, calc((100% - 1280px) / 2 + 32px)) !important; padding-right: max(32px, calc((100% - 1280px) / 2 + 32px)) !important; border-top-width: 1px !important; border-color: var(--gc-line) !important; }
+}
+.gc .gc-dbal__status .gc-status__dot--wait { background: #a491ec; }
+@media (min-width: 768px) {
+  .gc .gc-dhome .gc-free { padding: 22px 24px 22px 28px; border-radius: 22px; gap: 16px; }
+  .gc .gc-dhome .gc-free__btn { height: 50px; padding: 0 28px; font-size: 17px; }
+}
+/* The menu stays in the same place on every desktop screen; Cash out and History sit centred in the space beside it */
+@media (min-width: 768px) {
+  .gc .gc-main.gc-main--rail { justify-content: flex-start; }
+  .gc .gc-main--rail > .gc-col--desk { margin-left: auto; }
+  .gc .gc-main--rail > .gc-side { margin-right: auto; }
+}

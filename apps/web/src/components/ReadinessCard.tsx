@@ -288,6 +288,11 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
     const [whole, frac] = formatG(balanceG).split('.');
     return (
       <section className="gc-dbal" aria-label={t.yourBalance}>
+        <SandDunes />
+        <div className="gc-dbal__status">
+          <span className={`gc-status__dot gc-status__dot--${statusKind}`} aria-hidden="true" />
+          <span>{statusText}</span>
+        </div>
         <div className="gc-dbal__lab">
           {t.yourBalance}
           <button

@@ -1725,38 +1725,28 @@ export function App({
         <div className={currentTab === 'home' ? 'gc-dhome' : 'gc-col gc-col--desk'}>
           {currentTab === 'home' ? (
             <>
-            {/* Desktop Home: the balance and its actions on the left, the sand card and recent activity on the right */}
-            <div className="gc-dhome__main">
-              {strip}
-              {inviteCard}
-              <ReadinessCard
-                variant="deskBalance"
-                balanceG={balanceG}
-                dailyClaimG={123.48}
-                onCashOutClick={() => setCurrentTab('cashout')}
-                onAddClick={ADDG_ENABLED ? () => handleAddClick() : undefined}
-                language={language}
-                isStale={balanceIsStale}
-                ngnPerUsdt={liveNgnRate}
-                celoShort={celoShort}
-                onAddCelo={ADDG_ENABLED && !isDemoMode ? () => handleAddClick('celo') : undefined}
-                onSeeCosts={() => setCostsTick((n) => n + 1)}
-              />
+            {/* Desktop Home (approved board 2 Dec): the balance on purple sand beside Invite friends, then the free G$ card
+                and Learn about GoodCash beside Recent activity. The same pieces, words and colours as the phone. */}
+            {(strip || inviteCard) && <div className="gc-dhome__top">{strip}{inviteCard}</div>}
+            <ReadinessCard
+              variant="deskBalance"
+              balanceG={balanceG}
+              dailyClaimG={123.48}
+              onCashOutClick={() => setCurrentTab('cashout')}
+              onAddClick={ADDG_ENABLED ? () => handleAddClick() : undefined}
+              language={language}
+              isStale={balanceIsStale}
+              ngnPerUsdt={liveNgnRate}
+              celoShort={celoShort}
+              onAddCelo={ADDG_ENABLED && !isDemoMode ? () => handleAddClick('celo') : undefined}
+              onSeeCosts={() => setCostsTick((n) => n + 1)}
+            />
+            <HomeLinks part="deskInvite" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} />
+            <div className="gc-dhome__left">
               {claimCard}
-              <HomeLinks language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} />
+              <HomeLinks part="deskLearn" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} />
             </div>
-            <aside className="gc-dhome__side">
-              <ReadinessCard
-                variant="deskCard"
-                balanceG={balanceG}
-                dailyClaimG={123.48}
-                onCashOutClick={() => setCurrentTab('cashout')}
-                language={language}
-                ngnPerUsdt={liveNgnRate}
-                celoShort={celoShort}
-              />
-              <RecentActivity history={history} ngnPerUsdt={liveNgnRate} onSeeAll={() => setCurrentTab('history')} />
-            </aside>
+            <RecentActivity history={history} ngnPerUsdt={liveNgnRate} onSeeAll={() => setCurrentTab('history')} />
             </>
           ) : currentTab === 'cashout' ? (
             <>
@@ -1864,7 +1854,7 @@ export function App({
             <>
               <div className="gc-card">
                 <div className="flex justify-between items-center mb-4">
-                  <h3 className="font-bold uppercase text-[#1c1434]">WHAT YOU'LL PAY</h3>
+                  <h3 className="font-bold text-[#1c1434]">What you'll pay</h3>
                 </div>
                 <div className="gc-row border-b border-solid border-[#ebe8fe] pt-3 pb-3">
                   <span>GoodDollar contribution</span>
@@ -1988,7 +1978,7 @@ export function App({
         />
       )}
 
-      <footer className="mt-auto flex justify-between items-center w-full bg-white border-t-4 border-[#e1ddfe] px-6 py-4 text-xs">
+      <footer className="gc-dfoot mt-auto flex justify-between items-center w-full bg-white border-t-4 border-[#e1ddfe] px-6 py-4 text-xs">
         <span className="font-bold text-[#1c1434]">{t.footerText}</span>
         <div className="flex items-center gap-4">
           <a

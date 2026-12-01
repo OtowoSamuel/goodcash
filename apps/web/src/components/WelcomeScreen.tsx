@@ -40,7 +40,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ variant, onWalletA
         <div className="gc-welcome__body">
           <span className="gc-welcome__logo">GoodCash</span>
           <h1 id="gc-welcome-title-phone" className="gc-welcome__title">Your G$,<br />now naira.</h1>
-          <p className="gc-welcome__text">Cash out to any Nigerian bank in a few taps. Your money stays in your wallet.</p>
+          <p className="gc-welcome__text">Cash out to any Nigerian bank in a few taps, and claim your free G$ every day. Your money stays in your wallet.</p>
           <div className="gc-sp" />
           <div className="gc-welcome__actions">
             {note}
