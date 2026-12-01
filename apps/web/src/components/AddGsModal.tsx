@@ -27,6 +27,7 @@ import { reportIssue } from '../lib/diag';
 import { BankPicker } from './BankPicker';
 import { StepBar } from './StepBar';
 import { loadSavedAddGs, saveAddGs, type SavedAddGs } from '../lib/addGsSaved';
+import { canRememberId, forgetId, loadRememberedId, rememberId, type SecretStore } from '../lib/savedId';
 
 /**
  * Add G$: pay naira by bank transfer and get G$ in your wallet.
@@ -50,6 +51,8 @@ interface Props {
   onOrderCreated?: (order: { orderId: string; naira: number; asset: AddAsset; expectedOut?: number; expectedUsd?: number }) => void;
   /** Which one is chosen when the pop-up opens (an open order keeps its own choice) */
   initialAsset?: AddAsset;
+  /** Where "Remember my details on this device" keeps them. Left out in the app (the browser's own storage); tests pass a Map. Null turns it off. */
+  idStore?: SecretStore | null;
 }
 
 /** The server's own messages are already plain; anything else becomes a general line. */
@@ -97,7 +100,10 @@ function timeLeft(validUntil: string, now: number): string | null {
 
 const INPUT = 'w-full rounded-xl border border-[#e1ddfe] bg-white px-4 py-3 text-base font-bold text-[#1c1434] outline-none';
 
-export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrderCreated, initialAsset = 'g' }) => {
+export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrderCreated, initialAsset = 'g', idStore }) => {
+  /** undefined: use the browser's storage (when it can lock the details); null: the box is not offered */
+  const rememberAvailable = idStore === undefined ? canRememberId() : idStore !== null;
+  const idStoreArg = idStore === undefined ? undefined : idStore;
   const saved = useRef(loadSaved(wallet));
   const [step, setStep] = useState<Step>(
     saved.current ? (saved.current.swapRequestId ? 'working' : saved.current.sent ? 'waiting' : 'pay') : 'amount'
@@ -119,6 +125,10 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
   const [showId, setShowId] = useState(false);
   const [birthDate, setBirthDate] = useState('');
   const [agree, setAgree] = useState(false);
+  /** "Remember my details on this device": off unless the customer ticks it, or they ticked it before */
+  const [rememberIdBox, setRememberIdBox] = useState(false);
+  /** The date of birth and ID were filled in from this device */
+  const [usedRemembered, setUsedRemembered] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stage, setStage] = useState<OnrampStage>('waiting');
@@ -126,6 +136,32 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
   const bank = useBankAccountVerification('NGN');
 
   const amount = Math.floor(Number(naira.replace(/,/g, '')) || 0);
+
+  // Details this customer asked us to remember on this device, for this wallet
+  useEffect(() => {
+    if (!rememberAvailable) return;
+    let live = true;
+    void loadRememberedId(wallet, idStoreArg).then((d) => {
+      if (!live || !d) return;
+      setIdType(d.idType);
+      setIdNumber(d.idNumber);
+      setBirthDate(d.birthDate);
+      setRememberIdBox(true);
+      setUsedRemembered(true);
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wallet, rememberAvailable]);
+
+  const forgetRemembered = async () => {
+    await forgetId(wallet, idStoreArg);
+    setIdNumber('');
+    setBirthDate('');
+    setRememberIdBox(false);
+    setUsedRemembered(false);
+  };
 
   // Live price while typing
   useEffect(() => {
@@ -247,6 +283,11 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
       setOrder(o);
       onOrderCreated?.({ orderId: o.orderId, naira: amount, asset, expectedOut: quote?.amountOutMin ?? quote?.gOutMin, expectedUsd: quote?.usdtDelivered });
       save({ order: o, wallet, asset });
+      // Only after the order was accepted, so a mistyped ID is never remembered
+      if (rememberAvailable) {
+        if (rememberIdBox) void rememberId(wallet, { idType, idNumber, birthDate }, idStoreArg);
+        else if (usedRemembered) void forgetId(wallet, idStoreArg);
+      }
       setIdNumber('');
       setStage('waiting');
       setStep('pay');
@@ -483,6 +524,25 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
           </div>
         </Field>
         <IdPrivacyNote idType={idType} />
+        {rememberAvailable && (
+          <div className="gc-note" data-testid="remember-id">
+            {usedRemembered && (
+              <div className="gc-sm" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <span>Filled in from this device.</span>
+                <button type="button" className="gc-hit" onClick={() => void forgetRemembered()} style={{ minHeight: 44, background: 'none', border: 0, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer' }}>
+                  Forget my details
+                </button>
+              </div>
+            )}
+            <label className="gc-sm" style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+              <input type="checkbox" checked={rememberIdBox} onChange={(e) => setRememberIdBox(e.target.checked)} style={{ marginTop: 3 }} />
+              <span>Remember my date of birth and {idType} on this device</span>
+            </label>
+            <div className="gc-sm" style={{ marginTop: 6 }}>
+              Saved only on this device, for this wallet, and locked so only GoodCash on this device can use it. GoodCash never gets a copy. Remove it any time with Forget my details. Don't tick this on a device other people use.
+            </div>
+          </div>
+        )}
       </>
     );
     footer = (
