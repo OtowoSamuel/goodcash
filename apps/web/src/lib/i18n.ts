@@ -187,7 +187,7 @@ export const translations: Record<Language, Partial<Translations>> = {
     daysToCashOut: 'Estimated days to cash-out',
     partnerMinNote: `Payouts need at least $${minUsdt} worth of G$ after fees.`,
     youGive: 'You give',
-    youGet: 'You get (at least)',
+    youGet: "You'll receive",
     whatItCosts: 'What it costs',
     whyExplanation: '10% protocol exit contribution to the GoodDollar reserve + network gas (<$0.001).',
     exitContributionNote: 'The 10% exit contribution is levied by the GoodDollar Reserve protocol to support ongoing UBI.',
@@ -304,7 +304,7 @@ export const translations: Record<Language, Partial<Translations>> = {
     receipt: 'Receipt',
 
     // Step 8 keys
-    nairaDelivered: 'Naira Delivered!',
+    nairaDelivered: 'Your naira is in your bank',
     paidToYourBank: 'paid to your bank',
     viewTransactionReceipt: 'Receipt',
     doneButton: 'Done',

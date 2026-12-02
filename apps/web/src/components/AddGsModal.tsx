@@ -443,7 +443,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
         </Field>
         {!quote && !quoteError && amount >= ONRAMP_MIN_NAIRA && (
           <div className="gc-note" role="status" aria-live="polite">
-            <div className="gc-lab">You get at least</div>
+            <div className="gc-lab">You'll receive</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span className="w-6 h-6 shrink-0 rounded-full border-4 border-[#e1ddfe] border-t-transparent animate-spin" aria-hidden="true" />
               <b style={{ fontSize: 18 }}>Working out your {what}…</b>
@@ -453,10 +453,10 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
         )}
         {quote && (
           <div className="gc-note">
-            <div className="gc-lab">You get at least</div>
+            <div className="gc-lab">You'll receive</div>
             <b style={{ fontSize: 24 }}>{formatAssetAmount(quote.amountOutMin ?? quote.gOutMin, asset)}</b>
             <div className="gc-sm">
-              for {formatNaira(quote.naira)}. Fees are included.
+              for {formatNaira(quote.naira)}. Never less than this amount, fees included.
               {asset === 'celo' && ` That pays the network fee for roughly ${Math.max(1, Math.floor((quote.amountOutMin ?? quote.gOutMin) / 0.25))} cash outs.`}
             </div>
           </div>
@@ -558,7 +558,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
       ['You pay', formatNaira(amount)],
       ['From', `${bank.selectedInstitution?.name?.trim() ?? 'your bank'} ••• ${bank.accountIdentifier.slice(-4)}`],
       ['Account name', bank.accountName ?? ''],
-      ['You get at least', quote ? formatAssetAmount(quote.amountOutMin ?? quote.gOutMin, asset) : '—'],
+      ["You'll receive", quote ? formatAssetAmount(quote.amountOutMin ?? quote.gOutMin, asset) : '—'],
       ['To your wallet', `${wallet.slice(0, 6)}…${wallet.slice(-4)}`],
       [idType, `••••••• ${idNumber.slice(-4)}`],
     ];

@@ -29,7 +29,7 @@ describe('CashOutTracker Component', () => {
       render(<CashOutTracker {...baseProps} />);
 
       // Top headline naira estimate: (0.1140 - 0.02 payout fee) * 1500 = 141.00
-      expect(screen.getByText(/≈ ₦141\.00/i)).toBeInTheDocument();
+      expect(screen.getByText('₦141')).toBeInTheDocument();
       // Required subtitle: "Final amount is set when the payout completes"
       expect(screen.getByText('Final amount is set when the payout completes')).toBeInTheDocument();
     });
@@ -39,10 +39,10 @@ describe('CashOutTracker Component', () => {
     it('renders all 4 steps in the stepper header', () => {
       render(<CashOutTracker {...baseProps} />);
 
-      expect(screen.getByText(/1 G\$ converted/i)).toBeInTheDocument();
-      expect(screen.getByText(/2 Confirm payment/i)).toBeInTheDocument();
-      expect(screen.getByText(/3 Paying to your bank/i)).toBeInTheDocument();
-      expect(screen.getByText(/4 Done/i)).toBeInTheDocument();
+      expect(screen.getByText(/G\$ changed to dollars/i)).toBeInTheDocument();
+      expect(screen.getByText(/Payment confirmed/i)).toBeInTheDocument();
+      expect(screen.getByText(/Paying your bank/i)).toBeInTheDocument();
+      expect(screen.getByText("In your bank")).toBeInTheDocument();
     });
   });
 
@@ -86,7 +86,7 @@ describe('CashOutTracker Component', () => {
       expect(screen.getByText('GoodCash-test-memo')).toBeInTheDocument();
 
       // Warning that a smaller amount is refunded
-      expect(screen.getByText(/Warning:/i)).toBeInTheDocument();
+      expect(screen.getByText(/Please send the exact amount/i)).toBeInTheDocument();
       expect(screen.getByText(/A smaller amount is refunded/i)).toBeInTheDocument();
 
       // Primary button: "I've sent it"
@@ -95,7 +95,7 @@ describe('CashOutTracker Component', () => {
 
       // Clicking "I've sent it" must NOT claim the bank is being paid: nothing has been confirmed yet
       fireEvent.click(sentButton);
-      expect(screen.queryByText('Paying to your bank')).not.toBeInTheDocument();
+      expect(screen.queryByText(/^Paying (₦[\d,]+ )?to your bank$/)).not.toBeInTheDocument();
       expect(screen.getByText(/Checking for your payment/i)).toBeInTheDocument();
     });
 
@@ -112,16 +112,16 @@ describe('CashOutTracker Component', () => {
       };
       const props = { txHash: '0x' + 'ab'.repeat(32), usdtReceived: 0.57, amountGSwapped: 5000, bankName: 'GTBank', accountNumber: '0123456789', accountHolderName: 'Jane Doe', walletAddress: '0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF', onDone: () => {} };
       const { unmount } = render(<CashOutTracker {...props} initialOrder={{ ...order, status: 'initiated' }} />);
-      expect(screen.queryByText('Paying to your bank')).not.toBeInTheDocument();
+      expect(screen.queryByText(/^Paying (₦[\d,]+ )?to your bank$/)).not.toBeInTheDocument();
       unmount();
       render(<CashOutTracker {...props} initialOrder={{ ...order, status: 'deposited' }} />);
-      expect(screen.getByText('Paying to your bank')).toBeInTheDocument();
+      expect(screen.getByText(/^Paying (₦[\d,]+ )?to your bank$/)).toBeInTheDocument();
     });
 
     it('shows "Paying to your bank" straight away when the app itself made the confirmed payment', () => {
       const props = { txHash: '0x' + 'ab'.repeat(32), usdtReceived: 0.57, amountGSwapped: 5000, bankName: 'GTBank', accountNumber: '0123456789', accountHolderName: 'Jane Doe', walletAddress: '0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF', onDone: () => {} };
       render(<CashOutTracker {...props} depositSent initialOrder={{ orderId: 'o', receiveAddress: '0x6157820d8ADE8Cb501CcFD01fdD1B918d78C1E76', amountToSend: '0.55', status: 'initiated' }} />);
-      expect(screen.getByText('Paying to your bank')).toBeInTheDocument();
+      expect(screen.getByText(/^Paying (₦[\d,]+ )?to your bank$/)).toBeInTheDocument();
     });
 
     it('renders Step 3 (Paying to your bank) with bank destination and refresh button', () => {
@@ -136,9 +136,10 @@ describe('CashOutTracker Component', () => {
         />
       );
 
-      expect(screen.getByText('Paying to your bank')).toBeInTheDocument();
-      expect(screen.getByText('First Bank of Nigeria')).toBeInTheDocument();
-      expect(screen.getByText('1234567890')).toBeInTheDocument();
+      expect(screen.getByText(/^Paying (₦[\d,]+ )?to your bank$/)).toBeInTheDocument();
+      // Bank and the last 4 digits only: the full account number is never shown on this screen
+      expect(screen.getAllByText(/First Bank of Nigeria •••• 7890/).length).toBeGreaterThan(0);
+      expect(screen.queryByText(/1234567890/)).toBeNull();
       expect(screen.getByText('Jane Doe')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /refresh status/i })).toBeInTheDocument();
     });
@@ -156,15 +157,15 @@ describe('CashOutTracker Component', () => {
         />
       );
 
-      expect(screen.getByText('Naira Delivered!')).toBeInTheDocument();
-      expect(screen.getByText(/Bank Reference:/i)).toBeInTheDocument();
+      expect(screen.getByText('Your naira is in your bank')).toBeInTheDocument();
+      expect(screen.getByText(/Bank reference/i)).toBeInTheDocument();
       expect(screen.getByText('PAYCREST-TX-998877')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /^Done$/i })).toBeInTheDocument();
     });
   });
 
   describe('Done appears only on settled', () => {
-    it('does NOT show Done or "Naira Delivered!" when status is initiated', () => {
+    it('does NOT show Done or "Your naira is in your bank" when status is initiated', () => {
       render(
         <CashOutTracker
           {...baseProps}
@@ -175,11 +176,11 @@ describe('CashOutTracker Component', () => {
         />
       );
 
-      expect(screen.queryByText('Naira Delivered!')).not.toBeInTheDocument();
+      expect(screen.queryByText('Your naira is in your bank')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /^Done$/i })).not.toBeInTheDocument();
     });
 
-    it('does NOT show Done or "Naira Delivered!" when status is depositing or pending', () => {
+    it('does NOT show Done or "Your naira is in your bank" when status is depositing or pending', () => {
       render(
         <CashOutTracker
           {...baseProps}
@@ -190,11 +191,11 @@ describe('CashOutTracker Component', () => {
         />
       );
 
-      expect(screen.queryByText('Naira Delivered!')).not.toBeInTheDocument();
+      expect(screen.queryByText('Your naira is in your bank')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /^Done$/i })).not.toBeInTheDocument();
     });
 
-    it('DOES show Done and "Naira Delivered!" when status is settled', () => {
+    it('DOES show Done and "Your naira is in your bank" when status is settled', () => {
       render(
         <CashOutTracker
           {...baseProps}
@@ -206,7 +207,7 @@ describe('CashOutTracker Component', () => {
         />
       );
 
-      expect(screen.getByText('Naira Delivered!')).toBeInTheDocument();
+      expect(screen.getByText('Your naira is in your bank')).toBeInTheDocument();
       expect(screen.getByText('REF-BANK-12345')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /^Done$/i })).toBeInTheDocument();
     });
@@ -295,8 +296,8 @@ describe('CashOutTracker Component', () => {
         />
       );
 
-      expect(screen.getByText(/≈ ₦165,000\.00/)).toBeInTheDocument();
-      expect(screen.getByText('Set by your payout order')).toBeInTheDocument();
+      expect(screen.getByText('₦165,000')).toBeInTheDocument();
+      expect(screen.getByText('Never less than this amount.')).toBeInTheDocument();
       expect(screen.getByText('Amount to send')).toBeInTheDocument();
       expect(screen.getAllByText('105.0000 USDT').length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText('4.9 USDT')).toBeInTheDocument();
@@ -351,7 +352,7 @@ describe('CashOutTracker Component', () => {
       // Verifies deposit address, amount to send, and deadline are restored
       expect(screen.getByText('0x1111111111111111111111111111111111111111')).toBeInTheDocument();
       expect(screen.getAllByText(/0\.1140 USDT/i).length).toBeGreaterThanOrEqual(1);
-      expect(screen.getByText(/Confirm payment/i)).toBeInTheDocument();
+      expect(screen.getByText(/Payment confirmed/i)).toBeInTheDocument();
       expect(screen.getAllByText('11111111-1111-4111-8111-111111111456').length).toBeGreaterThanOrEqual(1);
     });
 
@@ -371,7 +372,7 @@ describe('CashOutTracker Component', () => {
       );
 
       // Auto advances to Step 3
-      expect(screen.getByText('Paying to your bank')).toBeInTheDocument();
+      expect(screen.getByText(/^Paying (₦[\d,]+ )?to your bank$/)).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /I've sent it/i })).not.toBeInTheDocument();
     });
   });

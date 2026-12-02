@@ -20,23 +20,23 @@ describe('CashOutTracker - Step 7 requirements', () => {
     render(<CashOutTracker {...baseProps} initialStep={2} />);
 
     // All 4 steps should be present
-    expect(screen.getByText(/1 G\$ converted/i)).toBeInTheDocument();
-    expect(screen.getByText(/2 Confirm payment/i)).toBeInTheDocument();
-    expect(screen.getByText(/3 Paying to your bank/i)).toBeInTheDocument();
-    expect(screen.getByText(/4 Done/i)).toBeInTheDocument();
+    expect(screen.getByText(/G\$ changed to dollars/i)).toBeInTheDocument();
+    expect(screen.getByText(/Payment confirmed/i)).toBeInTheDocument();
+    expect(screen.getByText(/Paying your bank/i)).toBeInTheDocument();
+    expect(screen.getByText("In your bank")).toBeInTheDocument();
   });
 
   it('shows step 1 as completed with checkmark', () => {
     render(<CashOutTracker {...baseProps} initialStep={2} />);
 
     // Step 1 should show completed state
-    expect(screen.getByText(/1 G\$ converted/i)).toBeInTheDocument();
+    expect(screen.getByText(/G\$ changed to dollars/i)).toBeInTheDocument();
   });
 
   it('shows step 2 (Send to partner) content when on step 2', () => {
     render(<CashOutTracker {...baseProps} initialStep={2} initialOrder={{ orderId: 'ord-x', receiveAddress: '0x1111111111111111111111111111111111111111', amountToSend: '0.1140', status: 'initiated' }} />);
 
-    expect(screen.getByText(/Deposit Instructions/i)).toBeInTheDocument();
+    expect(screen.getByText('Pay manually')).toBeInTheDocument();
     expect(screen.getByText(/Send exactly/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /I've sent it/i })).toBeInTheDocument();
   });
@@ -45,8 +45,8 @@ describe('CashOutTracker - Step 7 requirements', () => {
     render(<CashOutTracker {...baseProps} initialStep={3} />);
 
     expect(screen.getByText(/We haven't seen your payment yet/i)).toBeInTheDocument();
-    expect(screen.getByText(/Usually a few minutes\. Sometimes up to 20\./i)).toBeInTheDocument();
-    expect(screen.getByText(/Destination Bank:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Usually a few minutes, sometimes up to 20/i)).toBeInTheDocument();
+    expect(screen.getByText(/Paid to/i)).toBeInTheDocument();
   });
 
   it('shows step 4 (Done) content when completed', () => {
@@ -65,7 +65,7 @@ describe('CashOutTracker - Step 7 requirements', () => {
 
     render(<CashOutTracker {...baseProps} initialStep={4} initialOrder={mockOrder} />);
 
-    expect(screen.getByText(/Naira Delivered!/i)).toBeInTheDocument();
+    expect(screen.getByText(/Your naira is in your bank/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Done/i })).toBeInTheDocument();
   });
 
@@ -80,7 +80,7 @@ describe('CashOutTracker - Step 7 requirements', () => {
     render(<CashOutTracker {...baseProps} initialStep={2} />);
 
     expect(screen.getByText(/Details/i)).toBeInTheDocument();
-    expect(screen.getByText(/Transaction:/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Transaction$/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /View on Celo Explorer/i })).toHaveAttribute(
       'href',
       'https://celo.blockscout.com/tx/0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef'
@@ -91,7 +91,7 @@ describe('CashOutTracker - Step 7 requirements', () => {
     // (0.114 - 0.02 payout fee) USDT * 1500 NGN/USDT = 141 NGN
     render(<CashOutTracker {...baseProps} />);
 
-    expect(screen.getByText(/≈ ₦141\.00/i)).toBeInTheDocument();
+    expect(screen.getByText('₦141')).toBeInTheDocument();
   });
 
   it('shows bank reference when order is settled', () => {
@@ -111,7 +111,7 @@ describe('CashOutTracker - Step 7 requirements', () => {
     render(<CashOutTracker {...baseProps} initialStep={4} initialOrder={mockOrder} />);
 
     // Check for the reference in the settled state display
-    expect(screen.getByText(/Bank Reference:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Bank reference/i)).toBeInTheDocument();
   });
 
   it('shows expired failure state', () => {

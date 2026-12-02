@@ -296,7 +296,7 @@ describe('localStorage security — render <App /> and drive cash-out', () => {
     // The confirm modal shows the result first; continue to the payout tracker
     fireEvent.click(await screen.findByRole('button', { name: /track payout|continue|^done$/i }));
     await waitFor(() => {
-      expect(screen.getByText(/Confirm payment/i)).toBeInTheDocument();
+      expect(screen.getByText(/Payment confirmed/i)).toBeInTheDocument();
     });
 
     const rawStored = storageMock.getItem(STORAGE_KEY);
@@ -421,7 +421,7 @@ describe('pending payout survives reload', () => {
     expect(storageMock.getItem(PENDING_PAYOUT_KEY)).toBeNull();
 
     await waitFor(() => {
-      expect(screen.getByText(/Confirm payment/i)).toBeInTheDocument();
+      expect(screen.getByText(/Payment confirmed/i)).toBeInTheDocument();
     });
 
     const allStorage = storageMock
@@ -567,7 +567,7 @@ describe('Swap succeeded but order creation failed — retry payout flow', () =>
     // The confirm modal shows the result first; continue to the payout tracker
     fireEvent.click(await screen.findByRole('button', { name: /track payout|continue|^done$/i }));
     await waitFor(() => {
-      expect(screen.getByText(/Confirm payment/i)).toBeInTheDocument();
+      expect(screen.getByText(/Payment confirmed/i)).toBeInTheDocument();
     });
   });
 });

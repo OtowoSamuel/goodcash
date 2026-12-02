@@ -298,6 +298,13 @@ export function App({
   const [confirmResult, setConfirmResult] = useState<{ settled: boolean; paid?: boolean; nairaText: string; reference: string | null } | null>(null);
   const [walletMessage, setWalletMessage] = useState<string | null>(null);
   const [okNotice, setOkNotice] = useState<string | null>(null);
+  /** "Your naira has been sent" card, shown wherever the customer is when a payout lands */
+  const [paidNotice, setPaidNotice] = useState<{ naira: number | null } | null>(null);
+  useEffect(() => {
+    if (!paidNotice) return;
+    const t = setTimeout(() => setPaidNotice(null), 15000);
+    return () => clearTimeout(t);
+  }, [paidNotice]);
   const [previewUsdt, setPreviewUsdt] = useState<number | null>(null);
   const [liveNgnRate, setLiveNgnRate] = useState<number | null>(null);
   // True while the payout partner has no naira price: cash out shows "paused" instead of a made-up amount
@@ -1329,11 +1336,7 @@ export function App({
     } catch {
       // if storage is unavailable, fall through and announce
     }
-    setOkNotice(
-      naira
-        ? `Your ${formatNaira(naira)} has been sent. It can take a few minutes to show in your bank.`
-        : 'Your naira has been sent. It can take a few minutes to show in your bank.'
-    );
+    setPaidNotice({ naira });
   };
 
   const historyRef = useRef(history);
@@ -1686,14 +1689,34 @@ export function App({
         </Modal>
       )}
 
+      {paidNotice && (
+        <div role="status" className="gc-toast gc-toast--paid">
+          <span className="gc-toast__ok" aria-hidden="true"><Icon name="check" size={20} /></span>
+          <span className="gc-toast__body">
+            <b className="gc-toast__title">{paidNotice.naira ? `Your ${formatNaira(paidNotice.naira)} has been sent to your bank` : 'Your naira has been sent to your bank'}</b>
+            <span className="gc-toast__text">It can take a few minutes to show.</span>
+            <button
+              type="button"
+              className="gc-toast__link gc-hit"
+              onClick={() => {
+                setPaidNotice(null);
+                setCurrentTab('history');
+                setMobileView('history');
+              }}
+            >
+              View in History
+            </button>
+          </span>
+          <button type="button" className="gc-toast__close gc-hit" aria-label="Close" onClick={() => setPaidNotice(null)}>
+            <Icon name="close" size={16} />
+          </button>
+        </div>
+      )}
+
       {okNotice && (
-        <div
-          role="status"
-          className="gc-note fixed left-1/2 z-[200] w-[min(92vw,420px)] -translate-x-1/2 bottom-[96px] md:bottom-auto md:top-3"
-          onClick={() => setOkNotice(null)}
-          style={{ background: '#d9f9e8', cursor: 'pointer', fontWeight: 800 }}
-        >
-          ✓ {okNotice}
+        <div role="status" className="gc-toast" onClick={() => setOkNotice(null)} style={{ cursor: 'pointer' }}>
+          <span className="gc-toast__ok" aria-hidden="true"><Icon name="check" size={20} /></span>
+          <span className="gc-toast__body"><b className="gc-toast__title">{okNotice}</b></span>
         </div>
       )}
 
@@ -1884,7 +1907,7 @@ export function App({
                   <span>{networkFee ? `₦${networkFee.celoUsd && liveNgnRate ? Math.max(1, Math.ceil(networkFee.feeCelo * networkFee.celoUsd * liveNgnRate)).toLocaleString('en-US') : '—'}` : 'checking…'}</span>
                 </div>
                 <div className="gc-row pt-3 pb-3">
-                  <span>You get at least</span>
+                  <span>You'll receive</span>
                   <span>
                     {(() => {
                       const usdt = pendingQuote?.quote
