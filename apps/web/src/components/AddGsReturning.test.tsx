@@ -63,4 +63,22 @@ describe('Add G$: type the amount in G$', () => {
     fireEvent.click(screen.getByRole('button', { name: /type the amount in naira instead/i }));
     expect(screen.getByLabelText('Amount in naira')).toHaveValue('1,000');
   });
+
+  it('asks for a new price when the asset changes, instead of reusing the G$ price for CELO', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const u = new URL(String(url), 'https://x.test');
+      if (u.pathname.includes('/institutions/')) return new Response(JSON.stringify({ institutions: [] }));
+      const naira = Number(u.searchParams.get('naira'));
+      const out = naira * (u.searchParams.get('asset') === 'celo' ? 0.005 : 29.5);
+      return new Response(JSON.stringify({ naira, ngnPerUsd: 1384.5, swapFeeUsd: 0, minNaira: 800, validForSeconds: 30, gOut: out, gOutMin: out, amountOut: out, amountOutMin: out }));
+    }));
+    render(<AddGsModal wallet={WALLET} onClose={() => {}} onArrived={() => {}} idStore={mapStore()} />);
+    fireEvent.click(screen.getByRole('button', { name: /type the amount in g\$ instead/i }));
+    fireEvent.change(screen.getByLabelText('Amount in G$'), { target: { value: '59,000' } });
+    await screen.findByText(/for ₦2,000\. Never less/);
+    fireEvent.click(screen.getByRole('button', { name: /CELO \(for fees\)/ }));
+    fireEvent.change(screen.getByLabelText('Amount in CELO'), { target: { value: '10' } });
+    expect(await screen.findByText(/for ₦2,000\. Never less/, {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByText('10.00 CELO')).toBeInTheDocument();
+  });
 });

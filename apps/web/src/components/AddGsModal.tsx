@@ -511,7 +511,16 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
                 key={a}
                 type="button"
                 aria-pressed={asset === a}
-                onClick={() => setAsset(a)}
+                onClick={() => {
+                  if (a === asset) return;
+                  // Another asset has another price: never reuse the old rate or typed amount
+                  perNaira.current = null;
+                  setHaveRate(false);
+                  setTarget('');
+                  if (inputIn === 'asset') setNaira('');
+                  setQuote(null);
+                  setAsset(a);
+                }}
                 className={`gc-pill gc-hit ${asset === a ? 'gc-pill--on' : ''}`}
               >
                 {a === 'g' ? 'G$' : 'CELO (for fees)'}
