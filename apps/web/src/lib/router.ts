@@ -810,6 +810,8 @@ export function friendlyConnectError(err: unknown): string {
   const e = err as { name?: string; code?: number | string; message?: string; shortMessage?: string } | null;
   const raw = `${e?.name ?? ''} ${e?.shortMessage ?? ''} ${e?.message ?? ''}`;
   const code = Number(e?.code);
+  // Our own plain message when the network cannot reach WalletConnect: show it as it is
+  if (/couldn't reach WalletConnect/.test(raw)) return e?.message ?? raw.trim();
   if (code === 4001 || /user rejected|user denied|rejected the request|UserRejectedRequest|connection request reset|closed|cancel/i.test(raw)) {
     return 'The wallet connection was cancelled. Tap Connect wallet to try again.';
   }

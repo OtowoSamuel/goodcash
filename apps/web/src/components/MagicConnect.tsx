@@ -4,6 +4,9 @@ import { getMagic, browserHasWallet, walletsForBrowser, type MagicLoginResult } 
 import { Modal } from './Modal';
 import '../magicTheme.css';
 import { connectWithWalletConnect, goodWalletLink, WALLETCONNECT_ENABLED } from '../lib/walletConnect';
+
+export const GOODWALLET_NO_LINK =
+  "We couldn't reach WalletConnect from this internet connection, so GoodWallet could not open. Try mobile data or another Wi-Fi, then try again.";
 import { connectOkx, isPhoneBrowser, okxAppLink, okxProvider } from '../lib/okxWallet';
 
 interface Props {
@@ -54,20 +57,35 @@ export default function MagicConnect({ onConnected, onError, onClose, onWalletAp
     } catch {
       tab = null;
     }
-    try {
-      onWalletApp(
-        await connectWithWalletConnect(undefined, (uri) => {
-          const link = goodWalletLink(uri);
-          if (tab && !tab.closed) tab.location.href = link;
-          else window.open(link, '_blank');
-        })
-      );
-    } catch (e) {
+    const closeTab = () => {
       try {
         tab?.close();
       } catch {
         /* already closed */
       }
+    };
+    // If the connection link never comes (the network cannot reach WalletConnect), never leave a blank tab behind
+    let gotUri = false;
+    const giveUp = window.setTimeout(() => {
+      if (gotUri) return;
+      closeTab();
+      setBusy(false);
+      onError(new Error(GOODWALLET_NO_LINK));
+    }, 15_000);
+    try {
+      onWalletApp(
+        await connectWithWalletConnect(undefined, (uri) => {
+          gotUri = true;
+          window.clearTimeout(giveUp);
+          const link = goodWalletLink(uri);
+          if (tab && !tab.closed) tab.location.href = link;
+          else window.open(link, '_blank');
+        })
+      );
+      window.clearTimeout(giveUp);
+    } catch (e) {
+      window.clearTimeout(giveUp);
+      closeTab();
       setBusy(false);
       onError(e);
     }

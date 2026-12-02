@@ -23,3 +23,12 @@ describe('GoodWallet link', () => {
     expect(decodeURIComponent(link).match(/wc:[\w\d]+@?\d+.*/)?.[0]).toBe(wc);
   });
 });
+
+import { friendlyConnectError } from './router';
+
+describe('GoodWallet when the network cannot reach WalletConnect', () => {
+  it('shows the plain message instead of a generic error', () => {
+    const msg = "We couldn't reach WalletConnect from this internet connection, so GoodWallet could not open. Try mobile data or another Wi-Fi, then try again.";
+    expect(friendlyConnectError(new Error(msg))).toBe(msg);
+  });
+});
