@@ -123,8 +123,6 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [idType, setIdType] = useState<'BVN' | 'NIN'>('BVN');
   const [idNumber, setIdNumber] = useState('');
-  /** The BVN or NIN is hidden as it is typed (people often type it with someone beside them, or on a shared screen) */
-  const [showId, setShowId] = useState(false);
   const [birthDate, setBirthDate] = useState('');
   const [agree, setAgree] = useState(false);
   /** "Remember my details on this device": off unless the customer ticks it, or they ticked it before */
@@ -522,20 +520,8 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
               autoComplete="off"
               data-1p-ignore
               data-lpignore="true"
-              // Dots drawn by the browser, not a password field: a password field makes Chrome offer to save the BVN
-              style={{ paddingRight: 52, WebkitTextSecurity: showId ? 'none' : 'disc' } as React.CSSProperties}
+              // Shown as typed: a BVN or NIN is an ID number, not a password, and people need to see it to check it
             />
-            <button
-              type="button"
-              className="gc-hit"
-              onClick={() => setShowId((v) => !v)}
-              aria-label={showId ? `Hide ${idType}` : `Show ${idType}`}
-              aria-pressed={showId}
-              style={{ position: 'absolute', right: 4, top: '50%', transform: 'translateY(-50%)', width: 44, height: 44, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: 0, borderRadius: 999, color: 'var(--gc-muted, #5c5670)', cursor: 'pointer' }}
-            >
-              {/* The same eye as the balance: open while the number shows, crossed out while it is hidden */}
-              <Icon name={showId ? 'eye' : 'eyeSlash'} size={20} />
-            </button>
           </div>
         </Field>
         <IdPrivacyNote idType={idType} />
