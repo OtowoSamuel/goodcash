@@ -11,7 +11,7 @@ with the same fields plus `status` and `requestId`.
 | `amount_too_large` | 400 | Above the per-cash-out maximum | Use `/v1/limits` |
 | `insufficient_balance` | 400 | The wallet holds less G$ than asked | Lower the amount |
 | `fee_mismatch` | 409 | Fee changed since the quote you showed | Get and show a new quote |
-| `price_unavailable` | 503 | Prices could not be read | Retry shortly |
+| `price_unavailable` | 503 | Today's naira price could not be read, usually because our payout partner has no naira liquidity on Celo for a while | Nothing was sent. Show "Cash out is paused for now" and retry every minute; see [Is cash out working?](#is-cash-out-working) |
 | `cashout_paused` | 503 | GoodCash paused cash outs | Nothing was sent; retry later |
 | `bank_account_not_found` | 400 | Name check failed | Ask the user to check bank and number |
 | `needs_network_fee` (SDK) | - | Wallet lacks CELO for the network fee; `data` has `needCelo`, `haveCelo` | Ask the user to top up CELO |
@@ -40,3 +40,27 @@ with the same fields plus `status` and `requestId`.
 | `topups_not_enabled` | 403 | Live top-ups are not switched on for your account | Ask GoodCash to enable them (test mode needs no switch) |
 | `invalid_signature` (server helper) | - | Webhook failed verification | Reject it (400) |
 | `unavailable` / `network_error` | 503 / - | Temporary problem | Retry with back-off |
+
+## Is cash out working?
+
+Sometimes our payout partner runs out of naira liquidity on Celo for a while. Quotes and limits then return
+`price_unavailable` (503) and no cash out can start, so no G$ moves. You can check the current state at any time,
+without a key:
+
+```
+GET https://api.goodcash.xyz/health
+```
+
+```json
+{ "ok": true, "service": "goodcash-orders", "version": "1.0.0", "payouts": "down", "payoutsSince": "2026-12-02T07:10:00.000Z" }
+```
+
+| `payouts` | What it means | What to show |
+| --- | --- | --- |
+| `ok` | Naira payouts work for normal amounts | Nothing extra |
+| `low` | Small cash outs work, larger ones may not get a price | Nothing extra; a big cash out may get `price_unavailable` |
+| `down` | No naira price on Celo right now | "Cash out is paused for now. Your G$ is safe in your wallet." and retry every minute |
+
+GoodCash checks this every 10 minutes and is alerted on every change. `payoutsSince` is when the current state began.
+It comes back on its own; you don't need to change anything.
+

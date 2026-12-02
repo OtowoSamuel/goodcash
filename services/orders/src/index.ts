@@ -3339,11 +3339,6 @@ export default {
   /** Runs on a schedule: tells the team about payouts that are taking too long. */
   async scheduled(_event: unknown, env: Env): Promise<void> {
     try {
-      await watchPayoutPrice(env);
-    } catch (e) {
-      console.error('[payout-watch] failed:', e);
-    }
-    try {
       const out = await alertSlowPayouts(env);
       if (out.alerted > 0) console.error(`[slow-payout] alerted ${out.alerted} of ${out.checked} open orders`);
     } catch (e) {
@@ -3373,6 +3368,12 @@ export default {
       if (out.paid > 0 || out.check > 0) console.log(`[referral] paid ${out.paid}, to check ${out.check}`);
     } catch (e) {
       console.error('[referral] schedule failed:', e);
+    }
+    // Last, so its 2 small requests never take room from the jobs above
+    try {
+      await watchPayoutPrice(env);
+    } catch (e) {
+      console.error('[payout-watch] failed:', e);
     }
   },
 };

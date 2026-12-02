@@ -46,7 +46,7 @@ describe('payout price watch', () => {
     expect(emails).toHaveLength(1);
     expect(emails[0].subject).toMatch(/PAUSED/);
     expect(emails[0].text).toMatch(/no provider available/);
-    expect(emails[0].text).toMatch(/support@paycrest.io/);
+    expect(emails[0].text).toMatch(/Paycrest team on Telegram/);
 
     await watchPayoutPrice(env, 3, paycrest({ small: false, large: false }, emails));
     expect(emails).toHaveLength(1);

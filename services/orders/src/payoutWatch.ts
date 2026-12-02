@@ -62,7 +62,7 @@ function emailText(health: PayoutHealth, previous: PayoutHealth, small: Probe, l
     `${LARGE_USDT} USDT: ${large.ok ? `rate ${large.rate}` : large.message}`,
   ];
   if (health !== 'ok') {
-    lines.push('', 'What to do: email support@paycrest.io with the lines above and ask when an NGN provider will take Celo orders again.');
+    lines.push('', 'What to do: message the Paycrest team on Telegram with the lines above and ask when an NGN provider will take Celo orders again.');
   }
   return lines.join('\n');
 }
