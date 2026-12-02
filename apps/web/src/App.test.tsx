@@ -823,4 +823,25 @@ describe('Welcome for first-time visitors', () => {
     expect(screen.queryAllByRole('heading', { name: /now naira/ })).toHaveLength(0);
     expect(screen.getAllByText(/your balance/i)[0]).toBeInTheDocument();
   });
+
+  it('a wallet used here before that does not reconnect gets the Welcome, and its history is not shown', async () => {
+    storageMock.clear();
+    sessionStorage.clear();
+    storageMock.setItem('goodcash_last_wallet', '0x1111111111111111111111111111111111111111');
+    storageMock.setItem('goodcash_history', JSON.stringify([{ id: 'h1', kind: 'offramp', timestamp: Date.now(), amountInG: 7777, txHash: '0xabc', steps: { swapped: 'completed', sentToPartner: 'completed', paidInNaira: 'completed' } }]));
+    render(<App walletAddress={null} />);
+    expect(await screen.findAllByRole('heading', { name: /Your G\$,\s*now naira\./ }, { timeout: 4000 })).not.toHaveLength(0);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Look around first' })[0]);
+    expect(screen.getAllByText(/your balance/i)[0]).toBeInTheDocument();
+    expect(screen.queryByText(/7,777/)).toBeNull();
+  });
+
+  it('after Disconnect wallet, the next visit shows the Welcome', () => {
+    storageMock.clear();
+    sessionStorage.clear();
+    storageMock.setItem('goodcash_last_wallet', '0x1111111111111111111111111111111111111111');
+    storageMock.setItem('goodcash_signed_out', '1');
+    render(<App walletAddress={null} />);
+    expect(screen.getAllByRole('heading', { name: /now naira/ }).length).toBeGreaterThanOrEqual(1);
+  });
 });

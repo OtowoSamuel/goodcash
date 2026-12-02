@@ -1814,7 +1814,7 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 /* ═══ Desktop Home, approved board (2 Dec 2026): cards arranged like the reference, colours and words from the phone ═══
    Row 1: the balance on purple sand | Invite friends.  Row 2: free G$ + Learn about GoodCash | Recent activity. */
 @media (min-width: 768px) {
-  .gc .gc-main.gc-main--rail { max-width: 1280px; margin: 0 auto; padding: 40px 32px 56px; gap: 32px; justify-content: center; }
+  .gc .gc-main.gc-main--rail { max-width: none; margin: 0; padding: 40px 40px 56px; gap: 40px; justify-content: flex-start; }
   .gc .gc-dhome {
     max-width: none;
     grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
@@ -1959,8 +1959,8 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 
 /* Top bar and footer line up with the Home content (same 1280px column, 32px sides) */
 @media (min-width: 768px) {
-  .gc .gc-bar-top { padding: 18px max(32px, calc((100% - 1280px) / 2 + 32px)); }
-  .gc .gc-dfoot { padding-left: max(32px, calc((100% - 1280px) / 2 + 32px)) !important; padding-right: max(32px, calc((100% - 1280px) / 2 + 32px)) !important; border-top-width: 1px !important; border-color: var(--gc-line) !important; }
+  .gc .gc-bar-top { padding: 18px 40px; }
+  .gc .gc-dfoot { padding: 18px 40px !important; border-top-width: 1px !important; border-color: var(--gc-line) !important; font-size: 15px !important; }
 }
 .gc .gc-dbal__status .gc-status__dot--wait { background: #a491ec; }
 @media (min-width: 768px) {
@@ -1970,8 +1970,9 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 /* The menu stays in the same place on every desktop screen; Cash out and History sit centred in the space beside it */
 @media (min-width: 768px) {
   .gc .gc-main.gc-main--rail { justify-content: flex-start; }
-  .gc .gc-main--rail > .gc-col--desk { margin-left: auto; }
-  .gc .gc-main--rail > .gc-side { margin-right: auto; }
+  /* Cash out and History fill the width beside the menu, like Home: the main column and the side panel at 3 to 2 */
+  .gc .gc-main--rail > .gc-col--desk { flex: 3 1 0; width: auto; max-width: none; min-width: 0; margin: 0; }
+  .gc .gc-main--rail > .gc-side { flex: 2 1 0; width: auto; min-width: 0; max-width: none; }
 }
 /* Learn tiles share the row evenly, whether there are 3 (no wallet yet) or 4 */
 @media (min-width: 1100px) {

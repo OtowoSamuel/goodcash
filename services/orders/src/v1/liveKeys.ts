@@ -62,7 +62,7 @@ function linkEmail(link: string, name: string): { html: string; text: string } {
   ].join('\n');
   const html = `<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;color:#14111f;line-height:1.5">
 <p>Your GoodCash live keys for <b>${safeName}</b> are ready.</p>
-<p><a href="${link}" style="display:inline-block;background:#7b39fc;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:bold">Get my live keys</a></p>
+<p><a href="${link}" style="display:inline-block;background:#7145d2;color:#fff;padding:13px 24px;border-radius:999px;text-decoration:none;font-weight:bold">Get my live keys</a></p>
 <p style="font-size:13px;color:#5d5873">This link works once and expires in 24 hours. The page it opens shows your live keys one time, so keep them somewhere safe.<br>The secret key stays on your server only. If you did not ask for live access, reply to this email.</p>
 </body></html>`;
   return { html, text };

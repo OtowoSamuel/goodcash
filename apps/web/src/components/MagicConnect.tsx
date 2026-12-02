@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { MagicWidget } from '@magic-ext/wallet-kit';
 import { getMagic, browserHasWallet, walletsForBrowser, type MagicLoginResult } from '../lib/magicWallet';
 import { Modal } from './Modal';
@@ -12,8 +12,11 @@ interface Props {
   onClose: () => void;
   /** A wallet app on the customer's phone connected (straight to Celo, outside Magic's panel). */
   onWalletApp: (address: string) => void;
-  /** 'magic' opens straight at email and passkey sign-in (the Welcome screen's "Sign in with email or passkey") */
-  start?: 'magic';
+  /**
+   * 'magic' opens straight at email and passkey sign-in (the Welcome screen's "Sign in with email or passkey").
+   * 'wallet' goes straight to connecting a wallet app (the Welcome screen's "Use my wallet app"), without asking again.
+   */
+  start?: 'magic' | 'wallet';
 }
 
 /**
@@ -50,6 +53,15 @@ export default function MagicConnect({ onConnected, onError, onClose, onWalletAp
       onError(e);
     }
   };
+
+  // "Use my wallet app" on the Welcome screen: open the wallet app link at once (a browser wallet uses its own list)
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (start !== 'wallet' || choice !== 'ask' || autoStarted.current || !WALLETCONNECT_ENABLED || hasOkx) return;
+    autoStarted.current = true;
+    void useWalletApp();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (choice !== 'magic') return;

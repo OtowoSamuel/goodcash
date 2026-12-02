@@ -20,7 +20,7 @@ function originOf(u: string | null | undefined): string | null {
 
 function Problem({ text, flow = 'cashout' }: { text: string; flow?: 'cashout' | 'topup' }) {
   return (
-    <div style={{ font: '600 15px system-ui, sans-serif', background: '#fff', border: '2.5px solid #111', borderRadius: 18, padding: 16, maxWidth: 420 }} role="alert">
+    <div style={{ font: '500 15px Manrope, system-ui, sans-serif', color: '#1c1434', background: '#fff', border: '1px solid #d8d1fd', borderRadius: 20, padding: 16, maxWidth: 420 }} role="alert">
       <b>{flow === 'topup' ? "Adding money can't open here." : "Cash out can't open here."}</b>
       <p style={{ margin: '6px 0 0' }}>{text}</p>
     </div>

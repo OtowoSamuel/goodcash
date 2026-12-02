@@ -129,29 +129,29 @@ const CUSTOM = {
 const EXTRA_CSS = `
 .gcd-form label{display:block;margin:14px 0;font-weight:600}.gcd-form input,.gcd-form textarea{display:block;width:100%;margin-top:6px;padding:10px 12px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px}
 .gcd-hint{display:block;font-weight:400;color:var(--mut);font-size:14px}
-button{font:inherit;font-weight:700;color:#fff;background:var(--brand);border:0;border-radius:10px;padding:10px 18px;cursor:pointer}button:disabled{opacity:.6;cursor:default}
-.gcd-msg{padding:12px 14px;border-radius:10px;background:var(--soft)}.gcd-err{border:1px solid #d33;color:#d33}.gcd-ok{border:1px solid #2a9d63}.gcd-warn{border:1px solid #d99a00}
+button{font:inherit;font-weight:600;color:#fff;background:var(--brand);border:0;border-radius:999px;padding:12px 22px;min-height:44px;cursor:pointer}button:disabled{opacity:.6;cursor:default}
+.gcd-msg{padding:12px 14px;border-radius:16px;background:var(--soft)}.gcd-err{border:1px solid #d33;color:#d33}.gcd-ok{border:1px solid #2a9d63}.gcd-warn{border:1px solid #d99a00}
 `;
 
 const CSS = `
-:root{--bg:#fff;--fg:#14111f;--mut:#5d5873;--line:#e6e2f2;--brand:#7b39fc;--soft:#f5f1ff;--code:#f3f1f8}
-@media (prefers-color-scheme:dark){:root{--bg:#120e20;--fg:#f1eefb;--mut:#aaa3c4;--line:#2d2644;--brand:#a98bff;--soft:#1b1530;--code:#1d1733}}
+:root{--bg:#f5f4fd;--fg:#1c1434;--mut:#5c5670;--line:#ebe8fe;--brand:#7145d2;--brand-text:#5b39a9;--soft:#ebe8fe;--code:#ffffff}
+@media (prefers-color-scheme:dark){:root{--bg:#161127;--fg:#f1eefb;--mut:#aaa3c4;--line:#2f2650;--brand:#7145d2;--brand-text:#bcaef9;--soft:#231c3d;--code:#1d1733}}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-a{color:var(--brand)}
-header{border-bottom:1px solid var(--line);padding:14px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-header b{font-size:18px}header span{color:var(--mut)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 Manrope,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+a{color:var(--brand-text)}
+header{background:var(--code);border-bottom:1px solid var(--line);padding:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header b{font-size:20px;font-weight:800;letter-spacing:-.01em}header span{color:var(--mut)}
 .wrap{display:flex;gap:32px;max-width:1080px;margin:0 auto;padding:0 16px}
 nav{width:220px;flex:none;padding:20px 0;font-size:15px}
-nav h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:18px 0 6px}
-nav a{display:block;padding:4px 8px;border-radius:8px;text-decoration:none;color:var(--fg)}
-nav a[aria-current=page]{background:var(--soft);color:var(--brand);font-weight:600}
+nav h2{font-size:13px;font-weight:600;color:var(--mut);margin:18px 0 6px}
+nav a{display:block;padding:6px 12px;border-radius:999px;text-decoration:none;color:var(--fg)}
+nav a[aria-current=page]{background:var(--soft);color:var(--brand-text);font-weight:600}
 main{min-width:0;flex:1;padding:20px 0 64px}
-main h1{font-size:30px;line-height:1.2;margin:.2em 0 .6em}main h2{margin-top:2em;border-bottom:1px solid var(--line);padding-bottom:.2em}
+main h1{font-size:32px;font-weight:700;letter-spacing:-.02em;line-height:1.2;margin:.2em 0 .6em}main h2{margin-top:2em;border-bottom:1px solid var(--line);padding-bottom:.2em}
 table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}th{background:var(--soft)}
 code{background:var(--code);padding:.1em .35em;border-radius:6px;font-size:.92em}
-pre{background:var(--code);padding:14px;border-radius:12px;overflow-x:auto}pre code{background:none;padding:0}
-blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--brand);background:var(--soft);border-radius:0 8px 8px 0}
+pre{background:var(--code);border:1px solid var(--line);padding:14px;border-radius:16px;overflow-x:auto}pre code{background:none;padding:0}
+blockquote{margin:1em 0;padding:.4em 1.1em;border:0;background:var(--soft);border-radius:16px}
 li input[type=checkbox]{margin-right:8px}${EXTRA_CSS}
 @media (max-width:760px){.wrap{display:block}nav{width:auto;padding:12px 0;border-bottom:1px solid var(--line)}nav div{display:inline-block;margin-right:12px;vertical-align:top}}
 `;

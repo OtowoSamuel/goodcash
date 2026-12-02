@@ -52,7 +52,7 @@
     $('h-joined').textContent = nf.format(f.joined);
     $('h-inviters').textContent = 'from ' + nf.format(s.inviters.withJoins) + plural(s.inviters.withJoins, ' inviter', ' inviters');
     $('h-paid').textContent = nf.format(s.paidG);
-    $('h-way').textContent = s.onItsWayG ? nf.format(s.onItsWayG) + ' G$ on its way' : 'nothing waiting';
+    $('h-way').textContent = s.onItsWayG ? nf.format(s.onItsWayG) + ' G$ processing' : 'nothing waiting';
     $('h-left').textContent = nf.format(left);
     $('h-budget').textContent = 'of ' + nf.format(s.budgetG) + ' G$';
     $('hero').classList.remove('skel');
@@ -79,7 +79,7 @@
     var dl = $('r-money');
     [
       ['Sent', g(s.paidG)],
-      ['On its way', g(s.onItsWayG)],
+      ['Processing', g(s.onItsWayG)],
       ['Needs a look', s.needsCheckG ? g(s.needsCheckG) : null],
       ['Held for review', s.reviewG ? g(s.reviewG) : null],
       ['Rewards to inviters', nf.format(s.rewards.inviter.made) + ' (' + nf.format(s.rewards.inviter.paid) + ' sent)'],

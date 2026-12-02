@@ -1,18 +1,33 @@
-:root{--ink:#111;--pu:#7b39fc;--ye:#ffd23f;--mi:#8cf0c0;--lilac:#cdb8ff}
+/* GoodCash pages outside the app (About, Privacy, Terms, Stats, Referrals): the same Purple sand look as the app.
+   Tokens match apps/web/src/styles.css (.gc): one purple, lavender surfaces, Manrope, soft cards, no black outlines. */
+:root{
+  --bg:#f5f4fd;--ink:#1c1434;--muted:#5c5670;
+  --pu:#7145d2;--pu-text:#5b39a9;--pu-press:#5b39a9;
+  --sky:#bcaef9;--dune:#9d82f0;--dune2:#8463e8;
+  --lav:#ebe8fe;--line:#ebe8fe;--line-strong:#d8d1fd;
+  --mi:#d9f9e8;--mi-ink:#0b6b3f;--ye:#fff1bf;--ye-ink:#6b4e00;--red:#ffe1e1;--red-ink:#8a1c1c;
+  --lilac:var(--lav)
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--lilac);color:var(--ink);font:400 16px/1.6 Inter,system-ui,sans-serif}
-.wrap{max-width:720px;margin:0 auto;padding:22px 16px 56px}
-.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
-.logo{display:flex;align-items:center;gap:10px;font:800 24px 'Bricolage Grotesque',sans-serif;color:var(--ink);text-decoration:none;letter-spacing:-.5px}
-.logo img{width:40px;height:40px;border-radius:10px}
-.open{font:800 14px 'Bricolage Grotesque',sans-serif;background:var(--pu);color:#fff;text-decoration:none;border:2.5px solid var(--ink);border-radius:14px;box-shadow:3px 3px 0 var(--ink);padding:8px 14px}
-.card{background:#fff;border:2.5px solid var(--ink);border-radius:20px;box-shadow:5px 5px 0 var(--ink);padding:22px 20px}
-h1{font:800 30px/1.15 'Bricolage Grotesque',sans-serif;margin:0 0 4px}
-h2{font:800 19px 'Bricolage Grotesque',sans-serif;margin:26px 0 6px}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 Manrope,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.wrap{max-width:none;margin:0;padding:20px 40px 56px}
+
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 20px}
+.logo{display:flex;align-items:center;gap:10px;font:800 22px Manrope,sans-serif;color:var(--ink);text-decoration:none;letter-spacing:-.01em}
+.logo img{display:none}
+.open{font:600 15px Manrope,sans-serif;background:var(--pu);color:#fff;text-decoration:none;border-radius:999px;padding:10px 18px;min-height:44px;display:inline-flex;align-items:center}
+.open:hover{background:var(--pu-press)}
+.card{background:#fff;border-radius:22px;padding:26px 24px}
+h1{font:700 32px/1.15 Manrope,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+h2{font:700 20px Manrope,sans-serif;margin:28px 0 6px}
 p,li{font-size:15.5px}
 ul{padding-left:20px;margin:6px 0}
-.sub{color:#444;font-size:13.5px;margin:0 0 6px}
-.note{background:var(--ye);border:2.5px solid var(--ink);border-radius:14px;padding:10px 12px;font-weight:600;font-size:14px;margin:14px 0}
-nav.foot{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:22px;font:700 14px Inter,sans-serif}
-nav.foot a{color:var(--ink)}
-a{color:#4a1fb8}
+.sub{color:var(--muted);font-size:14px;margin:0 0 6px}
+.note{background:var(--lav);border-radius:16px;padding:12px 14px;font-weight:500;font-size:14.5px;margin:16px 0}
+nav.foot{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-top:24px;font:600 14px Manrope,sans-serif}
+nav.foot a{color:var(--ink);text-decoration:none}
+nav.foot a:hover{text-decoration:underline}
+a{color:var(--pu-text)}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--pu);outline-offset:2px}
+@media (max-width:720px){.wrap{padding:16px 16px 48px}}
+@media (max-width:520px){.card{padding:20px 18px}h1{font-size:27px}}

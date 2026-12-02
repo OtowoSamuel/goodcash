@@ -129,6 +129,9 @@ export interface AppProps {
   walletAddress?: string | null;
 }
 
+/** Set when someone disconnects their wallet on this device (cleared when a wallet connects again) */
+const SIGNED_OUT_KEY = 'goodcash_signed_out';
+
 export function App({
   isDemoMode = IS_DEMO_MODE,
   walletAddress: initialWalletAddress = !import.meta.env.PROD ? '0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF' : null,
@@ -152,6 +155,8 @@ export function App({
     }
   };
   const [walletAddress, setWalletAddress] = useState<string | null>(initialWalletAddress);
+  /** The automatic reconnect after a reload has finished (found a wallet or not) */
+  const [restoreDone, setRestoreDone] = useState(false);
   const [swapError, setSwapError] = useState<string | null>(null);
   const [pendingSwapResult, setPendingSwapResult] = useState<{
     txHash: string;
@@ -418,6 +423,10 @@ export function App({
       .then((acct) => acct ?? restoreOkx())
       .then((acct) => {
         if (alive && acct) setWalletAddress(acct);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (alive) setRestoreDone(true);
       });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -436,11 +445,11 @@ export function App({
   }, [pendingQuote, isDemoMode]);
 
   const [magicOpen, setMagicOpen] = useState(false);
-  const [magicStart, setMagicStart] = useState<'magic' | undefined>(undefined);
+  const [magicStart, setMagicStart] = useState<'magic' | 'wallet' | undefined>(undefined);
   const MagicConnect = React.useMemo(() => React.lazy(() => import('./components/MagicConnect')), []);
 
-  const handleConnectWallet = async (start?: 'magic') => {
-    setMagicStart(start === 'magic' ? 'magic' : undefined);
+  const handleConnectWallet = async (start?: 'magic' | 'wallet') => {
+    setMagicStart(start);
     if (isDemoMode) {
       setWalletAddress('0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF');
       setWalletMessage(null);
@@ -751,6 +760,14 @@ export function App({
     setWalletMessage(null);
     setWalletSheetOpen(false);
     if (!isDemoMode) setBalanceG(0);
+    // Signed out on purpose: next time this device shows the Welcome screen, not Home with the old wallet's history
+    setLookAround(false);
+    try {
+      localStorage.setItem(SIGNED_OUT_KEY, '1');
+      sessionStorage.removeItem('goodcash_look_around');
+    } catch {
+      /* storage can be refused; the Welcome still shows for this visit */
+    }
   };
 
   const balanceIsStale = Date.now() - balanceUpdatedAt > 1000 * 60 * 10;
@@ -1194,6 +1211,7 @@ export function App({
         ['goodcash_history', 'goodcash_active_tracker', PENDING_PAYOUT_KEY, 'goodcash_pending_swap', DISMISSED_KEY].forEach((k) => localStorage.removeItem(k));
       }
       localStorage.setItem('goodcash_last_wallet', now);
+      localStorage.removeItem(SIGNED_OUT_KEY);
     } catch {
       // optional convenience only
     }
@@ -1542,13 +1560,17 @@ export function App({
   // reconnects by itself), and "Look around first" keeps the old way of browsing Home without a wallet.
   let hadWalletHere = false;
   try {
-    hadWalletHere = !!localStorage.getItem('goodcash_last_wallet');
+    // A wallet that signed out here counts as new: they see the Welcome again
+    hadWalletHere = !!localStorage.getItem('goodcash_last_wallet') && localStorage.getItem(SIGNED_OUT_KEY) !== '1';
   } catch {
     hadWalletHere = false;
   }
-  const showWelcome = !walletAddress && !isDemoMode && !lookAround && !hadWalletHere;
+  // History on this device belongs to its wallet: with no wallet connected, none of it is shown
+  const shownHistory = walletAddress || isDemoMode ? history : [];
+  // A wallet used here before gets a moment to reconnect by itself; if it does not, they see the Welcome
+  const showWelcome = !walletAddress && !isDemoMode && !lookAround && (!hadWalletHere || restoreDone);
   const welcomeProps = {
-    onWalletApp: () => void handleConnectWallet(),
+    onWalletApp: () => void handleConnectWallet('wallet'),
     onEmail: () => void handleConnectWallet('magic'),
     onLookAround: lookAroundFirst,
     connectMessage: walletMessage,
@@ -1721,7 +1743,7 @@ export function App({
               {claimCard}
               <HomeLinks part="deskLearn" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} />
             </div>
-            <RecentActivity history={history} ngnPerUsdt={liveNgnRate} onSeeAll={() => setCurrentTab('history')} />
+            <RecentActivity history={shownHistory} ngnPerUsdt={liveNgnRate} onSeeAll={() => setCurrentTab('history')} />
             </>
           ) : currentTab === 'cashout' ? (
             <>
@@ -1814,7 +1836,7 @@ export function App({
             </>
           ) : currentTab === 'history' ? (
             <HistoryCard
-              history={history}
+              history={shownHistory}
               onCashOutClick={() => setCurrentTab('cashout')}
               language={language}
               ngnPerUsdt={pendingQuote?.ngnPerUsdt ?? liveNgnRate}
@@ -1878,19 +1900,19 @@ export function App({
                 <div className="gc-lab" style={{ marginBottom: '2px' }}>{t.yourTotals}</div>
                 <div className="gc-row">
                   <span>{t.totalCashOuts}</span>
-                  <span>{history.filter((h) => h.kind !== 'onramp').length}</span>
+                  <span>{shownHistory.filter((h) => h.kind !== 'onramp').length}</span>
                 </div>
                 <div className="gc-row">
                   <span>{t.totalGSwapped}</span>
                   <span>
-                    {history.filter((h) => h.kind !== 'onramp').reduce((sum, item) => sum + (item.amountInG || 0), 0).toLocaleString()} G$
+                    {shownHistory.filter((h) => h.kind !== 'onramp').reduce((sum, item) => sum + (item.amountInG || 0), 0).toLocaleString()} G$
                   </span>
                 </div>
                 <div className="gc-row">
                   <span>{t.totalNairaReceived}</span>
                   <span>
                     {(() => {
-                      const total = history.filter((h) => h.kind !== 'onramp').reduce((sum, item) => {
+                      const total = shownHistory.filter((h) => h.kind !== 'onramp').reduce((sum, item) => {
                         const naira = item.nairaAmount ?? (item.steps?.paidInNaira === 'completed' ? getHistoryNaira(item, pendingQuote?.ngnPerUsdt ?? liveNgnRate) ?? 0 : 0);
                         return sum + (Number.isFinite(naira) ? naira : 0);
                       }, 0);
@@ -2168,7 +2190,7 @@ export function App({
           </div>
         ) : mobileView === 'history' ? (
           <MobileHistoryView
-            history={history}
+            history={shownHistory}
             ngnPerUsdt={liveNgnRate}
             walletAddress={walletAddress}
             onClose={() => setMobileView('home')}
@@ -2214,7 +2236,7 @@ export function App({
               {strip}
               {inviteCard}
               {claimCard}
-              <RecentActivity history={history} ngnPerUsdt={liveNgnRate} limit={3} title="Recent" onSeeAll={() => setMobileView('history')} />
+              <RecentActivity history={shownHistory} ngnPerUsdt={liveNgnRate} limit={3} title="Recent" onSeeAll={() => setMobileView('history')} />
               <HomeLinks language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} openMore={moreTick} />
 {/* About, Privacy and Terms are in the More sheet on phones (and in the footer on desktop) */}
             </div>

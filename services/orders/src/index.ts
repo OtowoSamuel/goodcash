@@ -543,20 +543,20 @@ function statusMovesBackwards(current: string | undefined, next: string): boolea
 /** The "your naira is sent" email, in GoodCash's look. Inline styles only, because email apps ignore the rest. */
 function paidEmailHtml(orderId: string, naira: string | null): string {
   const ref = orderId.slice(0, 8);
-  return `<!doctype html><html><body style="margin:0;padding:0;background:#cdb8ff;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#cdb8ff;padding:28px 12px;">
+  return `<!doctype html><html><body style="margin:0;padding:0;background:#f5f4fd;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f4fd;padding:28px 12px;">
 <tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;">
-<tr><td style="padding:0 4px 14px;font-family:Arial,Helvetica,sans-serif;font-size:24px;font-weight:900;color:#111;letter-spacing:-0.5px;"><img src="https://goodcash.xyz/email-logo.png" width="44" height="44" alt="" style="vertical-align:middle;border:0;margin-right:10px;">GoodCash</td></tr>
-<tr><td style="background:#ffffff;border:3px solid #111;border-radius:22px;box-shadow:5px 5px 0 #111;padding:26px 22px;text-align:center;font-family:Arial,Helvetica,sans-serif;color:#111;">
-<div style="display:inline-block;width:54px;height:54px;line-height:54px;border-radius:50%;background:#8cf0c0;border:3px solid #111;font-size:28px;font-weight:900;">&#10003;</div>
-<div style="font-size:12px;font-weight:800;letter-spacing:1.5px;margin-top:14px;">CASH OUT COMPLETE</div>
-<div style="font-size:40px;font-weight:900;line-height:1.1;margin:8px 0 4px;">${naira ? naira : 'Your naira'}</div>
-<div style="font-size:16px;font-weight:700;">${naira ? 'has been sent to your bank' : 'has been sent to your bank'}</div>
-<div style="font-size:14px;line-height:1.5;margin:16px 0 20px;color:#333;">It can take a few minutes to show up in your account.</div>
-<a href="https://goodcash.xyz" style="display:inline-block;background:#7b39fc;color:#ffffff;text-decoration:none;font-weight:900;font-size:16px;padding:14px 26px;border:3px solid #111;border-radius:16px;box-shadow:3px 3px 0 #111;">Open GoodCash</a>
+<tr><td style="padding:0 4px 14px;font-family:Manrope,Arial,Helvetica,sans-serif;font-size:24px;font-weight:800;color:#1c1434;letter-spacing:-0.3px;">GoodCash</td></tr>
+<tr><td style="background:#ffffff;border:0;border-radius:22px;padding:28px 24px;text-align:center;font-family:Manrope,Arial,Helvetica,sans-serif;color:#1c1434;">
+<div style="display:inline-block;width:54px;height:54px;line-height:54px;border-radius:50%;background:#d9f9e8;color:#0b6b3f;font-size:28px;font-weight:800;">&#10003;</div>
+<div style="font-size:14px;font-weight:600;color:#5c5670;margin-top:14px;">Cash out complete</div>
+<div style="font-size:40px;font-weight:700;line-height:1.1;margin:8px 0 4px;">${naira ? naira : 'Your naira'}</div>
+<div style="font-size:16px;font-weight:600;">${naira ? 'has been sent to your bank' : 'has been sent to your bank'}</div>
+<div style="font-size:14px;line-height:1.5;margin:16px 0 22px;color:#5c5670;">It can take a few minutes to show up in your account.</div>
+<a href="https://goodcash.xyz" style="display:inline-block;background:#7145d2;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 28px;border:0;border-radius:999px;">Open GoodCash</a>
 </td></tr>
-<tr><td style="padding:16px 8px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#2b1d55;text-align:center;">
+<tr><td style="padding:16px 8px 0;font-family:Manrope,Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#5c5670;text-align:center;">
 Reference: ${ref}<br>Not there after an hour? Open GoodCash, go to History, tap your cash out and choose Contact support.
 </td></tr>
 </table></td></tr></table></body></html>`;
@@ -2802,7 +2802,7 @@ async function listWalletOnramps(wallet: string, env: Env): Promise<OnrampHistor
 function onrampEmailHtml(kind: 'ready' | 'arrived', orderId: string, naira: string | null, asset: OnrampAsset = 'g'): string {
   const ref = orderId.slice(0, 8);
   const what = ONRAMP_ASSETS[asset].label;
-  const headline = kind === 'ready' ? 'YOUR MONEY IS READY' : `${what} ADDED`;
+  const headline = kind === 'ready' ? 'Your money is ready' : `${what} added`;
   const big = kind === 'ready' ? 'One last tap' : `Your ${what} is in your wallet`;
   const small =
     kind === 'ready'
@@ -2811,19 +2811,19 @@ function onrampEmailHtml(kind: 'ready' | 'arrived', orderId: string, naira: stri
       ? 'It is in your wallet now. It pays the small network fee when you cash out.'
       : 'It is in your wallet now. You can cash out any time.';
   const button = kind === 'ready' ? `Get my ${what}` : 'Open GoodCash';
-  return `<!doctype html><html><body style="margin:0;padding:0;background:#cdb8ff;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#cdb8ff;padding:28px 12px;">
+  return `<!doctype html><html><body style="margin:0;padding:0;background:#f5f4fd;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f4fd;padding:28px 12px;">
 <tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;">
-<tr><td style="padding:0 4px 14px;font-family:Arial,Helvetica,sans-serif;font-size:24px;font-weight:900;color:#111;letter-spacing:-0.5px;"><img src="https://goodcash.xyz/email-logo.png" width="44" height="44" alt="" style="vertical-align:middle;border:0;margin-right:10px;">GoodCash</td></tr>
-<tr><td style="background:#ffffff;border:3px solid #111;border-radius:22px;box-shadow:5px 5px 0 #111;padding:26px 22px;text-align:center;font-family:Arial,Helvetica,sans-serif;color:#111;">
-<div style="display:inline-block;width:54px;height:54px;line-height:54px;border-radius:50%;background:#8cf0c0;border:3px solid #111;font-size:28px;font-weight:900;">&#10003;</div>
-<div style="font-size:12px;font-weight:800;letter-spacing:1.5px;margin-top:14px;">${headline}</div>
-<div style="font-size:30px;font-weight:900;line-height:1.15;margin:8px 0 10px;">${big}</div>
-<div style="font-size:15px;line-height:1.5;margin:0 0 20px;color:#333;">${small}</div>
-<a href="https://goodcash.xyz" style="display:inline-block;background:#7b39fc;color:#ffffff;text-decoration:none;font-weight:900;font-size:16px;padding:14px 26px;border:3px solid #111;border-radius:16px;box-shadow:3px 3px 0 #111;">${button}</a>
+<tr><td style="padding:0 4px 14px;font-family:Manrope,Arial,Helvetica,sans-serif;font-size:24px;font-weight:800;color:#1c1434;letter-spacing:-0.3px;">GoodCash</td></tr>
+<tr><td style="background:#ffffff;border:0;border-radius:22px;padding:28px 24px;text-align:center;font-family:Manrope,Arial,Helvetica,sans-serif;color:#1c1434;">
+<div style="display:inline-block;width:54px;height:54px;line-height:54px;border-radius:50%;background:#d9f9e8;color:#0b6b3f;font-size:28px;font-weight:800;">&#10003;</div>
+<div style="font-size:14px;font-weight:600;color:#5c5670;margin-top:14px;">${headline}</div>
+<div style="font-size:30px;font-weight:700;line-height:1.15;margin:8px 0 10px;">${big}</div>
+<div style="font-size:15px;line-height:1.5;margin:0 0 22px;color:#5c5670;">${small}</div>
+<a href="https://goodcash.xyz" style="display:inline-block;background:#7145d2;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 28px;border:0;border-radius:999px;">${button}</a>
 </td></tr>
-<tr><td style="padding:16px 8px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#2b1d55;text-align:center;">
+<tr><td style="padding:16px 8px 0;font-family:Manrope,Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#5c5670;text-align:center;">
 Reference: ${ref}<br>Questions? Open GoodCash and choose Contact support.
 </td></tr>
 </table></td></tr></table></body></html>`;
