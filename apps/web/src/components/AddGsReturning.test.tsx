@@ -1,0 +1,66 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
+import { AddGsModal } from './AddGsModal';
+import { rememberId, type SecretStore } from '../lib/savedId';
+
+const WALLET = '0x1111111111111111111111111111111111111111';
+function mapStore(): SecretStore {
+  const map = new Map<string, unknown>();
+  return { get: async (k) => map.get(k), set: async (k, v) => void map.set(k, v), del: async (k) => void map.delete(k) };
+}
+
+beforeEach(() => {
+  const store = new Map<string, string>();
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k), clear: () => store.clear() },
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      const u = String(url);
+      if (u.includes('/institutions/')) return new Response(JSON.stringify({ institutions: [{ name: 'GTBank', code: 'GTBINGLA', type: 'bank' }] }));
+      if (u.includes('/verify-account')) return new Response(JSON.stringify({ accountName: 'ADA OKAFOR' }));
+      return new Response(JSON.stringify({ naira: 1000, ngnPerUsd: 1384.5, swapFeeUsd: 0.03, minNaira: 800, validForSeconds: 30, gOut: 30000, gOutMin: 29500, amountOut: 30000, amountOutMin: 29500, asset: 'g' }));
+    })
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('Add G$ for a returning customer', () => {
+  it('shows the saved bank account and ID as a short summary, ready to continue; Change opens the full form', async () => {
+    const s = mapStore();
+    await rememberId(WALLET, { idType: 'NIN', idNumber: '12345678901', birthDate: '1990-05-01', bank: { institution: 'GTBINGLA', accountIdentifier: '0123454821' } }, s);
+    render(<AddGsModal wallet={WALLET} onClose={() => {}} onArrived={() => {}} idStore={s} />);
+    fireEvent.change(screen.getByLabelText('Amount in naira'), { target: { value: '1000' } });
+    await screen.findByText(/29,500 G\$/);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    const summary = await screen.findByTestId('saved-details');
+    await waitFor(() => expect(summary).toHaveTextContent('ADA OKAFOR'));
+    expect(summary).toHaveTextContent('GTBank •••• 4821');
+    expect(summary).toHaveTextContent('NIN •••• 8901, born 1990');
+    expect(summary).not.toHaveTextContent('12345678901');
+    // the saved account is the customer's own: nothing else to tick on this step
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled());
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Change' })[0]);
+    expect(screen.getByLabelText('Account number')).toHaveValue('0123454821');
+    expect(screen.getByLabelText('ID number')).toHaveValue('12345678901');
+  });
+});
+
+describe('Add G$: type the amount in G$', () => {
+  it('works out the naira from the live price and shows the real quote; the order stays in naira', async () => {
+    render(<AddGsModal wallet={WALLET} onClose={() => {}} onArrived={() => {}} idStore={mapStore()} />);
+    fireEvent.click(screen.getByRole('button', { name: /type the amount in g\$ instead/i }));
+    fireEvent.change(screen.getByLabelText('Amount in G$'), { target: { value: '29,500' } });
+    expect(await screen.findByText(/29,500 G\$/)).toBeInTheDocument();
+    expect(screen.getByText(/for ₦1,000\. Never less/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled());
+    // back to naira keeps the worked-out amount
+    fireEvent.click(screen.getByRole('button', { name: /type the amount in naira instead/i }));
+    expect(screen.getByLabelText('Amount in naira')).toHaveValue('1,000');
+  });
+});

@@ -38,7 +38,7 @@ describe('Add G$: remember my details on this device', () => {
   it('is off until ticked, and says plainly where the details are kept', async () => {
     render(<AddGsModal wallet={WALLET} onClose={() => {}} onArrived={() => {}} idStore={mapStore()} />);
     await openDetails();
-    const box = screen.getByRole('checkbox', { name: /remember my date of birth and bvn on this device/i });
+    const box = screen.getByRole('checkbox', { name: /remember my bank account, date of birth and bvn on this device/i });
     expect(box).not.toBeChecked();
     const note = screen.getByTestId('remember-id').textContent ?? '';
     expect(note).toContain('Saved only on this device');
@@ -55,7 +55,7 @@ describe('Add G$: remember my details on this device', () => {
     await waitFor(() => expect(screen.getByLabelText('ID number')).toHaveValue('12345678901'));
     expect(screen.getByLabelText('Date of birth')).toHaveValue('1990-05-01');
     expect(screen.getByText('Filled in from this device.')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: /remember my date of birth and nin/i })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /remember my bank account, date of birth and nin/i })).toBeChecked();
 
     fireEvent.click(screen.getByRole('button', { name: 'Forget my details' }));
     await waitFor(() => expect(screen.getByLabelText('ID number')).toHaveValue(''));

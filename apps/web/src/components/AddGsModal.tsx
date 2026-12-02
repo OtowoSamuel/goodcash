@@ -147,6 +147,11 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
       setIdType(d.idType);
       setIdNumber(d.idNumber);
       setBirthDate(d.birthDate);
+      if (d.bank) {
+        savedBank.current = d.bank;
+        bank.setInstitutionCode(d.bank.institution);
+        bank.setAccountIdentifier(d.bank.accountIdentifier);
+      }
       setRememberIdBox(true);
       setUsedRemembered(true);
     });
@@ -156,12 +161,91 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wallet, rememberAvailable]);
 
+  // The saved account was the customer's own when they saved it: once its name checks out again, keep it ticked
+  const savedBank = useRef<{ institution: string; accountIdentifier: string } | null>(null);
+  const sameAsSaved = !!savedBank.current && savedBank.current.institution === bank.institutionCode && savedBank.current.accountIdentifier === bank.accountIdentifier;
+  useEffect(() => {
+    if (sameAsSaved && bank.verificationStatus === 'verified' && bank.accountName && !bank.confirmed) bank.setConfirmed(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sameAsSaved, bank.verificationStatus, bank.accountName]);
+  /** Returning customer: show the saved details as a short summary until they tap Change */
+  const [editDetails, setEditDetails] = useState(false);
+
   const forgetRemembered = async () => {
+    savedBank.current = null;
+    setEditDetails(true);
     await forgetId(wallet, idStoreArg);
     setIdNumber('');
     setBirthDate('');
     setRememberIdBox(false);
     setUsedRemembered(false);
+  };
+
+  // Type the amount in naira (default) or in what they want to receive. The order is always placed in naira:
+  // in the second mode we work out the naira from the live price, then show the real quote for that naira.
+  const [inputIn, setInputIn] = useState<'naira' | 'asset'>('naira');
+  const [target, setTarget] = useState('');
+  const targetNum = Number(target.replace(/,/g, '')) || 0;
+  const perNaira = useRef<number | null>(null);
+  const [haveRate, setHaveRate] = useState(false);
+  const refineTries = useRef(0);
+  const roundUp10 = (n: number) => Math.ceil(n / 10) * 10;
+  // Remember the latest price (what one naira buys) from every quote
+  useEffect(() => {
+    if (!quote || !quote.naira) return;
+    const out = quote.amountOutMin ?? quote.gOutMin;
+    if (out > 0) {
+      perNaira.current = out / quote.naira;
+      setHaveRate(true);
+    }
+  }, [quote]);
+  // No price yet: ask for one at a typical amount, only to learn the rate
+  useEffect(() => {
+    if (step !== 'amount' || inputIn !== 'asset' || haveRate || targetNum <= 0) return;
+    let live = true;
+    fetchOnrampQuote(5000, wallet, asset)
+      .then((q) => {
+        const out = q.amountOutMin ?? q.gOutMin;
+        if (live && out > 0 && q.naira) {
+          perNaira.current = out / q.naira;
+          setHaveRate(true);
+        }
+      })
+      .catch((e: Error) => live && setQuoteError(e.message));
+    return () => {
+      live = false;
+    };
+  }, [step, inputIn, haveRate, targetNum, wallet, asset]);
+  // From what they want to the naira they pay
+  useEffect(() => {
+    if (inputIn !== 'asset') return;
+    refineTries.current = 0;
+    if (targetNum <= 0) {
+      setNaira('');
+      return;
+    }
+    if (perNaira.current) setNaira(String(roundUp10(targetNum / perNaira.current)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetNum, inputIn, haveRate]);
+  // The fee is partly fixed, so the first guess can fall a little short: nudge the naira up (twice at most)
+  useEffect(() => {
+    if (inputIn !== 'asset' || !quote || targetNum <= 0 || refineTries.current >= 2) return;
+    const out = quote.amountOutMin ?? quote.gOutMin;
+    if (out > 0 && out < targetNum * 0.998 && quote.naira === amount) {
+      refineTries.current += 1;
+      setNaira(String(roundUp10((quote.naira * targetNum) / out)));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quote]);
+  const switchInput = () => {
+    if (inputIn === 'naira') {
+      const out = quote ? quote.amountOutMin ?? quote.gOutMin : 0;
+      setTarget(out > 0 ? (asset === 'celo' ? String(Math.floor(out * 100) / 100) : Math.floor(out).toLocaleString('en-US')) : '');
+      setInputIn('asset');
+    } else {
+      setInputIn('naira');
+      setNaira(amount > 0 ? amount.toLocaleString('en-US') : '');
+    }
   };
 
   // Live price while typing
@@ -266,6 +350,8 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Summary only while the saved account checks out; a bank check that fails opens the full form
+  const showSummary = usedRemembered && !editDetails && sameAsSaved && bank.verificationStatus !== 'error';
   const detailsOk =
     bank.verificationStatus === 'verified' &&
     !!bank.accountName &&
@@ -296,7 +382,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
       save({ order: o, wallet, asset });
       // Only after the order was accepted, so a mistyped ID is never remembered
       if (rememberAvailable) {
-        if (rememberIdBox) void rememberId(wallet, { idType, idNumber, birthDate }, idStoreArg);
+        if (rememberIdBox) void rememberId(wallet, { idType, idNumber, birthDate, bank: { institution: bank.institutionCode, accountIdentifier: bank.accountIdentifier } }, idStoreArg);
         else if (usedRemembered) void forgetId(wallet, idStoreArg);
       }
       setIdNumber('');
@@ -438,9 +524,26 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
             CELO pays the small network fee when you cash out your G$. A little goes a long way: a cash out usually costs under ₦30 in fees.
           </div>
         )}
-        <Field label="How much naira do you want to add?">
-          <input className={INPUT} inputMode="numeric" placeholder="₦5,000" value={naira} onChange={(e) => setNaira(e.target.value.replace(/[^\d,]/g, ''))} aria-label="Amount in naira" />
-        </Field>
+        {inputIn === 'naira' ? (
+          <Field label="How much naira do you want to add?">
+            <input className={INPUT} inputMode="numeric" placeholder="₦5,000" value={naira} onChange={(e) => setNaira(e.target.value.replace(/[^\d,]/g, ''))} aria-label="Amount in naira" />
+          </Field>
+        ) : (
+          <Field label={`How much ${what} do you want?`}>
+            <input
+              className={INPUT}
+              inputMode={asset === 'celo' ? 'decimal' : 'numeric'}
+              placeholder={asset === 'celo' ? '1.00' : '25,000'}
+              value={target}
+              onChange={(e) => setTarget(e.target.value.replace(asset === 'celo' ? /[^\d.]/g : /[^\d,]/g, ''))}
+              aria-label={`Amount in ${what}`}
+            />
+          </Field>
+        )}
+        <button type="button" className="gc-switch gc-hit" onClick={switchInput}>
+          <Icon name="swap" size={16} />
+          {inputIn === 'naira' ? `Type the amount in ${what} instead` : 'Type the amount in naira instead'}
+        </button>
         {!quote && !quoteError && amount >= ONRAMP_MIN_NAIRA && (
           <div className="gc-note" role="status" aria-live="polite">
             <div className="gc-lab">You'll receive</div>
@@ -473,6 +576,29 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
     body = (
       <>
         <div className="gc-note">By law, the company that takes your naira must know who is paying. You will check everything on the next screen before anything is sent.</div>
+        {showSummary ? (
+          <div className="gc-card gc-saved" data-testid="saved-details">
+            <div className="gc-saved__row">
+              <span className="gc-saved__body">
+                <span className="gc-saved__lab">Paying from</span>
+                <b>{`${bank.selectedInstitution?.name?.trim() ?? 'Your bank'} •••• ${bank.accountIdentifier.slice(-4)}`}</b>
+                <span className="gc-saved__sub" role="status">
+                  {bank.verificationStatus === 'verified' && bank.accountName ? bank.accountName : bank.verificationStatus === 'error' ? (bank.verificationError || 'Could not verify this account') : 'Checking your account…'}
+                </span>
+              </span>
+              <button type="button" className="gc-saved__change gc-hit" onClick={() => setEditDetails(true)}>Change</button>
+            </div>
+            <div className="gc-saved__row">
+              <span className="gc-saved__body">
+                <span className="gc-saved__lab">Your details</span>
+                <b>{`${idType} •••• ${idNumber.slice(-4)}, born ${birthDate.slice(0, 4)}`}</b>
+                <span className="gc-saved__sub">Saved on this device only</span>
+              </span>
+              <button type="button" className="gc-saved__change gc-hit" onClick={() => setEditDetails(true)}>Change</button>
+            </div>
+          </div>
+        ) : (
+        <>
         <Field label="Bank you will pay from">
           <BankPicker banks={bank.institutions} loading={bank.institutionsLoading} value={bank.institutionCode} onChange={bank.setInstitutionCode} label="Bank you will pay from" />
         </Field>
@@ -525,6 +651,8 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
           </div>
         </Field>
         <IdPrivacyNote idType={idType} />
+        </>
+        )}
         {rememberAvailable && (
           <div className="gc-note" data-testid="remember-id">
             {usedRemembered && (
@@ -537,7 +665,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
             )}
             <label className="gc-sm" style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
               <input type="checkbox" checked={rememberIdBox} onChange={(e) => setRememberIdBox(e.target.checked)} style={{ marginTop: 3 }} />
-              <span>Remember my date of birth and {idType} on this device</span>
+              <span>Remember my bank account, date of birth and {idType} on this device</span>
             </label>
             <div className="gc-sm" style={{ marginTop: 6 }}>
               Saved only on this device, for this wallet, and locked so only GoodCash on this device can use it. GoodCash never gets a copy. Remove it any time with Forget my details. Don't tick this on a device other people use.

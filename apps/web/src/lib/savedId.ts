@@ -15,6 +15,13 @@ export interface SavedIdDetails {
   idType: 'BVN' | 'NIN';
   idNumber: string;
   birthDate: string;
+  /** The bank account they pay from (bank code and 10-digit number). Older saved records have none. */
+  bank?: { institution: string; accountIdentifier: string };
+}
+
+function validBank(b: unknown): b is { institution: string; accountIdentifier: string } {
+  const x = b as { institution?: unknown; accountIdentifier?: unknown } | null;
+  return !!x && typeof x.institution === 'string' && /^[A-Za-z0-9]{4,16}$/.test(x.institution) && typeof x.accountIdentifier === 'string' && /^\d{10}$/.test(x.accountIdentifier);
 }
 
 /** Where the key and the locked details live. IndexedDB in the app; a plain Map in tests. */
@@ -104,7 +111,14 @@ export async function rememberId(wallet: string, details: SavedIdDetails, store:
     const key = await getKey(store, true);
     if (!key) return false;
     const iv = crypto.getRandomValues(new Uint8Array(12));
-    const plain = new TextEncoder().encode(JSON.stringify({ idType: details.idType, idNumber: details.idNumber, birthDate: details.birthDate }));
+    const plain = new TextEncoder().encode(
+      JSON.stringify({
+        idType: details.idType,
+        idNumber: details.idNumber,
+        birthDate: details.birthDate,
+        ...(validBank(details.bank) ? { bank: { institution: details.bank.institution, accountIdentifier: details.bank.accountIdentifier } } : {}),
+      })
+    );
     const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain);
     const locked: Locked = { iv, data, savedAt: now };
     await store.set(recordName(wallet), locked);
@@ -135,7 +149,8 @@ export async function loadRememberedId(wallet: string, store: SecretStore | null
       await store.del(recordName(wallet));
       return null;
     }
-    return d;
+    // A bank entry that is not well formed is left out (the customer just picks the bank again)
+    return { idType: d.idType, idNumber: d.idNumber, birthDate: d.birthDate, ...(validBank(d.bank) ? { bank: d.bank } : {}) };
   } catch {
     try {
       await store.del(recordName(wallet));

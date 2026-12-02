@@ -77,3 +77,24 @@ describe('remember my details on this device', () => {
     await expect(forgetId(A, null)).resolves.toBeUndefined();
   });
 });
+
+describe('remember the bank account too', () => {
+  const BANK = { institution: 'GTBINGLA', accountIdentifier: '0123454821' };
+  it('keeps the bank account with the ID, locked, and gives it back', async () => {
+    const s = mapStore();
+    expect(await rememberId(A, { ...DETAILS, bank: BANK }, s)).toBe(true);
+    expect(await loadRememberedId(A, s)).toEqual({ ...DETAILS, bank: BANK });
+    // the account number never appears in what is stored
+    expect(JSON.stringify([...s.map.values()].map((v) => String(v)))).not.toContain('0123454821');
+  });
+  it('a record saved before the bank account was kept still loads, without a bank', async () => {
+    const s = mapStore();
+    await rememberId(A, DETAILS, s);
+    expect(await loadRememberedId(A, s)).toEqual(DETAILS);
+  });
+  it('a malformed bank account is left out, never saved', async () => {
+    const s = mapStore();
+    await rememberId(A, { ...DETAILS, bank: { institution: 'X', accountIdentifier: '12' } }, s);
+    expect(await loadRememberedId(A, s)).toEqual(DETAILS);
+  });
+});
