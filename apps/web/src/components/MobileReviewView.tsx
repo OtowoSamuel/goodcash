@@ -64,7 +64,7 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
 
   return (
     <div className="gc fixed inset-0 z-40 flex flex-col overflow-y-auto">
-      <div className="gc-col" style={{ padding: '14px 14px 250px', gap: '10px' }}>
+      <div className="gc-col" style={{ padding: '14px 14px 110px', gap: '10px' }}>
         {/* Header */}
         <header className="gc-top relative">
           <button
@@ -126,7 +126,7 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
         <div className="gc-card gc-cost">
           <div className="gc-row">
             <span>GoodDollar contribution (10%)</span>
-            <span className="gc-mark">−{Math.floor(exitContributionG)} G$</span>
+            <span className="gc-mark">−{Math.floor(exitContributionG).toLocaleString('en-US')} G$</span>
           </div>
           {GOODCASH_FEE_PERCENT > 0 && (
             <div className="gc-row">
@@ -144,24 +144,12 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
           </div>
         </div>
 
-        {errorMessage && (
-          <div className="gc-note" role="alert" style={{ background: '#ffe1e1', overflowWrap: 'anywhere' }}>
-            {errorMessage}
-          </div>
-        )}
-      </div>
-
-      {/* Bottom Action Button */}
-      <div
-        className="fixed left-0 right-0 bottom-0 px-[14px] pb-[14px]"
-        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 14px)' }}
-      >
         {feeShort && (
-          <div className="gc-note" style={{ marginBottom: 10, background: '#fff3c4' }} role="alert">
+          <div className="gc-note" style={{ background: '#fff1bf' }} role="alert">
             <b>You can't send this yet.</b> {networkFeeMessage(networkFee ?? null, ngnPerUsd)}
           </div>
         )}
-        <div className="gc-note" style={{ marginBottom: 10 }}>
+        <div className="gc-note">
           {activeProviderKind() === 'magic' ? (
             <><b>No wallet app needed.</b> Your email wallet confirms it for you after you tap the button.</>
           ) : (oneTap ?? ONE_TAP_ENABLED) ? (
@@ -171,6 +159,19 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
           )}{' '}
           The price refreshes while you review. Arrival time depends on the payout partner.
         </div>
+
+        {errorMessage && (
+          <div className="gc-note" role="alert" style={{ background: '#ffe1e1', overflowWrap: 'anywhere' }}>
+            {errorMessage}
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Action Button */}
+      <div
+        className="fixed left-0 right-0 bottom-0 px-[14px] pt-2 pb-[14px] bg-[#f5f4fd]"
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 14px)' }}
+      >
         <button
           type="button"
           onClick={async () => {

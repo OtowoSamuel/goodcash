@@ -356,7 +356,7 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
         </div>
         <div className="gc-row" style={{ marginTop: '12px', borderTop: '2px dashed #cfc3ee', paddingTop: '10px' }}>
           <span className="gc-sm">Exit contribution</span>
-          <span className="gc-pill gc-pill--yellow">−{rate.exitContributionG.toFixed(0)} G$</span>
+          <span className="gc-pill gc-pill--yellow">−{Math.floor(rate.exitContributionG).toLocaleString('en-US')} G$</span>
         </div>
       </div>
 

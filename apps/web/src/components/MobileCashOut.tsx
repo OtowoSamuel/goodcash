@@ -199,7 +199,7 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
       </div>
 
       {/* Sticky Review button */}
-      <div className="fixed bottom-6 left-4 right-4">
+      <div className="fixed bottom-0 left-0 right-0 px-4 pt-2 pb-6 bg-[#f5f4fd]">
         <button
           type="button"
           disabled={!canReview}

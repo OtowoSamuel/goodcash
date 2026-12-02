@@ -104,7 +104,7 @@ export const BankDetailsModal: React.FC<BankDetailsModalProps> = ({ isOpen, onCl
         className="w-full rounded-xl border border-[#e1ddfe] bg-white px-4 py-3 text-base font-bold text-[#1c1434] outline-none"
       />
 
-      <div className="gc-note mt-3" style={{ background: verificationStatus === 'verified' ? '#d9f9e8' : '#fff' }}>
+      <div className="gc-note mt-3" style={{ background: verificationStatus === 'verified' ? '#d9f9e8' : '#f5f4fd' }}>
         {verificationStatus === 'loading' && 'Checking your account…'}
         {verificationStatus === 'idle' && 'Enter a 10-digit account number'}
         {verificationStatus === 'error' && (verificationError || 'Could not verify this account')}

@@ -188,7 +188,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
 
           <div className="flex items-center justify-between py-2.5 border-b-2 border-dashed border-gray-300">
             <span className="font-medium text-[#1c1434]">{t.exitContribution}</span>
-            <span className="font-bold text-[#1c1434]">−{exitContributionG.toFixed(0)} G$</span>
+            <span className="font-bold text-[#1c1434]">−{Math.floor(exitContributionG).toLocaleString('en-US')} G$</span>
           </div>
 
           {GOODCASH_FEE_PERCENT > 0 && Number.isFinite(cashoutRate.netNaira) && (

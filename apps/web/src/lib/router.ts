@@ -242,7 +242,7 @@ export function networkFeeMessage(info: NetworkFeeInfo | null, ngnPerUsd?: numbe
   const naira = info.celoUsd && ngnPerUsd ? Math.max(1, Math.ceil(short * info.celoUsd * ngnPerUsd)) : null;
   return (
     `Top up first: sending needs about ${celoText(info.needCelo)} CELO in your wallet for the network fee, and you have ${celoText(info.haveCelo)} CELO. ` +
-    `Add at least ${celoText(short)} CELO${naira ? ` (about ₦${naira.toLocaleString('en-US')})` : ''}, then try again. ` +
+    `Add at least ${celoText(short)} CELO${naira ? ` (₦${naira.toLocaleString('en-US')})` : ''}, then try again. ` +
     'The fee is paid in CELO, not G$. Your G$ has not been touched.'
   );
 }

@@ -2357,6 +2357,7 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-big, .gc .gc-dbal__amount, .gc .gc-phero__amount, .gc .gc-trk__paidamt, .gc .gc-trk__title, .gc .gc-phero__naira, .gc .gc-dbal__naira, .gc .gc-recent__sub { font-variant-numeric: proportional-nums; }
 /* A long conversion breaks evenly instead of leaving "G$" alone on the second line */
 .gc .gc-big--history, .gc .gc-card > .gc-row > .gc-big { text-wrap: balance; }
-/* Cash out keypad: room for the fixed Review button on short phones */
-.gc .gc-keys { margin-bottom: 104px; }
+/* Smallest phones: long amounts keep their G$ / NGN tag inside the card */
+@media (max-width: 360px) { .gc .gc--mobile-shell .gc-card > .gc-row > .gc-big { font-size: 32px; min-width: 0; } .gc .gc--mobile-shell .gc-pill { flex: none; } }
 @media (max-width: 360px) { .gc .gc-modal__foot .gc-btn { font-size: 14px; padding-left: 8px; padding-right: 8px; } }
+.gc .gc-cost .gc-mark { white-space: nowrap; }

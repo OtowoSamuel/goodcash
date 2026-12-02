@@ -218,7 +218,7 @@ describe('network fee check', () => {
   it('shows the top-up in naira when the price is known, and a wallet "insufficient funds" error says top up too', async () => {
     const { getNetworkFeeInfo, networkFeeMessage, friendlySwapError } = await import('./router');
     const info = (await getNetworkFeeInfo(W, 'three-step', client(0n)))!;
-    expect(networkFeeMessage(info, 1385)).toMatch(/about ₦\d+/);
+    expect(networkFeeMessage(info, 1385)).toMatch(/\(₦\d+\)/);
     expect(friendlySwapError(new Error('insufficient funds for gas * price + value'))).toMatch(/Top up a little CELO/);
   });
 });

@@ -617,7 +617,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
         <Field label="Account number">
           <input className={INPUT} inputMode="numeric" maxLength={10} value={bank.accountIdentifier} onChange={(e) => bank.setAccountIdentifier(e.target.value.replace(/\D/g, ''))} placeholder="10-digit account number" aria-label="Account number" />
         </Field>
-        <div className="gc-note" style={{ background: bank.verificationStatus === 'verified' ? '#d9f9e8' : '#fff' }}>
+        <div className="gc-note" style={{ background: bank.verificationStatus === 'verified' ? '#d9f9e8' : '#f5f4fd' }}>
           {bank.verificationStatus === 'loading' && 'Checking your account…'}
           {bank.verificationStatus === 'idle' && 'Choose your bank and enter your account number'}
           {bank.verificationStatus === 'error' && (bank.verificationError || 'Could not verify this account')}
