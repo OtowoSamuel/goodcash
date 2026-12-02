@@ -20,7 +20,7 @@ export interface SavedAddGs {
 export function loadSavedAddGs(wallet: string): SavedAddGs | null {
   try {
     const s = JSON.parse(localStorage.getItem(ADDGS_SAVED_KEY) ?? 'null') as SavedAddGs | null;
-    return s && s.wallet.toLowerCase() === wallet.toLowerCase() ? s : null;
+    return s && typeof s.order?.orderId === 'string' && s.order.bank && s.wallet.toLowerCase() === wallet.toLowerCase() ? s : null;
   } catch {
     return null;
   }

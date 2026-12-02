@@ -2351,3 +2351,12 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-saved__body { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 15px; }
 .gc .gc-saved__lab, .gc .gc-saved__sub { font-size: 13px; color: var(--gc-muted, #5c5670); }
 .gc .gc-saved__change { flex: none; min-height: 44px; padding: 0 4px; border: 0; background: none; font: 700 14px Manrope, sans-serif; color: var(--gc-pu-text, #5b39a9); text-decoration: underline; cursor: pointer; }
+
+/* Number alignment: large amounts and titles use natural digit widths, so a leading 1 lines up with the label above it
+   (columns of figures keep equal-width digits) */
+.gc .gc-big, .gc .gc-dbal__amount, .gc .gc-phero__amount, .gc .gc-trk__paidamt, .gc .gc-trk__title, .gc .gc-phero__naira, .gc .gc-dbal__naira, .gc .gc-recent__sub { font-variant-numeric: proportional-nums; }
+/* A long conversion breaks evenly instead of leaving "G$" alone on the second line */
+.gc .gc-big--history, .gc .gc-card > .gc-row > .gc-big { text-wrap: balance; }
+/* Cash out keypad: room for the fixed Review button on short phones */
+.gc .gc-keys { margin-bottom: 104px; }
+@media (max-width: 360px) { .gc .gc-modal__foot .gc-btn { font-size: 14px; padding-left: 8px; padding-right: 8px; } }

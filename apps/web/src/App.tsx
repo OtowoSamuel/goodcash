@@ -31,6 +31,7 @@ import { MobileBottomNav } from './components/MobileBottomNav';
 import { DesktopRail } from './components/DesktopRail';
 import { RecentActivity } from './components/RecentActivity';
 import { Icon } from './components/Icon';
+import { safeStorage } from './lib/safeStorage';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { ConfirmModal } from './components/ConfirmModal';
 import { CashOutTracker } from './components/CashOutTracker';
@@ -60,8 +61,7 @@ export interface PendingPayoutRecord {
 }
 
 function readPendingPayout(): PendingPayoutRecord | null {
-  if (typeof localStorage === 'undefined') return null;
-  const saved = localStorage.getItem(PENDING_PAYOUT_KEY);
+  const saved = safeStorage.getItem(PENDING_PAYOUT_KEY);
   if (!saved) return null;
   try {
     const parsed = JSON.parse(saved) as Partial<PendingPayoutRecord>;
@@ -79,15 +79,15 @@ function readPendingPayout(): PendingPayoutRecord | null {
 }
 
 function savePendingPayout(record: PendingPayoutRecord): void {
-  if (typeof localStorage === 'undefined') return;
-  localStorage.setItem(PENDING_PAYOUT_KEY, JSON.stringify(record));
+  safeStorage.setItem(PENDING_PAYOUT_KEY, JSON.stringify(record));
 }
 
 const DISMISSED_KEY = 'goodcash_dismissed_swaps';
 
 function readDismissedSwaps(): Set<string> {
   try {
-    return new Set(JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? '[]') as string[]);
+    const saved = JSON.parse(safeStorage.getItem(DISMISSED_KEY) ?? '[]') as unknown;
+    return new Set(Array.isArray(saved) ? saved.filter((x): x is string => typeof x === 'string') : []);
   } catch {
     return new Set();
   }
@@ -97,15 +97,27 @@ function dismissSwap(txHash: string): void {
   try {
     const set = readDismissedSwaps();
     set.add(txHash.toLowerCase());
-    localStorage.setItem(DISMISSED_KEY, JSON.stringify([...set].slice(-50)));
+    safeStorage.setItem(DISMISSED_KEY, JSON.stringify([...set].slice(-50)));
   } catch {
     // optional convenience only
   }
 }
 
 function clearPendingPayout(): void {
-  if (typeof localStorage === 'undefined') return;
-  localStorage.removeItem(PENDING_PAYOUT_KEY);
+  safeStorage.removeItem(PENDING_PAYOUT_KEY);
+}
+
+/** Saved history rows that are whole enough to show; anything damaged is left out. */
+function readSavedHistory(saved: string): SwapHistoryItem[] {
+  try {
+    const rows = JSON.parse(saved) as unknown;
+    if (!Array.isArray(rows)) return [];
+    return rows
+      .filter((h): h is SwapHistoryItem => !!h && typeof h === 'object' && typeof h.id === 'string' && Number.isFinite(h.timestamp))
+      .map((h) => ({ ...h, txHash: typeof h.txHash === 'string' ? h.txHash : '', amountInG: Number(h.amountInG) || 0, amountOutUsdt: Number(h.amountOutUsdt) || 0 }));
+  } catch {
+    return [];
+  }
 }
 
 const INITIAL_HISTORY: SwapHistoryItem[] = [
@@ -157,23 +169,24 @@ export function App({
   }, []);
   const [realBalanceG, setBalanceG] = useState<number>(() => {
     if (import.meta.env.PROD) return 0;
-    const cached = typeof localStorage !== 'undefined' ? localStorage.getItem('goodcash_balance_g') : null;
+    const cached = safeStorage.getItem('goodcash_balance_g');
     const parsed = cached !== null ? parseFloat(cached) : NaN;
     if (Number.isFinite(parsed) && (parsed > 0 || !isDemoMode)) return parsed;
     return isDemoMode ? 50000 : 0;
   });
   const balanceG = import.meta.env.DEV && devPreview.bal !== undefined ? devPreview.bal : realBalanceG;
   const [balanceUpdatedAt, setBalanceUpdatedAt] = useState<number>(() => {
-    const cached = typeof localStorage !== 'undefined' ? localStorage.getItem('goodcash_balance_updated_at') : null;
+    const cached = safeStorage.getItem('goodcash_balance_updated_at');
     return cached ? Number(cached) : Date.now();
   });
   const [activeCashOutAmount, setActiveCashOutAmount] = useState<string>('');
   const [savedBankDetails, setSavedBankDetails] = useState<BankDetailsState | null>(null);
 
   const [history, setHistory] = useState<SwapHistoryItem[]>(() => {
-    const cached = typeof localStorage !== 'undefined' ? localStorage.getItem('goodcash_history') : null;
+    const cached = safeStorage.getItem('goodcash_history');
     if (!cached) return import.meta.env.PROD ? [] : INITIAL_HISTORY;
-    const parsed: SwapHistoryItem[] = JSON.parse(cached);
+    // Damaged records are skipped, never allowed to stop the app from opening (the server's history fills in again)
+    const parsed = readSavedHistory(cached);
     // The sample row was a developer test swap; real users must never see it
     const visible = import.meta.env.PROD ? parsed.filter((h) => h.id !== 'tx-mainnet-test') : parsed;
     // Older versions saved a row for every payout order; keep one row per swap (the paid one if any)
@@ -239,8 +252,8 @@ export function App({
     initialOrder?: OffRampOrder;
     depositSent?: boolean;
   } | null>(() => {
-    if (typeof localStorage !== 'undefined') {
-      const saved = localStorage.getItem('goodcash_active_tracker');
+    {
+      const saved = safeStorage.getItem('goodcash_active_tracker');
       if (saved) {
         try {
           const parsed = JSON.parse(saved);
@@ -249,11 +262,12 @@ export function App({
             return null;
           }
           if (parsed && typeof parsed === 'object') {
+            if (typeof parsed.txHash !== 'string' || (!parsed.txHash && typeof parsed.orderId !== 'string')) return null;
             return {
               txHash: parsed.txHash || '',
               orderId: parsed.orderId,
-              usdtReceived: parsed.usdtReceived || 0,
-              amountGSwapped: parsed.amountGSwapped || 0,
+              usdtReceived: Number(parsed.usdtReceived) || 0,
+              amountGSwapped: Number(parsed.amountGSwapped) || 0,
               ngnPerUsdt: parsed.ngnPerUsdt || null,
               depositSent: Boolean(parsed.depositSent),
             };
@@ -384,9 +398,9 @@ export function App({
   }, []);
 
   useEffect(() => {
-    if (typeof localStorage !== 'undefined') {
+    {
       if (trackerData && (trackerData.orderId || trackerData.txHash)) {
-        localStorage.setItem(
+        safeStorage.setItem(
           'goodcash_active_tracker',
           JSON.stringify({
             orderId: trackerData.orderId,
@@ -397,7 +411,7 @@ export function App({
             depositSent: trackerData.depositSent ?? false,
             savedAt: (() => {
               try {
-                const prev = JSON.parse(localStorage.getItem('goodcash_active_tracker') ?? '{}') as { orderId?: string; savedAt?: number };
+                const prev = JSON.parse(safeStorage.getItem('goodcash_active_tracker') ?? '{}') as { orderId?: string; savedAt?: number };
                 return prev.orderId === trackerData.orderId && prev.savedAt ? prev.savedAt : Date.now();
               } catch {
                 return Date.now();
@@ -406,22 +420,22 @@ export function App({
           })
         );
       } else {
-        localStorage.removeItem('goodcash_active_tracker');
+        safeStorage.removeItem('goodcash_active_tracker');
       }
     }
   }, [trackerData]);
 
   useEffect(() => {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('goodcash_balance_g', balanceG.toString());
-      localStorage.setItem('goodcash_balance_updated_at', String(Date.now()));
+    {
+      safeStorage.setItem('goodcash_balance_g', balanceG.toString());
+      safeStorage.setItem('goodcash_balance_updated_at', String(Date.now()));
       setBalanceUpdatedAt(Date.now());
     }
   }, [balanceG]);
 
   useEffect(() => {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('goodcash_history', JSON.stringify(history));
+    {
+      safeStorage.setItem('goodcash_history', JSON.stringify(history));
     }
   }, [history]);
 
@@ -731,9 +745,9 @@ export function App({
     if (!stuck?.orderId) return;
     try {
       const key = 'goodcash_addg_resumed';
-      const done: string[] = JSON.parse(localStorage.getItem(key) ?? '[]');
+      const done: string[] = JSON.parse(safeStorage.getItem(key) ?? '[]');
       if (done.includes(stuck.orderId)) return;
-      localStorage.setItem(key, JSON.stringify([...done, stuck.orderId].slice(-20)));
+      safeStorage.setItem(key, JSON.stringify([...done, stuck.orderId].slice(-20)));
     } catch {
       return;
     }
@@ -787,7 +801,7 @@ export function App({
     if (!isDemoMode) setBalanceG(0);
     // Signed out on purpose: next time this device shows the Welcome screen, not Home with the old wallet's history
     try {
-      localStorage.setItem(SIGNED_OUT_KEY, '1');
+      safeStorage.setItem(SIGNED_OUT_KEY, '1');
     } catch {
       /* storage can be refused; the Welcome still shows for this visit */
     }
@@ -1222,7 +1236,7 @@ export function App({
     if (!walletAddress || isDemoMode) return;
     const now = walletAddress.toLowerCase();
     try {
-      const last = localStorage.getItem('goodcash_last_wallet');
+      const last = safeStorage.getItem('goodcash_last_wallet');
       if (last && last !== now) {
         setHistory([]);
         setTrackerData(null);
@@ -1231,10 +1245,10 @@ export function App({
         setConfirmResult(null);
         setMobileView('home');
         setCurrentTab('home');
-        ['goodcash_history', 'goodcash_active_tracker', PENDING_PAYOUT_KEY, 'goodcash_pending_swap', DISMISSED_KEY].forEach((k) => localStorage.removeItem(k));
+        ['goodcash_history', 'goodcash_active_tracker', PENDING_PAYOUT_KEY, 'goodcash_pending_swap', DISMISSED_KEY].forEach((k) => safeStorage.removeItem(k));
       }
-      localStorage.setItem('goodcash_last_wallet', now);
-      localStorage.removeItem(SIGNED_OUT_KEY);
+      safeStorage.setItem('goodcash_last_wallet', now);
+      safeStorage.removeItem(SIGNED_OUT_KEY);
     } catch {
       // optional convenience only
     }
@@ -1263,7 +1277,7 @@ export function App({
   // The payment window closed or the order can't be paid: drop it so a fresh payout is offered
   const handleOrderClosed = () => {
     setTrackerData(null);
-    try { localStorage.removeItem('goodcash_active_tracker'); } catch { /* optional */ }
+    try { safeStorage.removeItem('goodcash_active_tracker'); } catch { /* optional */ }
     setCurrentTab('home');
     setMobileView('home');
   };
@@ -1277,7 +1291,7 @@ export function App({
     }
     if (trackerData && isHiddenSwap(trackerData.txHash)) {
       setTrackerData(null);
-      try { localStorage.removeItem('goodcash_active_tracker'); } catch { /* optional */ }
+      try { safeStorage.removeItem('goodcash_active_tracker'); } catch { /* optional */ }
     }
   }, [pendingSwapResult, trackerData]);
 
@@ -1330,9 +1344,9 @@ export function App({
   const announcePaid = (key: string, naira: number | null) => {
     const id = key.toLowerCase();
     try {
-      const seen = JSON.parse(localStorage.getItem('goodcash_announced') ?? '[]') as string[];
+      const seen = JSON.parse(safeStorage.getItem('goodcash_announced') ?? '[]') as string[];
       if (seen.includes(id)) return;
-      localStorage.setItem('goodcash_announced', JSON.stringify([...seen, id].slice(-40)));
+      safeStorage.setItem('goodcash_announced', JSON.stringify([...seen, id].slice(-40)));
     } catch {
       // if storage is unavailable, fall through and announce
     }
@@ -1580,7 +1594,7 @@ export function App({
   let hadWalletHere = false;
   try {
     // A wallet that signed out here counts as new: they see the Welcome again
-    hadWalletHere = !!localStorage.getItem('goodcash_last_wallet') && localStorage.getItem(SIGNED_OUT_KEY) !== '1';
+    hadWalletHere = !!safeStorage.getItem('goodcash_last_wallet') && safeStorage.getItem(SIGNED_OUT_KEY) !== '1';
   } catch {
     hadWalletHere = false;
   }
@@ -1817,10 +1831,10 @@ export function App({
                     setPendingQuote(null);
                     clearPendingPayout();
                     // Clear ALL stale localStorage entries
-                    if (typeof localStorage !== 'undefined') {
-                      localStorage.removeItem('goodcash_active_tracker');
-                      localStorage.removeItem('goodcash_pending_payout');
-                      localStorage.removeItem('goodcash_pending_swap');
+                    {
+                      safeStorage.removeItem('goodcash_active_tracker');
+                      safeStorage.removeItem('goodcash_pending_payout');
+                      safeStorage.removeItem('goodcash_pending_swap');
                     }
                     // Back to Home: going to the Cash out tab felt like the cancel had not worked
                     setCurrentTab('home');
@@ -1843,10 +1857,10 @@ export function App({
                     setPendingQuote(null);
                     clearPendingPayout();
                     // Clear ALL stale localStorage entries
-                    if (typeof localStorage !== 'undefined') {
-                      localStorage.removeItem('goodcash_active_tracker');
-                      localStorage.removeItem('goodcash_pending_payout');
-                      localStorage.removeItem('goodcash_pending_swap');
+                    {
+                      safeStorage.removeItem('goodcash_active_tracker');
+                      safeStorage.removeItem('goodcash_pending_payout');
+                      safeStorage.removeItem('goodcash_pending_swap');
                     }
                     // Back to Home: going to the Cash out tab felt like the cancel had not worked
                     setCurrentTab('home');

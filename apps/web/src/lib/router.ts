@@ -139,7 +139,8 @@ const SENT_DEPOSITS_KEY = 'goodcash_sent_deposits';
 
 function readSentDeposits(): Record<string, string> {
   try {
-    return JSON.parse(localStorage.getItem(SENT_DEPOSITS_KEY) ?? '{}') as Record<string, string>;
+    const saved = JSON.parse(localStorage.getItem(SENT_DEPOSITS_KEY) ?? '{}') as Record<string, string> | null;
+    return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
   } catch {
     return {};
   }
