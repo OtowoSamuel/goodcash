@@ -18,9 +18,9 @@ describe('GoodWallet link', () => {
   it('carries the WalletConnect code so GoodWallet opens its connect screen with it', () => {
     const wc = 'wc:7f6e@2?relay-protocol=irn&symKey=abc123';
     const link = goodWalletLink(wc);
-    expect(link.startsWith('https://wallet.gooddollar.org/?uri=')).toBe(true);
-    // GoodWallet decodes the link and looks for wc:<topic>@<version> (GoodDAPP AppSwitch)
-    expect(decodeURIComponent(link).match(/wc:[\w\d]+@?\d+.*/)?.[0]).toBe(wc);
+    expect(link.startsWith('https://goodwallet.xyz/wc?uri=')).toBe(true);
+    // The New GoodWallet's /wc page reads searchParams.get('uri') and pairs with it
+    expect(new URL(link).searchParams.get('uri')).toBe(wc);
   });
 });
 

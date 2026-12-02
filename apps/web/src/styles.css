@@ -2240,3 +2240,12 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-btn.gc-dwelcome__email--btn { align-self: flex-start; margin-top: 12px; }
 /* The Welcome has no bottom menu: drop the room kept for it, so the Welcome fits the screen with no scroll */
 .gc .gc--mobile-shell.gc--mobile-shell--welcome { padding-bottom: 0; min-height: 0; }
+
+/* Dust devil grounded: 100px of rings, base below the front dune's lowest crest (60% of its height) in every place,
+   scaled to the space so it reads as one swirl rising out of the sand */
+.gc-sand__devil { width: 64px; height: 100px; bottom: 18px; transform-origin: 50% 100%; transform: scale(0.75); }
+.gc .gc-dcard .gc-sand__devil { bottom: 15%; transform: scale(1.1); }
+.gc .gc-welcome .gc-sand__devil { bottom: 13%; transform: scale(2.3); }
+.gc .gc-dwelcome__card .gc-sand__devil { bottom: 15%; transform: scale(1.2); }
+.gc .gc-dbal .gc-sand__devil { bottom: 11%; transform: scale(0.8); }
+@media (min-width: 768px) { .gc .gc-dhome .gc-dbal .gc-sand__devil { bottom: 5%; transform: scale(0.75); } }

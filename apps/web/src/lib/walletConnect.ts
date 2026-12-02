@@ -49,12 +49,12 @@ async function init(): Promise<WcProvider> {
   return provider;
 }
 
-/** GoodWallet (GoodDollar's own wallet) is not in WalletConnect's app list. It opens its WalletConnect screen from
- *  any link that carries the connection code (see GoodDAPP AppSwitch: it matches `wc:` in the link), so one tap
- *  fills the code in for the person instead of making them scan or paste it. */
-export const GOODWALLET_URL = 'https://wallet.gooddollar.org';
+/** The New GoodWallet (goodwallet.xyz, GoodDollar's web wallet; the old wallet.gooddollar.org now sends people
+ *  there) is not in WalletConnect's app list. Its /wc page takes our connection code as `uri`, pairs by itself, and
+ *  keeps the link through login (GoodDollar/GoodWallet src/app/wc/page.tsx), so one tap replaces copy and paste. */
+export const GOODWALLET_URL = 'https://goodwallet.xyz';
 export function goodWalletLink(wcUri: string): string {
-  return `${GOODWALLET_URL}/?uri=${encodeURIComponent(wcUri)}`;
+  return `${GOODWALLET_URL}/wc?uri=${encodeURIComponent(wcUri)}`;
 }
 
 /** Open the WalletConnect wallet picker (QR on desktop, wallet apps on phones).

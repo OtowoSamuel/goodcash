@@ -17,13 +17,20 @@ const WISPS: { d: string; dash: number; opacity: number; duration: number; delay
   { d: 'M-20 86 C30 76 76 84 120 72 C150 62 176 72 206 58 S258 40 290 44 S350 32 372 28 S404 22 412 21', dash: 36, opacity: 0.55, duration: 10, delay: -1 },
 ];
 
-/** Dust devil: rings of grains that sway side to side, wider towards the top. */
-const DEVIL = Array.from({ length: 6 }, (_, ring) => ({
-  bottom: ring * 9,
-  width: 6 + ring * 6,
-  speed: 0.5 + ring * 0.08,
-  dots: Array.from({ length: 4 }, (_, i) => ({ delay: -(i / 4) * (0.5 + ring * 0.08) * 2, size: (ring + i) % 2 ? 2 : 3 })),
-}));
+/** Dust devil: rings of grains that sway side to side. Its base sits below the front dune's lowest crest (see the
+ *  .gc-sand__devil bottoms in styles.css), so it always rises out of the sand and never floats over a dip.
+ *  Narrow and dense at the ground, wider and lighter towards the top, with a slight lean. */
+const DEVIL = Array.from({ length: 10 }, (_, ring) => {
+  const count = ring < 3 ? 6 : 4;
+  const speed = 0.45 + ring * 0.07;
+  return {
+    bottom: ring * 10,
+    width: Math.round(6 + ring * 5.5),
+    lean: ring * 0.5,
+    speed,
+    dots: Array.from({ length: count }, (_, i) => ({ delay: -(i / count) * speed * 2, size: (ring + i) % 2 ? 2 : 3 })),
+  };
+});
 
 export const SandDunes: React.FC = () => (
   <div className="gc-sand__art" aria-hidden="true">
@@ -34,7 +41,7 @@ export const SandDunes: React.FC = () => (
     </div>
     <div className="gc-sand__devil">
       {DEVIL.map((ring) => (
-        <div key={ring.bottom} className="gc-sand__ring" style={{ bottom: ring.bottom, width: ring.width, marginLeft: -ring.width / 2 }}>
+        <div key={ring.bottom} className="gc-sand__ring" style={{ bottom: ring.bottom, width: ring.width, marginLeft: -ring.width / 2 + ring.lean }}>
           {ring.dots.map((dot, i) => (
             <span
               key={i}
