@@ -3,67 +3,81 @@ name: goodcash-brand
 description: GoodCash brand rules for any visual or marketing asset (poster, banner, social graphic, X or Telegram image, header, slide, email image) and for announcement copy. Use whenever making or reviewing GoodCash graphics or social posts. Takes precedence over generic design skills such as canvas-design for GoodCash work.
 ---
 
-# GoodCash brand
+# GoodCash brand ("Purple sand", live since 2 Dec 2026)
 
-GoodCash turns G$ (GoodDollar) into naira in a Nigerian bank, and naira into G$, from the person's own wallet. The look is **friendly neo-brutalist**: flat colour, thick black outlines, hard offset shadows, chunky rounded type, two coins. Clear, warm and confident, never corporate and never "crypto neon".
+GoodCash turns G$ (GoodDollar) into naira in a Nigerian bank, and naira into G$, from the person's own wallet. The look is **Purple sand**: one calm purple, a lavender sky, soft rolling sand dunes, white cards, Manrope type. Clear, warm and quiet. Never corporate, never "crypto neon", and no longer the old neo-brutalist style (no thick black outlines, no hard offset shadows, no lilac #cdb8ff, no Bricolage).
 
-## Colours (exact; the same tokens as the website, `apps/web/public/legal.css`)
+## Colours (exact; the same tokens as the app, `apps/web/src/styles.css` `.gc` and `apps/web/public/legal.css`)
 
 | Token | Hex | Use |
 | --- | --- | --- |
-| Lilac | `#cdb8ff` | The default background. Most GoodCash images are lilac. |
-| Ink | `#111111` | All text, every outline, every shadow. Never use grey outlines. |
-| Purple | `#7b39fc` | The naira coin, highlights, chart bars, a second panel colour. |
-| Yellow | `#ffd23f` | The G$ coin, the main call-to-action, "new" badges. |
-| Mint | `#8cf0c0` | Good news and success panels; first tile colour. |
-| White | `#ffffff` | Cards on lilac, body panels. |
+| Purple | `#7145d2` | The one brand purple: buttons, URL pills, highlights. |
+| Purple text | `#5b39a9` | Purple text and links on white or lavender. |
+| Sky | `#bcaef9` | The default image background (the sky above the dunes). |
+| Dune back | `#9d82f0` | The back sand dune. |
+| Dune front | `#8463e8` | The front sand dune. |
+| Lavender | `#ebe8fe` | Soft panels, tiles, the app's line colour. |
+| Page | `#f5f4fd` | Page background behind white cards. |
+| Ink | `#1c1434` | All dark text. |
+| Muted | `#5c5670` | Secondary text. |
+| Paid green | `#d9f9e8` on `#0b6b3f` | Only for "Paid" / success tags. |
+| Processing yellow | `#fff1bf` on `#6b4e00` | Only for "Processing" tags. |
+| White | `#ffffff` | Cards, the "New" pill, text on purple. |
 
-Never use gradients, glows, glass or blurs. Lilac background, white or coloured cards, ink outlines: that's the whole palette. Text is ink on light colours, white only on purple.
+No gradients (the dunes are flat colour layers), no glows, no glass, no black outlines. Text is ink on light colours and white on purple.
 
 ## Shape language
 
-- **Outlines:** solid ink, about 2.5px at 1x, scaled up with the canvas (for example 6 to 8px on a 1600px-wide image).
-- **Corners:** rounded, about 14 to 24px at 1x (scale up similarly). Cards and buttons both.
-- **Shadow:** hard, offset down and right, ink, no blur (`5px 5px 0 #111` at 1x). This is the signature; use it on every card.
-- **Coins:** the G$ coin is yellow with an ink "G"; the naira coin is purple with a white "₦"; both outlined in ink with one small white shine stroke. They overlap, G$ in front. Use the logo files rather than redrawing them where possible.
+- **Dunes:** two flat layers at the bottom of the image, back `#9d82f0`, front `#8463e8`, on a `#bcaef9` sky. Reuse the paths from `apps/web/src/components/SandDunes.tsx` (`DUNE_A`, `DUNE_B`, viewBox `0 0 780 200`, stretched with `preserveAspectRatio="none"`).
+- **Cards:** white, rounded (about 10 to 22px at 1x), no outline. A soft purple shadow is fine on floating screenshots (for example `0 30px 70px rgba(52, 28, 120, 0.28)`), never a hard offset shadow.
+- **Pills:** fully rounded. White pill with purple text for labels like "New look"; purple pill with white text for the URL.
+- **Icons:** Remix Icon line style only (the app's one icon set, `apps/web/src/components/Icon.tsx`).
 
 ## Type
 
-- **Headings:** Bricolage Grotesque, weight 800 (700 if 800 is not available), tight line height (about 1.05), sentence case.
-- **Body:** Inter 400 to 600.
-- Local font files: `.agents/skills/canvas-design/canvas-fonts/BricolageGrotesque-*.ttf`. Inter comes from Google Fonts (`family=Inter:wght@400;600;800`), with a system sans-serif fallback.
+- **Everything in Manrope** (Google Fonts, `family=Manrope:wght@500;600;700;800`), system sans-serif fallback.
+- Headlines 800, tight (line height about 1.02, letter spacing about -0.03em), sentence case.
+- Body 500, line height about 1.4. Labels and pills 700.
 
-## Logo and existing files (`docs/brand/`)
+## Logo and existing files
 
-- `logo-v3-512.png`, `logo-v3-256.png`: the app icon (both coins in an outlined lilac tile). Use it top-left on posters, next to the wordmark "GoodCash" in Bricolage 800.
-- `logo-v3-fullbleed-1024.png`: the icon without margin, for profile pictures.
-- `banner-v4-1500x500.png` / `banner-v4.svg`: the X header. Its tagline: "Turn your G$ into naira, straight to your bank."
-
-Never stretch, recolour or put the logo on a busy background. Give it clear space of at least half its height.
+- **Wordmark:** "GoodCash" in Manrope 800, ink on light backgrounds, white on purple. This is what the app shows and what posters use (top left).
+- **App icon:** keep the existing coin icon for favicons, home-screen icons and profile pictures (`docs/brand/logo-v3-512.png`, `logo-v3-256.png`, `logo-v3-fullbleed-1024.png`). The founder said: **do not make a new app icon.** Don't put the old icon on new posters; use the wordmark.
+- `docs/brand/banner-v4-1500x500.png` / `banner-v4.svg` is the X header in the **old** style. A Purple sand header has not been made yet; make one only when asked.
+- Purple sand examples: `docs/brand/social/goodcash-new-look-1600x900.png` and `goodcash-new-look-1080x1080.png` (in the GoodCash-id-step worktree until merged). Their source layout is a single HTML file with the dunes, wordmark, pill, headline, line, URL pill and real app screenshots in a browser frame and a phone frame.
 
 ## Copy rules
 
 - Plain words. No jargon ("off-ramp", "on-ramp", "liquidity", "router", "stablecoin") on anything a customer sees. Say "cash out G$ to your bank" and "add G$ with naira".
 - No dashes or vertical bars as separators in social copy; the founder dislikes them. Use full stops, commas and line breaks.
 - Never present something as live before it is. "Will be able to" until customers can really use it.
-- Don't quote today's user or transaction numbers in public posts or GoodBuilders material. Targets only.
-- Partners: use their name and handle. Never invent a partner's logo, colours or claims; if their logo isn't supplied, show their name as text in a GoodCash-styled card.
+- Don't quote today's user or transaction numbers in public posts or GoodBuilders material. Targets only. Never mention the stats page in public posts.
+- Never bring up MiniPay.
+- Partners: use their name and handle. Never invent a partner's logo, colours or claims; if their logo isn't supplied, show their name as text in a white GoodCash card.
 - Handles in use: GoodCash on X; first partners @goodbuildit (GoodBuild) and @gooddropss (GoodDrops). The site is goodcash.xyz.
+
+## Screenshots of the app
+
+- Use real screenshots, never mock-ups with invented balances, names or history. The Welcome screen is safe because it shows no personal data.
+- Take them from the production build (`npx vite build`, then `npx vite preview`) at `deviceScaleFactor: 2`. The dev server signs in a test wallet (`0xDeaD…beeF`) with fake history, so never use dev-server shots in public images.
 
 ## Layout
 
-- One message per image. A headline of 3 to 7 words, one supporting line, the URL. Big type, lots of lilac space.
-- Keep at least 6% of the width as margin on every side; nothing touches the edge, nothing overlaps unless it is the coin pair.
+- One message per image: a small label pill, a headline of 3 to 7 words, one supporting line, the URL.
+- Keep at least 6% of the width as margin on every side. Nothing touches the edge; only the phone frame may overlap the browser frame.
+- Make sure text never runs into a screenshot, and the URL pill never sits on top of one.
 - Sizes: X post `1600x900`; square for Telegram, Instagram and LinkedIn `1080x1080`; X header `1500x500`; story `1080x1920`.
 
 ## How to make the image
 
-Write the design as an HTML file (fonts above, the colours as CSS variables), then render a PNG with system Chrome through Playwright:
+Write the design as an HTML file (Manrope from Google Fonts, the colours as CSS variables), then render a PNG with system Chrome through Playwright:
 
 ```js
-const { chromium } = require('/Users/admin/Documents/GoodCash/node_modules/playwright-core');
+import { chromium } from '/Users/admin/Documents/GoodCash-id-step/node_modules/playwright-core/index.mjs';
+// chromium.launch({ channel: 'chrome' }) (Playwright's own browser is not downloaded)
 // newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2 }), page.goto('file://...'),
-// await document.fonts.ready, then page.screenshot({ path, clip: { x: 0, y: 0, width: W, height: H } })
+// await document.fonts.ready, check document.fonts.check('800 40px Manrope'),
+// then page.screenshot({ path, clip: { x: 0, y: 0, width: W, height: H } })
 ```
 
 Render at 2x for sharpness. Save drafts in the session scratchpad and final files in `docs/brand/social/`.
@@ -71,6 +85,6 @@ Render at 2x for sharpness. Save drafts in the session scratchpad and final file
 ## Check before handing over
 
 1. Look at the PNG itself (Read it), not just the HTML.
-2. Nothing cut off, nothing overlapping, margins even.
-3. The fonts loaded (Bricolage's chunky "G" and "a" are easy to spot; a fallback looks thin and plain).
+2. Nothing cut off, nothing overlapping that shouldn't, margins even.
+3. Manrope loaded (the font check returns true; a fallback looks plainer and wider).
 4. Every claim is true today, and the copy follows the rules above.
