@@ -9,6 +9,7 @@
  *   POST /webhooks/paycrest    Receive and verify Paycrest status webhooks
  */
 
+import { watchPayoutPrice, payoutHealth } from './payoutWatch';
 import { checkRelayQuote } from '@goodcash/core';
 import { handleStats } from './stats';
 import { countTopUpSafely } from './topupStats';
@@ -3274,7 +3275,8 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
 
   // Health check
   if (m === 'GET' && pathname === '/health') {
-    return json({ ok: true, service: 'goodcash-orders', version: '1.0.0' });
+    const payouts = await payoutHealth(env).catch(() => ({ health: 'ok' as const, since: null }));
+    return json({ ok: true, service: 'goodcash-orders', version: '1.0.0', payouts: payouts.health, payoutsSince: payouts.since ? new Date(payouts.since).toISOString() : null });
   }
 
   return err('Not found', 404);
@@ -3336,6 +3338,11 @@ export default {
   },
   /** Runs on a schedule: tells the team about payouts that are taking too long. */
   async scheduled(_event: unknown, env: Env): Promise<void> {
+    try {
+      await watchPayoutPrice(env);
+    } catch (e) {
+      console.error('[payout-watch] failed:', e);
+    }
     try {
       const out = await alertSlowPayouts(env);
       if (out.alerted > 0) console.error(`[slow-payout] alerted ${out.alerted} of ${out.checked} open orders`);
