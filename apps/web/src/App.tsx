@@ -164,13 +164,21 @@ export function App({
     amountG?: number;
   } | null>(() => readPendingPayout());
 
-  const [balanceG, setBalanceG] = useState<number>(() => {
+  // Local development only: lets a designer preview real states (big balance, CELO needed, not verified) with
+  // window.__gcPreview({ bal: 173752, celo: true, verify: 'not_verified' }). Never set in the live build.
+  const [devPreview, setDevPreview] = useState<{ bal?: number; celo?: boolean; verify?: string }>({});
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    (window as unknown as { __gcPreview?: typeof setDevPreview }).__gcPreview = setDevPreview;
+  }, []);
+  const [realBalanceG, setBalanceG] = useState<number>(() => {
     if (import.meta.env.PROD) return 0;
     const cached = typeof localStorage !== 'undefined' ? localStorage.getItem('goodcash_balance_g') : null;
     const parsed = cached !== null ? parseFloat(cached) : NaN;
     if (Number.isFinite(parsed) && (parsed > 0 || !isDemoMode)) return parsed;
     return isDemoMode ? 50000 : 0;
   });
+  const balanceG = import.meta.env.DEV && devPreview.bal !== undefined ? devPreview.bal : realBalanceG;
   const [balanceUpdatedAt, setBalanceUpdatedAt] = useState<number>(() => {
     const cached = typeof localStorage !== 'undefined' ? localStorage.getItem('goodcash_balance_updated_at') : null;
     return cached ? Number(cached) : Date.now();
@@ -543,7 +551,7 @@ export function App({
     card.scrollIntoView({ behavior: 'smooth', block: 'center' });
     card.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
   };
-  const celoShort = networkFee && !networkFee.enough ? { needCelo: networkFee.needCelo, haveCelo: networkFee.haveCelo, celoUsd: networkFee.celoUsd } : null;
+  const celoShort = import.meta.env.DEV && devPreview.celo ? { needCelo: 0.2, haveCelo: 0, celoUsd: 0.13 } : networkFee && !networkFee.enough ? { needCelo: networkFee.needCelo, haveCelo: networkFee.haveCelo, celoUsd: networkFee.celoUsd } : null;
 
   const reviewing = !!pendingQuote || mobileView === 'review';
   useEffect(() => {
@@ -563,7 +571,8 @@ export function App({
     };
   }, [isDemoMode, walletAddress, oneTapPaused, reviewing]);
   const [addOpen, setAddOpen] = useState(false);
-  const verified = useVerified(walletAddress && !isDemoMode ? walletAddress : null);
+  const realVerified = useVerified(walletAddress && !isDemoMode ? walletAddress : null);
+  const verified = import.meta.env.DEV && devPreview.verify ? ({ ...realVerified, status: devPreview.verify } as typeof realVerified) : realVerified;
   const [verifyGateOpen, setVerifyGateOpen] = useState(false);
   /** Only GoodDollar-verified people can add G$ with naira or cash out. True when we stopped them and showed why. */
   const verifiedStatus = useRef(verified.status);
@@ -1743,7 +1752,7 @@ export function App({
               {claimCard}
               <HomeLinks part="deskLearn" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} />
             </div>
-            <RecentActivity history={shownHistory} ngnPerUsdt={liveNgnRate} onSeeAll={() => setCurrentTab('history')} />
+            <RecentActivity history={shownHistory} ngnPerUsdt={liveNgnRate} limit={4} onSeeAll={() => setCurrentTab('history')} />
             </>
           ) : currentTab === 'cashout' ? (
             <>

@@ -289,10 +289,6 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
     return (
       <section className="gc-dbal" aria-label={t.yourBalance}>
         <SandDunes />
-        <div className="gc-dbal__status">
-          <span className={`gc-status__dot gc-status__dot--${statusKind}`} aria-hidden="true" />
-          <span>{statusText}</span>
-        </div>
         <div className="gc-dbal__lab">
           {t.yourBalance}
           <button
@@ -322,6 +318,12 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
             </button>
           )}
         </div>
+        {/* Where you stand, under the balance (as on the phone), so a long message never covers the number */}
+        <div className="gc-dbal__status">
+          <span className={`gc-status__dot gc-status__dot--${statusKind}`} aria-hidden="true" />
+          <span>{statusText}</span>
+        </div>
+        {needsCelo && <div className="gc-help gc-dbal__help">Smallest top-up is ₦1,000. What's left stays in your wallet for next time.</div>}
         <div className="gc-dbal__actions">
           {needsCelo ? (
             <button type="button" onClick={onAddCelo} disabled={!onAddCelo} className={`gc-btn gc-hit gc-dbal__main${onAddCelo ? '' : ' gc-btn--dis'}`}>
@@ -345,7 +347,6 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
             </button>
           )}
         </div>
-        {needsCelo && <div className="gc-help">Smallest top-up is ₦1,000. What's left stays in your wallet for next time.</div>}
         {isStale && <div className="gc-sm gc-dbal__stale">Balance refresh pending</div>}
       </section>
     );

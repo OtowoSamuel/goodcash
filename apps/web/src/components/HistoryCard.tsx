@@ -272,7 +272,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
                     </div>
                     <div className="text-xs font-semibold text-[#666] mt-2">
                       {formatDisplayDate(item.timestamp)}
-                      {(!onramp || item.amountOutUsdt > 0) && ` · $${item.amountOutUsdt.toFixed(2)}`}
+                      {Number.isFinite(item.amountOutUsdt) && (!onramp || item.amountOutUsdt > 0) && ` · $${item.amountOutUsdt.toFixed(2)}`}
                     </div>
                   </div>
                   <span
