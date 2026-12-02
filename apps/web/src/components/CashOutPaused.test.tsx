@@ -32,7 +32,7 @@ describe('Cash out paused when the naira price is missing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.queryByText(/Your G\$ is safe in your wallet/)).not.toBeInTheDocument());
     // Back to the normal button (it still needs bank details)
-    expect(screen.getByRole('button', { name: 'Review cash out' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
   });
 });
 

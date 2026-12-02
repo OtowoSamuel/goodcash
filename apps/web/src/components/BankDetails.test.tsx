@@ -86,111 +86,20 @@ describe('Bank Details - Part 8 compliance', () => {
     );
 
     // Review button should be disabled
-    const reviewButton = screen.getByRole('button', { name: /Review cash out/i });
+    const reviewButton = screen.getByRole('button', { name: /^Review$/i });
     expect(reviewButton).toBeDisabled();
 
     vi.unstubAllGlobals();
   });
 });
 
-describe('Price Protection - slippage terminology', () => {
-  it('displays Price Protection pills (1%, 2%, 3%)', () => {
-    const mockFetch = vi.fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ data: { sell: { rate: 1500 } } }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ institutions: [] }),
-      });
-    vi.stubGlobal('fetch', mockFetch);
-
-    render(
-      <CashOutCard
-        balanceG={5000}
-        onInitiateCashOut={() => {}}
-        language="en"
-        ngnPerUsdt={1500}
-      />
-    );
-
-    expect(screen.getByText(/Price protection/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '1%' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '2%' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '3%' })).toBeInTheDocument();
-
-    vi.unstubAllGlobals();
-  });
-
-  it('updates selected price protection value when pill is clicked', () => {
-    const mockFetch = vi.fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ data: { sell: { rate: 1500 } } }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ institutions: [] }),
-      });
-    vi.stubGlobal('fetch', mockFetch);
-
-    render(
-      <CashOutCard
-        balanceG={5000}
-        onInitiateCashOut={() => {}}
-        language="en"
-        ngnPerUsdt={1500}
-      />
-    );
-
-    // Default is 1%
-    const pill1 = screen.getByRole('button', { name: '1%' });
-    expect(pill1).toHaveAttribute('aria-pressed', 'true');
-
-    // Click 2%
-    const pill2 = screen.getByRole('button', { name: '2%' });
-    fireEvent.click(pill2);
-
-    // 2% should now be selected
-    expect(pill2).toHaveAttribute('aria-pressed', 'true');
-    expect(pill1).not.toHaveAttribute('aria-pressed', 'true');
-
-    // Click 3%
-    const pill3 = screen.getByRole('button', { name: '3%' });
-    fireEvent.click(pill3);
-
-    // 3% should now be selected
-    expect(pill3).toHaveAttribute('aria-pressed', 'true');
-    expect(pill2).not.toHaveAttribute('aria-pressed', 'true');
-
-    vi.unstubAllGlobals();
-  });
-
-  it('defaults to 1% price protection', () => {
-    const mockFetch = vi.fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ data: { sell: { rate: 1500 } } }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ institutions: [] }),
-      });
-    vi.stubGlobal('fetch', mockFetch);
-
-    render(
-      <CashOutCard
-        balanceG={5000}
-        onInitiateCashOut={() => {}}
-        language="en"
-        ngnPerUsdt={1500}
-      />
-    );
-
-    const pill1 = screen.getByRole('button', { name: '1%' });
-    expect(pill1).toHaveAttribute('aria-pressed', 'true');
-
+describe('Price protection', () => {
+  it('has no buttons on the Cash out page (live cash outs use a fixed limit)', () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })));
+    render(<CashOutCard balanceG={5000} onInitiateCashOut={() => {}} language="en" ngnPerUsdt={1500} />);
+    expect(screen.queryByText(/Price protection/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: '1%' })).toBeNull();
+    expect(screen.queryByText(/Quote refreshes/i)).toBeNull();
     vi.unstubAllGlobals();
   });
 });

@@ -186,7 +186,7 @@ describe('shared rate conversion', () => {
     const input = screen.getByDisplayValue('1,000');
     fireEvent.change(input, { target: { value: '6000' } });
 
-    const reviewBtn = screen.getByRole('button', { name: /review cash out/i });
+    const reviewBtn = screen.getByRole('button', { name: /^review$/i });
 
     // 1. Initial empty bank fields: disabled
     await waitFor(() => {
@@ -209,13 +209,13 @@ describe('shared rate conversion', () => {
     expect(reviewBtn).toBeDisabled();
 
     // 5. Confirming the Paycrest name: now ENABLED
-    fireEvent.click(screen.getByRole('checkbox', { name: /confirm this is my account name/i }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /this is my own account/i }));
     await waitFor(() => {
       expect(reviewBtn).not.toBeDisabled();
     });
 
     // 6. Unchecking the confirmation: disabled again
-    fireEvent.click(screen.getByRole('checkbox', { name: /confirm this is my account name/i }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /this is my own account/i }));
     expect(reviewBtn).toBeDisabled();
   });
 
@@ -235,19 +235,19 @@ describe('shared rate conversion', () => {
     await pickBank('Bank', BANK_NAME);
     fireEvent.change(screen.getByPlaceholderText('10-digit account number'), { target: { value: '1234567890' } });
     expect(await screen.findByText('JANE DOE')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('checkbox', { name: /confirm this is my account name/i }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /this is my own account/i }));
 
     const input = screen.getByDisplayValue('1,000');
     // 5,000 G$ is just below the $0.57 floor (static prices)
     fireEvent.change(input, { target: { value: '5000' } });
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /review cash out/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /^review$/i })).toBeDisabled();
     });
 
     // 5,001 G$ reaches the $0.57 floor
     fireEvent.change(input, { target: { value: '5001' } });
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /review cash out/i })).not.toBeDisabled();
+      expect(screen.getByRole('button', { name: /^review$/i })).not.toBeDisabled();
     });
   });
 

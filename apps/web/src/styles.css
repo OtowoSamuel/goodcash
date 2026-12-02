@@ -2404,3 +2404,15 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-bankp__list--up { top: auto; bottom: 100%; margin: 0 0 8px; }
 @media (min-width: 768px) { .gc .gc-toast--notdesk { display: none; } }
 @media (max-width: 767px) { .gc .gc-toast--notphone { display: none; } }
+/* Desktop cash out flow, approved board: Review, Paying, Paid */
+.gc .gc-modal__foot .gc-review__back { flex: 1 1 0; width: auto; min-width: 0; }
+.gc .gc-modal__foot .gc-review__go { flex: 2 1 0; width: auto; min-width: 0; }
+.gc .gc-review__to { font-size: 14px; color: var(--gc-muted, #5c5670); overflow-wrap: anywhere; }
+.gc .gc-modal .gc-review__costs { padding: 4px 16px; }
+.gc .gc-modal .gc-review__costs .gc-row { padding: 11px 0; font-size: 14px; }
+.gc .gc-trk__email { display: flex; flex-direction: column; gap: 10px; font-size: 15px; }
+.gc .gc-trk__emailrow { display: flex; gap: 8px; }
+.gc .gc-trk__emailrow .gc-field { flex: 1; min-width: 0; }
+.gc .gc-trk__emailrow .gc-btn { flex: none; width: auto; height: 48px; padding: 0 20px; font-size: 15px; }
+.gc .gc-trk__end { display: flex; gap: 10px; width: 100%; max-width: 420px; padding-top: 6px; }
+.gc .gc-trk__end .gc-btn { flex: 1 1 0; width: auto; min-width: 0; height: 48px; font-size: 15px; padding: 0 12px; }

@@ -262,16 +262,16 @@ describe('localStorage security — render <App /> and drive cash-out', () => {
 
     // Paycrest resolves the account name; the user confirms it.
     expect(await screen.findByText(TYPED_HOLDER)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('checkbox', { name: /confirm this is my account name/i }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /this is my own account/i }));
 
     // 4. Review and confirm
-    const reviewBtn = await screen.findByRole('button', { name: /Review cash out/i });
+    const reviewBtn = await screen.findByRole('button', { name: /^Review$/i });
     await waitFor(() => {
       expect(reviewBtn).toBeEnabled();
     });
     fireEvent.click(reviewBtn);
 
-    const confirmBtn = await screen.findByRole('button', { name: /^Confirm$/i });
+    const confirmBtn = await screen.findByRole('button', { name: /^Confirm in wallet$/i });
     fireEvent.click(confirmBtn);
 
     // 5. Complete the swap and order creation
@@ -293,10 +293,10 @@ describe('localStorage security — render <App /> and drive cash-out', () => {
     );
 
     // 6. Tracker opened with the created order; only orderId + txHash are persisted
-    // The confirm modal shows the result first; continue to the payout tracker
-    fireEvent.click(await screen.findByRole('button', { name: /track payout|continue|^done$/i }));
+    // The Review pop-up closes by itself and the Paying page takes over (no extra result pop-up)
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Cash out' })).toBeNull());
     await waitFor(() => {
-      expect(screen.getByText(/Payment confirmed/i)).toBeInTheDocument();
+      expect(screen.getByText(/Payment sent/i)).toBeInTheDocument();
     });
 
     const rawStored = storageMock.getItem(STORAGE_KEY);
@@ -332,14 +332,14 @@ describe('localStorage security — render <App /> and drive cash-out', () => {
     await selectBank();
     fireEvent.change(screen.getByPlaceholderText('10-digit account number'), { target: { value: TYPED_ACCOUNT } });
 
-    const reviewBtn = screen.getByRole('button', { name: /Review cash out/i });
+    const reviewBtn = screen.getByRole('button', { name: /^Review$/i });
     expect(reviewBtn).toBeDisabled();
 
     resolveName('ADA LOVELACE');
     expect(await screen.findByText('ADA LOVELACE')).toBeInTheDocument();
     expect(reviewBtn).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('checkbox', { name: /confirm this is my account name/i }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /this is my own account/i }));
     await waitFor(() => expect(reviewBtn).toBeEnabled());
   });
 });
@@ -421,7 +421,7 @@ describe('pending payout survives reload', () => {
     expect(storageMock.getItem(PENDING_PAYOUT_KEY)).toBeNull();
 
     await waitFor(() => {
-      expect(screen.getByText(/Payment confirmed/i)).toBeInTheDocument();
+      expect(screen.getByText(/Payment sent/i)).toBeInTheDocument();
     });
 
     const allStorage = storageMock
@@ -522,17 +522,17 @@ describe('Swap succeeded but order creation failed — retry payout flow', () =>
     await selectBank();
     fireEvent.change(screen.getByPlaceholderText('10-digit account number'), { target: { value: '1234567890' } });
     expect(await screen.findByText('JANE DOE')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('checkbox', { name: /confirm this is my account name/i }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /this is my own account/i }));
 
     // 3. Click Review cash out
-    const reviewBtn = await screen.findByRole('button', { name: /Review cash out/i });
+    const reviewBtn = await screen.findByRole('button', { name: /^Review$/i });
     await waitFor(() => {
       expect(reviewBtn).toBeEnabled();
     });
     fireEvent.click(reviewBtn);
 
     // 4. In ConfirmModal, click Confirm
-    const confirmBtn = await screen.findByRole('button', { name: /^Confirm$/i });
+    const confirmBtn = await screen.findByRole('button', { name: /^Confirm in wallet$/i });
     fireEvent.click(confirmBtn);
 
     // 5. Wait for error to display
@@ -564,10 +564,10 @@ describe('Swap succeeded but order creation failed — retry payout flow', () =>
     expect(swapSpy).toHaveBeenCalledTimes(1); // STRICTLY 1! Never swapped twice.
 
     // 8. Tracker screen opens with the retried order
-    // The confirm modal shows the result first; continue to the payout tracker
-    fireEvent.click(await screen.findByRole('button', { name: /track payout|continue|^done$/i }));
+    // The Review pop-up closes by itself and the Paying page takes over (no extra result pop-up)
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Cash out' })).toBeNull());
     await waitFor(() => {
-      expect(screen.getByText(/Payment confirmed/i)).toBeInTheDocument();
+      expect(screen.getByText(/Payment sent/i)).toBeInTheDocument();
     });
   });
 });

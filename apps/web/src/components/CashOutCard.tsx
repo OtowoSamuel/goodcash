@@ -50,9 +50,8 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
 
   const [inputAmountG, setInputAmountG] = useState<string>(import.meta.env.PROD ? '' : '1,000');
   const [quickPercent, setQuickPercent] = useState<number | null>(null);
-  const [slippagePercent, setSlippagePercent] = useState<number>(1);
   const [quote, setQuote] = useState<QuoteResult | null>(null);
-  const [secondsRemaining, setSecondsRemaining] = useState<number>(30);
+  const [, setSecondsRemaining] = useState<number>(30);
   const [ngnPerUsdt, setNgnPerUsdt] = useState<number | null>(initialNgnRate);
   useEffect(() => {
     onPreviewUsdtChange?.(quote ? Number(quote.usdtOut) / 1e6 : null);
@@ -189,7 +188,7 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
   const isAccountNumberValid = /^\d{10}$/.test(accountIdentifier);
   const isAccountHolderValid = verificationStatus === 'verified' && Boolean(accountName);
   const isBankDetailsValid = isBankValid && isAccountNumberValid && isAccountHolderValid && confirmed;
-  const slippageBps = slippagePercent * 100;
+  const slippageBps = 100; // the same fixed 1% as the phone; live cash outs use their own tighter limit
   const canReview = isBankDetailsValid && quote !== null && (IS_DEMO_MODE || isValidAmount);
 
   return (
@@ -235,14 +234,12 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
               className={`gc-pill gc-hit ${quickPercent === pct ? 'gc-pill--on' : 'gc-pill--white'}`}
               onClick={() => handleQuickPercent(pct)}
             >
-              {pct === 100 ? t.maxButton : `${pct}%`}
+              {pct === 100 ? 'Max' : `${pct}%`}
             </button>
           ))}
         </div>
-        {!IS_DEMO_MODE && (
-          <div className="gc-sm" role={isBelowMinimum && amountNumber > 0 ? 'alert' : undefined} style={{ marginTop: 10, color: isBelowMinimum && amountNumber > 0 ? '#8a1c1c' : undefined }}>
-            Minimum cash out is {minG.toLocaleString()} G$
-          </div>
+        {!IS_DEMO_MODE && isBelowMinimum && amountNumber > 0 && (
+          <div className="gc-sm" role="alert" style={{ marginTop: 10, color: '#8a1c1c' }}>Minimum cash out is {minG.toLocaleString()} G$</div>
         )}
       </div>
 
@@ -277,17 +274,6 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
             {rateError}
           </div>
         ) : null}
-        <div className="gc-cash__pp">
-          <span>{t.priceProtection}</span>
-          <span className="gc-cash__ppset" role="group" aria-label={t.priceProtection}>
-            {[1, 2, 3].map((val) => (
-              <button key={val} type="button" aria-pressed={slippagePercent === val} className={`gc-cash__ppbtn gc-hit ${slippagePercent === val ? 'gc-cash__ppbtn--on' : ''}`} onClick={() => setSlippagePercent(val)}>
-                {val}%
-              </button>
-            ))}
-          </span>
-          <span className="gc-cash__ppnote">Quote refreshes in {secondsRemaining}s</span>
-        </div>
       </div>
 
       {/* Pay to */}
@@ -316,7 +302,7 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
               <div className="gc-cash__name gc-cash__name--ok"><Icon name="check" size={18} /><span>{accountName}</span></div>
               <label className="gc-sm">
                 <input type="checkbox" name="confirmAccountName" value="yes" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
-                I confirm this is my account name
+                This is my own account
               </label>
             </>
           )}
@@ -347,7 +333,7 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
         disabled={!canReview}
         className={walletConnected ? `gc-btn gc-hit w-full ${!canReview ? 'gc-btn--dis' : ''}` : 'hidden'}
       >
-        {payoutPaused ? 'Cash out is paused for now' : 'Review cash out'}
+        {payoutPaused ? 'Cash out is paused for now' : 'Review'}
       </button>
 
       {walletConnected && !canReview && !payoutPaused && (

@@ -21,8 +21,7 @@ describe('CashOutTracker - Step 7 requirements', () => {
 
     // All 4 steps should be present
     expect(screen.getByText(/G\$ changed to dollars/i)).toBeInTheDocument();
-    expect(screen.getByText(/Payment confirmed/i)).toBeInTheDocument();
-    expect(screen.getByText(/Paying your bank/i)).toBeInTheDocument();
+    expect(screen.getByText(/Payment sent/i)).toBeInTheDocument();
     expect(screen.getByText("Sent to your bank")).toBeInTheDocument();
   });
 
@@ -45,8 +44,7 @@ describe('CashOutTracker - Step 7 requirements', () => {
     render(<CashOutTracker {...baseProps} initialStep={3} />);
 
     expect(screen.getByText(/We haven't seen your payment yet/i)).toBeInTheDocument();
-    expect(screen.getByText(/Usually a few minutes, sometimes up to 20/i)).toBeInTheDocument();
-    expect(screen.getByText(/Paid to/i)).toBeInTheDocument();
+    expect(screen.getByText(/a few minutes, sometimes up to 20/i)).toBeInTheDocument();
   });
 
   it('shows step 4 (Done) content when completed', () => {
@@ -81,7 +79,7 @@ describe('CashOutTracker - Step 7 requirements', () => {
 
     expect(screen.getByText(/Details/i)).toBeInTheDocument();
     expect(screen.getByText(/^Transaction$/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /View on Celo Explorer/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /View on explorer/i })).toHaveAttribute(
       'href',
       'https://celo.blockscout.com/tx/0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef'
     );

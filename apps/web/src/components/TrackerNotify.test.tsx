@@ -76,14 +76,13 @@ describe('honest timing while the payout is slow', () => {
     }
   });
 
-  it('says plainly where the payout is, with the usual time, and offers the email option first', () => {
+  it('says plainly where the payout is, with the usual time, and offers the email option after the details', () => {
     render(<CashOutTracker {...props} depositSent initialOrder={order('fulfilling') as never} />);
-    expect(screen.getByText(/Your bank is being paid now/i)).toBeInTheDocument();
-    expect(screen.getByText(/Usually a few minutes, sometimes up to 20/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Usually a few minutes/i)).toBeInTheDocument();
+    expect(screen.getByText(/a few minutes, sometimes up to 20/i)).toBeInTheDocument();
     const email = screen.getByLabelText(/email me when it's sent/i);
-    const bank = screen.getByText(/^Paid to$/);
-    // the email option sits above the bank details, so it is seen straight away
-    expect(email.compareDocumentPosition(bank) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // as on the approved board: the details card, then the email card
+    expect(screen.getByText('Details').compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/paycrest|usdt|fulfill/i);
   });
 });

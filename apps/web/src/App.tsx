@@ -1,3 +1,4 @@
+import { BLOCKSCOUT_URL } from './components/SafetyBanner';
 import { isPaidOutStatus } from './lib/useOffRamp';
 import { startPolling } from './lib/polling';
 import { loadSavedAddGs, saveAddGs, findStuckOnramp, savedFromStuckOnramp } from './lib/addGsSaved';
@@ -14,7 +15,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Navbar } from './components/Navbar';
 import { ReadinessCard } from './components/ReadinessCard';
 import { StatusStrip, pickNotice, type StatusNotice } from './components/StatusStrip';
-import { BLOCKSCOUT_URL } from './components/SafetyBanner';
 import { HomeLinks } from './components/HomeLinks';
 import { ClaimCard } from './components/ClaimCard';
 import { InviteAcceptCard } from './components/InviteAcceptCard';
@@ -309,11 +309,10 @@ export function App({
       ? 'Nothing to confirm yet. This only takes a moment.'
       : 'Send the payment. After this, your naira is on its way to your bank.'
     : null;
-  const [confirmResult, setConfirmResult] = useState<{ settled: boolean; paid?: boolean; nairaText: string; reference: string | null } | null>(null);
   const [walletMessage, setWalletMessage] = useState<string | null>(null);
   const [okNotice, setOkNotice] = useState<string | null>(null);
   /** "Your naira has been sent" card, shown wherever the customer is when a payout lands */
-  const [paidNotice, setPaidNotice] = useState<{ naira: number | null } | null>(null);
+  const [paidNotice, setPaidNotice] = useState<{ naira: number | null; key: string; bankName?: string; accountNumber?: string; accountHolderName?: string } | null>(null);
   useEffect(() => {
     if (!paidNotice) return;
     const t = setTimeout(() => setPaidNotice(null), 15000);
@@ -951,12 +950,7 @@ export function App({
         depositSent: true,
       });
       if (txHash) void linkOneTapSwap(placed.orderId, txHash, wallet).catch(() => undefined);
-      setConfirmResult({
-        settled: false,
-        paid: true,
-        nairaText: naira ? `₦${Math.round(naira).toLocaleString()}` : '—',
-        reference: null,
-      });
+      setPendingQuote(null); // the Review pop-up closes and the Paying page takes over
       setConfirmStage(null);
     } catch (err: unknown) {
       setSwapError(friendlySwapError(err));
@@ -1108,16 +1102,9 @@ export function App({
       // The customer never handles the dollar token: pay the partner automatically,
       // so their only wallet prompts are approve, convert and pay.
       setConfirmStage('pay');
-      const paid = await autoPayDeposit(order, realUsdtReceived);
+      await autoPayDeposit(order, realUsdtReceived);
 
-      const rate = pendingQuote.ngnPerUsdt ?? null;
-      const naira = rate ? nairaFromUsdt(realUsdtReceived, rate) : null;
-      setConfirmResult({
-        settled: isPaidOutStatus(order.status),
-        paid: paid || isPaidOutStatus(order.status),
-        nairaText: naira !== null ? `₦${Math.round(naira).toLocaleString()}` : '—',
-        reference: order.paymentReference ?? null,
-      });
+      setPendingQuote(null); // the Review pop-up closes and the Paying page takes over
       setConfirmStage(null);
     } catch (err: unknown) {
       if (err instanceof SwapUncertainError && walletAddress && pendingQuote) {
@@ -1218,15 +1205,9 @@ export function App({
       const recoveredUsdt = pendingSwapResult.usdtReceived;
       setPendingSwapResult(null);
       setConfirmStage('pay');
-      const paidNow = await autoPayDeposit(order, recoveredUsdt);
+      await autoPayDeposit(order, recoveredUsdt);
       setConfirmStage(null);
-      const rate = pendingQuote.ngnPerUsdt ?? null;
-      setConfirmResult({
-        settled: isPaidOutStatus(order.status),
-        paid: paidNow || isPaidOutStatus(order.status),
-        nairaText: rate ? `₦${Math.round(nairaFromUsdt(recoveredUsdt, rate)).toLocaleString()}` : '—',
-        reference: order.paymentReference ?? null,
-      });
+      setPendingQuote(null);
     } catch (retryErr: unknown) {
       setSwapError(`We still couldn't set up your payout. Your funds are safe. Please try again in a moment.`);
     }
@@ -1244,7 +1225,6 @@ export function App({
         setTrackerData(null);
         setPendingSwapResult(null);
         setPendingQuote(null);
-        setConfirmResult(null);
         setMobileView('home');
         setCurrentTab('home');
         ['goodcash_history', 'goodcash_active_tracker', PENDING_PAYOUT_KEY, 'goodcash_pending_swap', DISMISSED_KEY].forEach((k) => safeStorage.removeItem(k));
@@ -1352,9 +1332,14 @@ export function App({
     } catch {
       // if storage is unavailable, fall through and announce
     }
-    setPaidNotice({ naira });
+    // The bank is known only in memory, while this cash out is still the one on screen; it is never saved
+    const t = trackerDataRef.current;
+    const mine = t && (t.orderId?.toLowerCase() === id || t.txHash.toLowerCase() === id) ? t : null;
+    setPaidNotice({ naira, key: id, bankName: mine?.bankName, accountNumber: mine?.accountNumber, accountHolderName: mine?.accountHolderName });
   };
 
+  const trackerDataRef = useRef(trackerData);
+  trackerDataRef.current = trackerData;
   const historyRef = useRef(history);
   historyRef.current = history;
   const liveNgnRateRef = useRef<number | null>(null);
@@ -1713,18 +1698,36 @@ export function App({
         >
           <span className="gc-toast__ok" aria-hidden="true"><Icon name="check" size={20} /></span>
           <span className="gc-toast__body">
-            <b className="gc-toast__title">{paidNotice.naira ? `Your ${formatNaira(paidNotice.naira)} has been sent to your bank` : 'Your naira has been sent to your bank'}</b>
-            <span className="gc-toast__text">It can take a few minutes to show.</span>
+            <b className="gc-toast__title">{paidNotice.naira ? `${formatNaira(paidNotice.naira)} has been sent to your bank` : 'Your naira has been sent to your bank'}</b>
+            <span className="gc-toast__text">{paidNotice.bankName && paidNotice.accountNumber ? `${paidNotice.bankName} •••• ${paidNotice.accountNumber.slice(-4)}. ` : ''}It can take a few minutes to show.</span>
             <button
               type="button"
               className="gc-toast__link gc-hit"
               onClick={() => {
+                const { key, naira, bankName, accountNumber, accountHolderName } = paidNotice;
                 setPaidNotice(null);
+                const row = history.find((h) => h.kind !== 'onramp' && (h.orderId?.toLowerCase() === key || h.txHash.toLowerCase() === key));
+                if (row?.orderId && window.matchMedia?.('(min-width: 768px)').matches) {
+                  setTrackerData({
+                    txHash: row.txHash,
+                    orderId: row.orderId,
+                    usdtReceived: row.amountOutUsdt,
+                    amountGSwapped: row.amountInG,
+                    bankName,
+                    accountNumber,
+                    accountHolderName,
+                    ngnPerUsdt: null,
+                    depositSent: true,
+                    initialOrder: { orderId: row.orderId, status: 'settled', receiveAddress: '', amountToSend: '', ...(naira ? { expectedNaira: String(naira) } : {}) } as OffRampOrder,
+                  });
+                  setCurrentTab('cashout');
+                  return;
+                }
                 setCurrentTab('history');
                 setMobileView('history');
               }}
             >
-              View in History
+              View receipt
             </button>
           </span>
           <button type="button" className="gc-toast__close gc-hit" aria-label="Close" onClick={() => setPaidNotice(null)}>
@@ -1822,6 +1825,11 @@ export function App({
                   onSendDeposit={sendDeposit}
                   onOrderClosed={handleOrderClosed}
                   depositSent={trackerData.depositSent}
+                  startedAt={history.find((h) => h.kind !== 'onramp' && ((!!h.orderId && h.orderId === trackerData.orderId) || (!!h.txHash && h.txHash === trackerData.txHash)))?.timestamp ?? null}
+                  onAgain={() => {
+                    setPaidNotice(null);
+                    setTrackerData(null);
+                  }}
                   onDone={() => {
                     setTrackerData(null);
                     setCurrentTab('home');
@@ -1982,15 +1990,7 @@ export function App({
       {pendingQuote && (
         <ConfirmModal
           isOpen={true}
-          stage={confirmStage}
-          result={confirmResult}
-          onFinish={() => {
-            // Settled: back to a fresh cash-out page. Otherwise hand over to the payout tracker.
-            if (confirmResult?.settled) setTrackerData(null);
-            setConfirmResult(null);
-            setPendingQuote(null);
-          }}
-          onClose={() => { setPendingQuote(null); setPendingSwapResult(null); setConfirmResult(null); setConfirmStage(null); }}
+          onClose={() => { setPendingQuote(null); setPendingSwapResult(null); setConfirmStage(null); }}
           onConfirm={handleConfirmSwap}
           onRefresh={handleRefreshQuote}
           onRetryPayout={pendingSwapResult ? handleRetryPayout : undefined}
@@ -2157,7 +2157,6 @@ export function App({
                 onDone={() => {
                   setTrackerData(null);
                   setPendingQuote(null);
-                  setConfirmResult(null);
                   setMobileView('home');
                 }}
               />
@@ -2189,7 +2188,6 @@ export function App({
             onClose={() => {
               setTrackerData(null);
               setPendingQuote(null);
-              setConfirmResult(null);
               setMobileView('home');
             }}
             onViewTransaction={() => {

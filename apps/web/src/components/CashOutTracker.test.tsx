@@ -40,8 +40,7 @@ describe('CashOutTracker Component', () => {
       render(<CashOutTracker {...baseProps} />);
 
       expect(screen.getByText(/G\$ changed to dollars/i)).toBeInTheDocument();
-      expect(screen.getByText(/Payment confirmed/i)).toBeInTheDocument();
-      expect(screen.getByText(/Paying your bank/i)).toBeInTheDocument();
+      expect(screen.getByText(/Payment sent/i)).toBeInTheDocument();
       expect(screen.getByText("Sent to your bank")).toBeInTheDocument();
     });
   });
@@ -140,8 +139,8 @@ describe('CashOutTracker Component', () => {
       // Bank and the last 4 digits only: the full account number is never shown on this screen
       expect(screen.getAllByText(/First Bank of Nigeria •••• 7890/).length).toBeGreaterThan(0);
       expect(screen.queryByText(/1234567890/)).toBeNull();
-      expect(screen.getByText('Jane Doe')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /refresh status/i })).toBeInTheDocument();
+      expect(screen.getByText(/, Jane Doe$/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /check again/i })).toBeInTheDocument();
     });
 
     it('renders Step 4 (Done) with bank reference and Done button', () => {
@@ -162,6 +161,16 @@ describe('CashOutTracker Component', () => {
       expect(screen.getByText('PAYCREST-TX-998877')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /^Done$/i })).toBeInTheDocument();
     });
+  });
+
+  it('Paid follows the board: receipt rows, share, Done and Cash out again', () => {
+    const onAgain = vi.fn();
+    render(<CashOutTracker {...baseProps} onAgain={onAgain} startedAt={new Date(2026, 10, 30, 14, 20).getTime()} initialStep={4} initialOrder={{ orderId: 'ord-1', status: 'settled', expectedNaira: '1302' }} />);
+    for (const row of ['You sent', 'GoodDollar contribution (10%)', 'Amount sent', 'Paid to']) expect(screen.getByText(row)).toBeInTheDocument();
+    expect(screen.getByText(/Monday 30 November 2026, 14:20/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /share receipt/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /cash out again/i }));
+    expect(onAgain).toHaveBeenCalled();
   });
 
   it('shows no bank reference when the partner sent none (never a made-up one)', () => {
@@ -304,7 +313,7 @@ describe('CashOutTracker Component', () => {
       );
 
       expect(screen.getByText('₦165,000')).toBeInTheDocument();
-      expect(screen.getByText('Never less than this amount.')).toBeInTheDocument();
+      expect(screen.queryByText(/Never less/)).toBeNull();
       expect(screen.getByText('Amount to send')).toBeInTheDocument();
       expect(screen.getAllByText('105.0000 USDT').length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText('4.9 USDT')).toBeInTheDocument();
@@ -325,9 +334,7 @@ describe('CashOutTracker Component', () => {
       );
 
       expect(screen.getByText('Details')).toBeInTheDocument();
-      expect(screen.getByText(baseProps.txHash)).toBeInTheDocument();
-
-      const explorerLink = screen.getByRole('link', { name: /view on celo explorer/i });
+      const explorerLink = screen.getByRole('link', { name: /view on explorer/i });
       expect(explorerLink).toBeInTheDocument();
       expect(explorerLink).toHaveAttribute(
         'href',
@@ -359,7 +366,7 @@ describe('CashOutTracker Component', () => {
       // Verifies deposit address, amount to send, and deadline are restored
       expect(screen.getByText('0x1111111111111111111111111111111111111111')).toBeInTheDocument();
       expect(screen.getAllByText(/0\.1140 USDT/i).length).toBeGreaterThanOrEqual(1);
-      expect(screen.getByText(/Payment confirmed/i)).toBeInTheDocument();
+      expect(screen.getByText(/Payment sent/i)).toBeInTheDocument();
       expect(screen.getAllByText('11111111-1111-4111-8111-111111111456').length).toBeGreaterThanOrEqual(1);
     });
 
