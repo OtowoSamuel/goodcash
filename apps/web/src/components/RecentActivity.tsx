@@ -50,19 +50,23 @@ export const RecentActivity: React.FC<RecentActivityProps> = ({ history, ngnPerU
             const naira = getHistoryNaira(item, ngnPerUsdt);
             const isTopUp = item.kind === 'onramp';
             const title = isTopUp ? `Added ${item.asset === 'celo' ? 'CELO' : 'G$'}` : 'Cash out to bank';
-            const sub = isTopUp ? shortDate(item.timestamp) : `${item.amountInG.toLocaleString()} G$ · ${shortDate(item.timestamp)}`;
+            const label = getHistoryStatusLabel(status);
+            // The circle shows where it stands (green tick paid, yellow clock processing); the word is written beside the time
+            const icon = status === 'paid' ? 'check' : status === 'onItsWay' ? 'clock' : isTopUp ? 'plus' : 'cashOut';
             return (
               <li key={item.id} className="gc-recent__row">
-                <span className="gc-recent__icon">
-                  <Icon name={isTopUp ? 'plus' : 'cashOut'} size={20} />
+                <span className={`gc-recent__icon gc-recent__icon--${status}`}>
+                  <Icon name={icon} size={18} />
                 </span>
                 <span className="gc-recent__body">
                   <span className="gc-recent__name">{title}</span>
-                  <span className="gc-recent__sub">{sub}</span>
+                  <span className="gc-recent__sub">
+                    <span className="gc-recent__status">{label}</span> · {shortDate(item.timestamp)}
+                  </span>
                 </span>
                 <span className="gc-recent__end">
                   <span className="gc-recent__amount">{naira != null ? `₦${Math.round(naira).toLocaleString()}` : '—'}</span>
-                  <span className={`gc-tag gc-tag--${status}`}>{getHistoryStatusLabel(status)}</span>
+                  {!isTopUp && item.amountInG > 0 && <span className="gc-recent__g">{item.amountInG.toLocaleString()} G$</span>}
                 </span>
               </li>
             );

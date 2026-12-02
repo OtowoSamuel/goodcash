@@ -2206,3 +2206,19 @@ body:has([role="dialog"]) .gc-banner { display: none; }
   .gc .gc-col--desk .gc-big.gc-big--history { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; }
   .gc .gc-col--desk .gc-hist { gap: 10px; }
 }
+
+/* Recent: the circle shows where each item stands, same on phone and desktop */
+.gc .gc-recent__icon--paid { background: var(--gc-mi) !important; color: var(--gc-mi-ink) !important; }
+.gc .gc-recent__icon--onItsWay { background: var(--gc-ye) !important; color: var(--gc-ye-ink) !important; }
+.gc .gc-recent__icon--unknown { background: var(--gc-pill-default) !important; color: var(--gc-muted) !important; }
+.gc .gc-recent__status { font-weight: 600; color: var(--gc-ink); }
+.gc .gc-recent__g { font-size: 13px; color: var(--gc-muted); }
+/* Balance sizes from the approved boards: 44px on desktop, 36px on phones */
+@media (min-width: 768px) { .gc .gc-dhome .gc-dbal__amount { font-size: 44px; } }
+.gc .gc-phero__amount { font-size: 36px; font-weight: 600; letter-spacing: -0.02em; }
+/* Worth line and wallet buttons: the same icons on both */
+.gc .gc-dbal__naira svg, .gc .gc-phero__naira svg { flex: none; }
+.gc .gc-phero__naira { display: inline-flex; align-items: center; gap: 6px; }
+.gc .gc-chip { display: inline-flex; align-items: center; gap: 8px; }
+.gc .gc-chip__avatar { width: 26px; height: 26px; margin-left: -6px; border-radius: 999px; background: var(--gc-pill-default); display: inline-flex; align-items: center; justify-content: center; }
+.gc .gc-phero__wallet svg { flex: none; }

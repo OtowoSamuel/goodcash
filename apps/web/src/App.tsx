@@ -2221,7 +2221,7 @@ export function App({
                       onClick={walletAddress ? () => setWalletSheetOpen(true) : () => void handleConnectWallet()}
                     >
                       <span className="gc-phero__avatar"><Icon name="user" size={18} /></span>
-                      {walletAddress ? walletAddress.slice(0, 6) + '…' + walletAddress.slice(-4) + ' ▾' : 'Connect wallet'}
+                      {walletAddress ? <>{walletAddress.slice(0, 6) + '…' + walletAddress.slice(-4)}<Icon name="chevronDown" size={16} /></> : 'Connect wallet'}
                     </button>
                     <button type="button" className="gc-phero__help gc-hit" aria-label="Help and more" onClick={() => setMoreTick((n) => n + 1)}>
                       <Icon name="question" size={22} />

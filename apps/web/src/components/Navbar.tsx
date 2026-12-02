@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import React, { useState } from 'react';
 import type { Language } from '../lib/i18n';
 import { getTranslations } from '../lib/i18n';
@@ -88,7 +89,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="gc-chip gc-hit"
               style={{ cursor: 'pointer' }}
             >
-              {walletAddress ? `${shortenAddress(walletAddress)} ▾` : t.connectWallet}
+              {walletAddress ? (
+                <>
+                  <span className="gc-chip__avatar"><Icon name="user" size={16} /></span>
+                  {shortenAddress(walletAddress)}
+                  <Icon name="chevronDown" size={16} />
+                </>
+              ) : t.connectWallet}
             </button>
 
             {walletMenuOpen && walletAddress && (
@@ -165,7 +172,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="gc-chip gc-hit"
               style={{ cursor: 'pointer' }}
             >
-              {walletAddress ? `${shortenAddress(walletAddress)} ▾` : t.connectWallet}
+              {walletAddress ? (
+                <>
+                  <span className="gc-chip__avatar"><Icon name="user" size={16} /></span>
+                  {shortenAddress(walletAddress)}
+                  <Icon name="chevronDown" size={16} />
+                </>
+              ) : t.connectWallet}
             </button>
 
             {walletMenuOpen && walletAddress && (

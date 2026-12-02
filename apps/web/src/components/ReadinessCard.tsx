@@ -187,12 +187,8 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
               )}
             </div>
             <div className="gc-phero__naira">
+              <Icon name="info" size={16} />
               {hidden ? 'Worth ₦••• after fees' : t.aboutNairaAfterFees.replace('{naira}', nairaStr)}
-              {onSeeCosts && (
-                <button type="button" className="gc-linkbtn gc-hit" onClick={onSeeCosts}>
-                  See breakdown
-                </button>
-              )}
             </div>
             <div className="gc-phero__status">
               <span className={`gc-status__dot gc-status__dot--${statusKind}`} aria-hidden="true" />
@@ -311,12 +307,8 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
           )}
         </div>
         <div className="gc-dbal__naira">
+          <Icon name="info" size={16} />
           {hidden ? 'Worth ₦••• after fees' : t.aboutNairaAfterFees.replace('{naira}', nairaStr)}
-          {onSeeCosts && (
-            <button type="button" className="gc-linkbtn gc-hit" onClick={onSeeCosts}>
-              See breakdown
-            </button>
-          )}
         </div>
         {/* Where you stand, under the balance (as on the phone), so a long message never covers the number */}
         <div className="gc-dbal__status">
@@ -366,11 +358,6 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
             <div className="gc-naira">
               {t.aboutNairaAfterFees.replace('{naira}', nairaStr)}
             </div>
-            {onSeeCosts && (
-              <button type="button" className="gc-linkbtn gc-hit gc-see" onClick={onSeeCosts}>
-                See breakdown
-              </button>
-            )}
           </div>
         </div>
         {/* One status row with a dot (no progress bar or percent badge: they repeated this and could contradict it) */}
