@@ -304,7 +304,7 @@ export const translations: Record<Language, Partial<Translations>> = {
     receipt: 'Receipt',
 
     // Step 8 keys
-    nairaDelivered: 'Your naira is in your bank',
+    nairaDelivered: 'Your naira has been sent to your bank',
     paidToYourBank: 'paid to your bank',
     viewTransactionReceipt: 'Receipt',
     doneButton: 'Done',

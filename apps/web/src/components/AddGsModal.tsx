@@ -127,6 +127,8 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
   const [agree, setAgree] = useState(false);
   /** "Remember my details on this device": off unless the customer ticks it, or they ticked it before */
   const [rememberIdBox, setRememberIdBox] = useState(false);
+  /** The customer changed the box themselves: only then does an unticked box remove what was saved earlier */
+  const rememberTouched = useRef(false);
   /** The date of birth and ID were filled in from this device */
   const [usedRemembered, setUsedRemembered] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -152,7 +154,8 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
         bank.setInstitutionCode(d.bank.institution);
         bank.setAccountIdentifier(d.bank.accountIdentifier);
       }
-      setRememberIdBox(true);
+      // Saved before the bank account was included: that was not agreed to, so the box starts unticked
+      setRememberIdBox(!!d.bank);
       setUsedRemembered(true);
     });
     return () => {
@@ -383,7 +386,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
       // Only after the order was accepted, so a mistyped ID is never remembered
       if (rememberAvailable) {
         if (rememberIdBox) void rememberId(wallet, { idType, idNumber, birthDate, bank: { institution: bank.institutionCode, accountIdentifier: bank.accountIdentifier } }, idStoreArg);
-        else if (usedRemembered) void forgetId(wallet, idStoreArg);
+        else if (usedRemembered && rememberTouched.current) void forgetId(wallet, idStoreArg);
       }
       setIdNumber('');
       setStage('waiting');
@@ -673,7 +676,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
               </div>
             )}
             <label className="gc-sm" style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-              <input type="checkbox" checked={rememberIdBox} onChange={(e) => setRememberIdBox(e.target.checked)} style={{ marginTop: 3 }} />
+              <input type="checkbox" checked={rememberIdBox} onChange={(e) => { rememberTouched.current = true; setRememberIdBox(e.target.checked); }} style={{ marginTop: 3 }} />
               <span>Remember my bank account, date of birth and {idType} on this device</span>
             </label>
             <div className="gc-sm" style={{ marginTop: 6 }}>

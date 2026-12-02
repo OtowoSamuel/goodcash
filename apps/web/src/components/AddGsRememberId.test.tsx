@@ -55,7 +55,8 @@ describe('Add G$: remember my details on this device', () => {
     await waitFor(() => expect(screen.getByLabelText('ID number')).toHaveValue('12345678901'));
     expect(screen.getByLabelText('Date of birth')).toHaveValue('1990-05-01');
     expect(screen.getByText('Filled in from this device.')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: /remember my bank account, date of birth and nin/i })).toBeChecked();
+    // saved before the bank account was included: not ticked until they agree to the new wording
+    expect(screen.getByRole('checkbox', { name: /remember my bank account, date of birth and nin/i })).not.toBeChecked();
 
     fireEvent.click(screen.getByRole('button', { name: 'Forget my details' }));
     await waitFor(() => expect(screen.getByLabelText('ID number')).toHaveValue(''));

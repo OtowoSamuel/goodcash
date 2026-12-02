@@ -42,7 +42,7 @@ describe('CashOutTracker Component', () => {
       expect(screen.getByText(/G\$ changed to dollars/i)).toBeInTheDocument();
       expect(screen.getByText(/Payment confirmed/i)).toBeInTheDocument();
       expect(screen.getByText(/Paying your bank/i)).toBeInTheDocument();
-      expect(screen.getByText("In your bank")).toBeInTheDocument();
+      expect(screen.getByText("Sent to your bank")).toBeInTheDocument();
     });
   });
 
@@ -157,7 +157,7 @@ describe('CashOutTracker Component', () => {
         />
       );
 
-      expect(screen.getByText('Your naira is in your bank')).toBeInTheDocument();
+      expect(screen.getByText('Your naira has been sent to your bank')).toBeInTheDocument();
       expect(screen.getByText(/Bank reference/i)).toBeInTheDocument();
       expect(screen.getByText('PAYCREST-TX-998877')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /^Done$/i })).toBeInTheDocument();
@@ -165,7 +165,7 @@ describe('CashOutTracker Component', () => {
   });
 
   describe('Done appears only on settled', () => {
-    it('does NOT show Done or "Your naira is in your bank" when status is initiated', () => {
+    it('does NOT show Done or "Your naira has been sent to your bank" when status is initiated', () => {
       render(
         <CashOutTracker
           {...baseProps}
@@ -176,11 +176,11 @@ describe('CashOutTracker Component', () => {
         />
       );
 
-      expect(screen.queryByText('Your naira is in your bank')).not.toBeInTheDocument();
+      expect(screen.queryByText('Your naira has been sent to your bank')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /^Done$/i })).not.toBeInTheDocument();
     });
 
-    it('does NOT show Done or "Your naira is in your bank" when status is depositing or pending', () => {
+    it('does NOT show Done or "Your naira has been sent to your bank" when status is depositing or pending', () => {
       render(
         <CashOutTracker
           {...baseProps}
@@ -191,11 +191,11 @@ describe('CashOutTracker Component', () => {
         />
       );
 
-      expect(screen.queryByText('Your naira is in your bank')).not.toBeInTheDocument();
+      expect(screen.queryByText('Your naira has been sent to your bank')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /^Done$/i })).not.toBeInTheDocument();
     });
 
-    it('DOES show Done and "Your naira is in your bank" when status is settled', () => {
+    it('DOES show Done and "Your naira has been sent to your bank" when status is settled', () => {
       render(
         <CashOutTracker
           {...baseProps}
@@ -207,7 +207,7 @@ describe('CashOutTracker Component', () => {
         />
       );
 
-      expect(screen.getByText('Your naira is in your bank')).toBeInTheDocument();
+      expect(screen.getByText('Your naira has been sent to your bank')).toBeInTheDocument();
       expect(screen.getByText('REF-BANK-12345')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /^Done$/i })).toBeInTheDocument();
     });

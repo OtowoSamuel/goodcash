@@ -552,7 +552,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
     { n: 1, label: 'G$ changed to dollars' },
     { n: 2, label: 'Payment confirmed' },
     { n: 3, label: 'Paying your bank' },
-    { n: 4, label: 'In your bank' },
+    { n: 4, label: 'Sent to your bank' },
   ];
   const stateText = { done: 'Done', current: 'In progress', wait: 'Waiting' } as const;
   const failureCard = 'gc-card gc-trk__alert';
@@ -607,7 +607,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
           {currentStep === 3 && !activeFailure && (
             <>
               <div className="gc-trk__note">
-                Usually a few minutes, sometimes up to 20.{waitedMinutes !== null && waitedMinutes >= 1 ? ` Waiting ${waitedMinutes} min so far.` : ''} The moment it lands we show it here, on Home and in History. You can leave this page.
+                Usually a few minutes, sometimes up to 20.{waitedMinutes !== null && waitedMinutes >= 1 ? ` Waiting ${waitedMinutes} min so far.` : ''} We show it here, on Home and in History when it is sent. You can leave this page.
               </div>
               <div className="gc-trk__actions">
                 <button type="button" onClick={() => void checkNow()} disabled={refreshing} className="gc-btn gc-hit" style={{ gap: 8 }}>
@@ -799,7 +799,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
           <span className="gc-trk__ok" aria-hidden="true">
             <svg width="38" height="38" viewBox="0 0 24 24"><path fill="currentColor" d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22ZM17.4571 9.45711L11 15.9142L6.79289 11.7071L8.20711 10.2929L11 13.0858L16.0429 8.04289L17.4571 9.45711Z" /></svg>
           </span>
-          <span className="gc-trk__paidlab">{t?.nairaDelivered || 'Your naira is in your bank'}</span>
+          <span className="gc-trk__paidlab">{t?.nairaDelivered || 'Your naira has been sent to your bank'}</span>
           <span className="gc-trk__paidamt gc-big--success">{nairaText ?? '—'}</span>
           {bankLine && <span className="gc-trk__sub">{bankLine}{accountHolderName ? `, ${accountHolderName}` : ''}</span>}
           <span className="gc-trk__tag gc-trk__tag--paid">Paid</span>
@@ -835,7 +835,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
             <div className="gc-row"><span>You gave</span><span>{amountGSwapped.toLocaleString()} G$</span></div>
           )}
           <div className="gc-row">
-            <span>{currentStep === 4 ? 'You received' : 'You’ll receive'}</span>
+            <span>{currentStep === 4 ? 'Amount sent' : 'You’ll receive'}</span>
             <span>{nairaText ?? '—'}</span>
           </div>
           {bankLine && <div className="gc-row"><span>Paid to</span><span>{bankLine}</span></div>}

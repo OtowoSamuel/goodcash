@@ -23,7 +23,7 @@ describe('CashOutTracker - Step 7 requirements', () => {
     expect(screen.getByText(/G\$ changed to dollars/i)).toBeInTheDocument();
     expect(screen.getByText(/Payment confirmed/i)).toBeInTheDocument();
     expect(screen.getByText(/Paying your bank/i)).toBeInTheDocument();
-    expect(screen.getByText("In your bank")).toBeInTheDocument();
+    expect(screen.getByText("Sent to your bank")).toBeInTheDocument();
   });
 
   it('shows step 1 as completed with checkmark', () => {
@@ -65,7 +65,7 @@ describe('CashOutTracker - Step 7 requirements', () => {
 
     render(<CashOutTracker {...baseProps} initialStep={4} initialOrder={mockOrder} />);
 
-    expect(screen.getByText(/Your naira is in your bank/i)).toBeInTheDocument();
+    expect(screen.getByText(/Your naira has been sent to your bank/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Done/i })).toBeInTheDocument();
   });
 
