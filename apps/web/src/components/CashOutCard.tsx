@@ -73,7 +73,9 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
     setConfirmed,
   } = useBankAccountVerification('NGN');
 
-  // Fetch NGN rate on mount
+  // Fetch the naira price on mount; while the payout partner has no price, check again every 60s
+  const [payoutPaused, setPayoutPaused] = useState(false);
+  const [rateTick, setRateTick] = useState(0);
   useEffect(() => {
     let isMounted = true;
 
@@ -81,17 +83,17 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
       .then((rate) => {
         if (isMounted) {
           setNgnPerUsdt(rate);
-          setRateError(null);
+          setPayoutPaused(false);
         }
       })
       .catch(() => {
         if (isMounted) {
           if (IS_DEMO_MODE) {
             setNgnPerUsdt(1452.6);
-            setRateError(null);
+            setPayoutPaused(false);
           } else {
             setNgnPerUsdt(null);
-            setRateError(t.rateUnavailableTryAgain);
+            setPayoutPaused(true);
           }
         }
       });
@@ -99,7 +101,12 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [t.rateUnavailableTryAgain]);
+  }, [rateTick]);
+  useEffect(() => {
+    if (!payoutPaused) return;
+    const id = setInterval(() => setRateTick((n) => n + 1), 60_000);
+    return () => clearInterval(id);
+  }, [payoutPaused]);
 
   // Update quote when input changes (live on-chain prices in production)
   useEffect(() => {
@@ -166,9 +173,9 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
   const minG = getMinimumCashOutG();
   const isBelowMinimum =
     !IS_DEMO_MODE && (!rate.minimumReached || (quote !== null && Number(quote.usdtOut) / 1e6 < MIN_NET_USDT_REQUIRED));
-  const isRateUnavailable = rate.rateUnavailable || Boolean(rateError);
+  const isRateUnavailable = payoutPaused || rate.rateUnavailable || Boolean(rateError);
   // Still working out the naira amount: the rate or the live price has not come back yet
-  const isCalculating = amountNumber > 0 && !rateError && (ngnPerUsdt === null || (LIVE_QUOTES && quote === null));
+  const isCalculating = amountNumber > 0 && !rateError && !payoutPaused && (ngnPerUsdt === null || (LIVE_QUOTES && quote === null));
   const isValidAmount = amountNumber > 0 && !isOverBalance && !isHighImpact && !isBelowMinimum && !isRateUnavailable;
 
   const isBankValid = institutionCode.trim().length > 0;
@@ -252,11 +259,18 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
           <span className="gc-pill gc-pill--mint">NGN</span>
         </div>
         <div className="gc-sm" style={{ marginTop: '2px' }}>{t.estimateFinalAmountNote}</div>
-        {rateError && (
+        {payoutPaused ? (
+          <div className="gc-sm" role="alert" style={{ marginTop: 8, padding: '10px 12px', borderRadius: 10, background: '#fff1bf', color: '#6b4e00' }}>
+            {t.payoutPricePaused}{' '}
+            <button type="button" className="gc-hit" onClick={() => setRateTick((n) => n + 1)} style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', fontWeight: 700, color: '#5b39a9', textDecoration: 'underline', cursor: 'pointer' }}>
+              {t.tryAgain}
+            </button>
+          </div>
+        ) : rateError ? (
           <div className="gc-sm" style={{ color: '#b91c1c', marginTop: '2px' }}>
             {rateError}
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* PRICE PROTECTION Card */}
@@ -286,9 +300,10 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
         <button
           type="button"
           onClick={() => (walletConnected ? setShowBankDetails(true) : onConnectWallet?.())}
-          className="gc-btn gc-hit w-full"
+          disabled={walletConnected && payoutPaused}
+          className={`gc-btn gc-hit w-full ${walletConnected && payoutPaused ? 'gc-btn--dis' : ''}`}
         >
-          {walletConnected ? 'Review' : 'Connect wallet to continue'}
+          {!walletConnected ? 'Connect wallet to continue' : payoutPaused ? 'Cash out is paused for now' : 'Review'}
         </button>
       )}
 
@@ -372,6 +387,8 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
         <div className="gc-sm" style={{ textAlign: 'center', color: '#b91c1c' }}>
           {!isBankDetailsValid
             ? 'Complete and confirm your bank details'
+            : payoutPaused
+            ? 'Cash out is paused for now'
             : isRateUnavailable
             ? t.rateUnavailableTryAgain
             : isOverBalance

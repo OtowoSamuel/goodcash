@@ -11,6 +11,9 @@ export interface MobileCashOutProps {
   ngnPerUsdt?: number | null;
   onClose: () => void;
   onReview: (amountG: number, nairaEstimate: number | null, usdtEstimate: number) => void;
+  /** The payout partner has no naira price right now: say cash out is paused and block Review */
+  payoutPaused?: boolean;
+  onRetryPrice?: () => void;
 }
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
@@ -24,6 +27,8 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
   ngnPerUsdt,
   onClose,
   onReview,
+  payoutPaused = false,
+  onRetryPrice,
 }) => {
   const [rawInput, setRawInput] = useState(import.meta.env.PROD ? '' : '1000');
 
@@ -89,7 +94,7 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
 
   const minG = getMinimumCashOutG();
   const belowMinimum = !IS_DEMO_MODE && amountG > 0 && amountG < minG;
-  const canReview = amountG > 0 && amountG <= maxG && !belowMinimum;
+  const canReview = amountG > 0 && amountG <= maxG && !belowMinimum && !payoutPaused;
 
   return (
     <div className="gc--mobile-shell fixed inset-0 bg-[#f5f4fd] z-40 overflow-y-auto">
@@ -154,17 +159,28 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
         </div>
         <div className="gc-row">
           <span className="gc-big">
-            {pricing ? 'Working it out…' : nairaEstimate !== null ? `₦${nairaEstimate.toLocaleString()}` : '₦—'}
+            {pricing && !payoutPaused ? 'Working it out…' : nairaEstimate !== null ? `₦${nairaEstimate.toLocaleString()}` : '₦—'}
           </span>
           <span className="gc-pill gc-pill--mint">
             NGN
           </span>
         </div>
+        {payoutPaused ? (
+          <div className="gc-sm mt-1" role="alert" style={{ padding: '10px 12px', borderRadius: 10, background: '#fff1bf', color: '#6b4e00' }}>
+            Cash out is paused for now. Our bank partner can't give today's naira price, so nothing can be sent. Your G$ is safe in your wallet. We'll keep checking.{' '}
+            {onRetryPrice && (
+              <button type="button" className="gc-hit" onClick={onRetryPrice} style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', fontWeight: 700, color: '#5b39a9', textDecoration: 'underline', cursor: 'pointer' }}>
+                Try again
+              </button>
+            )}
+          </div>
+        ) : (
         <div className="gc-sm mt-1 gc-cash__floor">
           {liveFailed && usdtEstimate === 0
             ? 'We could not get today\'s price. Check your connection and try again.'
             : 'The exact amount is fixed on the next screen, before you confirm.'}
         </div>
+        )}
       </div>
 
       {/* Number pad */}
@@ -191,7 +207,7 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
           className="gc-btn"
           style={{ background: canReview ? '#7145d2' : '#b9a6e6' }}
         >
-          Review
+          {payoutPaused ? 'Cash out is paused for now' : 'Review'}
         </button>
       </div>
     </div>

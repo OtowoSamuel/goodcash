@@ -316,13 +316,25 @@ export function App({
   const [okNotice, setOkNotice] = useState<string | null>(null);
   const [previewUsdt, setPreviewUsdt] = useState<number | null>(null);
   const [liveNgnRate, setLiveNgnRate] = useState<number | null>(null);
+  // True while the payout partner has no naira price: cash out shows "paused" instead of a made-up amount
+  const [ngnRateFailed, setNgnRateFailed] = useState(false);
+  const [ngnRateTick, setNgnRateTick] = useState(0);
   useEffect(() => {
     let alive = true;
     fetchPaycrestRate()
-      .then((r) => { if (alive) setLiveNgnRate(r); })
-      .catch(() => { if (alive && IS_DEMO_MODE) setLiveNgnRate(1452.6); });
+      .then((r) => { if (alive) { setLiveNgnRate(r); setNgnRateFailed(false); } })
+      .catch(() => {
+        if (!alive) return;
+        if (IS_DEMO_MODE) setLiveNgnRate(1452.6);
+        else setNgnRateFailed(true);
+      });
     return () => { alive = false; };
-  }, []);
+  }, [ngnRateTick]);
+  useEffect(() => {
+    if (!ngnRateFailed) return;
+    const id = setInterval(() => setNgnRateTick((n) => n + 1), 60_000);
+    return () => clearInterval(id);
+  }, [ngnRateFailed]);
 
   // Debug view toggle for mobile testing
   const [mobileView, setMobileView] = useState<
@@ -2034,7 +2046,9 @@ export function App({
         {mobileView === 'cashout' ? (
           <MobileCashOut
             balanceG={balanceG}
-            ngnPerUsdt={liveNgnRate ?? pendingQuote?.ngnPerUsdt ?? 1452.6}
+            ngnPerUsdt={liveNgnRate ?? (IS_DEMO_MODE ? 1452.6 : null)}
+            payoutPaused={!IS_DEMO_MODE && liveNgnRate === null && ngnRateFailed}
+            onRetryPrice={() => setNgnRateTick((n) => n + 1)}
             onClose={() => setMobileView('home')}
             onReview={async function review(amountG: number, nairaEstimate: number | null, usdtEstimate: number): Promise<void> {
               if (needsVerifying(() => void review(amountG, nairaEstimate, usdtEstimate), 'cashout')) return;

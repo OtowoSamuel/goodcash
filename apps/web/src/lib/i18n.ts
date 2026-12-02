@@ -117,6 +117,8 @@ export interface Translations {
   maxButton: string;
   reviewCashOut: string;
   rateUnavailableTryAgain: string;
+  payoutPricePaused: string;
+  tryAgain: string;
   estimateFinalAmountNote: string;
 
   // Step 4b keys (English-only; other languages fall back via getTranslations)
@@ -277,7 +279,9 @@ export const translations: Record<Language, Partial<Translations>> = {
     gAmountLabel: 'G$ amount',
     maxButton: 'MAX',
     reviewCashOut: 'Review cash out',
-    rateUnavailableTryAgain: 'Rate unavailable, try again',
+    rateUnavailableTryAgain: "We couldn't get today's price. Please try again in a moment.",
+    payoutPricePaused: "Cash out is paused for now. Our bank partner can't give today's naira price, so nothing can be sent. Your G$ is safe in your wallet. We'll keep checking.",
+    tryAgain: 'Try again',
     estimateFinalAmountNote: 'The exact amount is fixed when your order is created.',
     stepReview: 'Review',
     stepSwap: 'Convert',
