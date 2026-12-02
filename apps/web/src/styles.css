@@ -2249,3 +2249,14 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-dwelcome__card .gc-sand__devil { bottom: 15%; transform: scale(1.2); }
 .gc .gc-dbal .gc-sand__devil { bottom: 11%; transform: scale(0.8); }
 @media (min-width: 768px) { .gc .gc-dhome .gc-dbal .gc-sand__devil { bottom: 5%; transform: scale(0.75); } }
+
+/* Checkboxes, one rule everywhere: the 20px box sits level with the FIRST line of its words (22px lines, so the box
+   centre and the text centre match for one-line and multi-line labels alike), and the tick is a centred drawn icon */
+.gc label:has(> input[type='checkbox']) { display: flex !important; align-items: flex-start !important; gap: 10px !important; line-height: 22px; cursor: pointer; }
+.gc label:has(> input[type='checkbox']) > input[type='checkbox'] { margin: 1px 0 0 !important; width: 20px !important; height: 20px !important; }
+.gc input[type='checkbox']:checked { background: var(--gc-pu) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M9.9997 15.1709L19.1921 5.97852L20.6063 7.39273L9.9997 17.9993L3.63574 11.6354L5.04996 10.2212L9.9997 15.1709Z'/%3E%3C/svg%3E") center / 15px 15px no-repeat; border-color: var(--gc-pu); }
+.gc input[type='checkbox']:checked::after { content: none; }
+.gc input[type='checkbox']:focus-visible { outline: 3px solid #bcaef9; outline-offset: 2px; }
+
+/* "Email me" stays on one line beside the email box */
+.gc .gc-note .gc-pill.gc-hit { flex: none; white-space: nowrap; padding: 0 16px; min-height: 44px; display: inline-flex; align-items: center; }

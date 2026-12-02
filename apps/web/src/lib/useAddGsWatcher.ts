@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { startPolling } from './polling';
-import { fetchOnrampStatus, fetchSwapStatus, reportOnrampArrived, returnToCelo } from './addGs';
+import { fetchOnrampStatus, fetchSwapStatus, isOrderGone, reportOnrampArrived, returnToCelo } from './addGs';
 import { loadSavedAddGs, saveAddGs } from './addGsSaved';
 
 /**
@@ -70,7 +70,13 @@ export function useAddGsWatcher({ wallet, popupOpen, onReady, onArrived, interva
         } else if (o.stage === 'received' || o.stage === 'review') setPhase('received');
         else if (o.stage === 'expired' || o.stage === 'refund') setPhase('problem');
         else setPhase('waiting');
-      } catch {
+      } catch (e) {
+        // An order the server no longer knows is over: forget it, so Add G$ starts fresh instead of waiting forever
+        if (isOrderGone(e) && !s.swapRequestId) {
+          saveAddGs(null);
+          if (alive) setPhase(null);
+          return;
+        }
         // try again at the next check
       }
     };

@@ -7,6 +7,7 @@ import {
   createOnrampOrder,
   fetchOnrampQuote,
   fetchOnrampStatus,
+  isOrderGone,
   fetchSwapStatus,
   friendlyAddError,
   formatNaira,
@@ -132,6 +133,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
   const [usedRemembered, setUsedRemembered] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [stage, setStage] = useState<OnrampStage>('waiting');
   const [copied, setCopied] = useState<string | null>(null);
   const bank = useBankAccountVerification('NGN');
@@ -193,7 +195,17 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
         setStage(s.stage);
         if (s.stage === 'done') setStep('swap');
         else if ((s.stage === 'received' || s.stage === 'review') && step === 'pay') setStep('waiting');
-      } catch {
+      } catch (e) {
+        // The server no longer knows this order (kept 14 days): never sit on "Waiting for your payment" forever
+        if (live && isOrderGone(e)) {
+          save(null);
+          saved.current = null;
+          setOrder(null);
+          setStage('waiting');
+          setStep('amount');
+          setNotice('Your last top-up has ended, so you can start a new one.');
+          return;
+        }
         // keep trying
       }
     };
@@ -407,6 +419,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
   if (step === 'amount') {
     body = (
       <>
+        {notice && <div className="gc-note" role="status">{notice}</div>}
         <Field label="What do you want to add?">
           <div className="flex gap-2" role="group" aria-label="What do you want to add?">
             {(['g', 'celo'] as const).map((a) => (

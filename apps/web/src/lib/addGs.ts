@@ -63,6 +63,19 @@ export interface OnrampInput {
   refundAccount: { institution: string; accountIdentifier: string; accountName: string };
 }
 
+/** An error answer from the GoodCash server, with its HTTP status */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+/** The server no longer knows this top-up (orders are kept 14 days): the device should forget it and start fresh */
+export function isOrderGone(e: unknown): boolean {
+  return e instanceof ApiError && e.status === 404;
+}
+
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
@@ -78,7 +91,7 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     // The server says when it cannot tell whether the signature was taken: the caller must follow it, not retry
     if (data.uncertain && typeof data.requestId === 'string') throw new UncertainSwapError(data.requestId, data.error);
-    throw new Error(data.error || 'Something went wrong. Please try again.');
+    throw new ApiError(data.error || 'Something went wrong. Please try again.', res.status);
   }
   return data as T;
 }

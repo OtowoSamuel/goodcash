@@ -55,6 +55,14 @@ describe('Add G$ watcher (works with the pop-up closed)', () => {
     expect(loadSavedAddGs(WALLET)?.readyNotified).toBe(true);
   });
 
+  it('an order the server no longer knows (404) is forgotten, so Add G$ opens fresh instead of "Waiting for your payment"', async () => {
+    saveAddGs({ order: ORDER, wallet: WALLET, sent: true });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'Order not found' }), { status: 404 })));
+    const { result } = renderHook(() => useAddGsWatcher({ wallet: WALLET, popupOpen: false, onReady: vi.fn(), onArrived: vi.fn(), intervalMs: 20 }));
+    await waitFor(() => expect(loadSavedAddGs(WALLET)).toBeNull());
+    expect(result.current).toBeNull();
+  });
+
   it('when the swap finishes: clears the saved order, calls onArrived, and tells the server', async () => {
     saveAddGs({ order: ORDER, wallet: WALLET, swapRequestId: REQ });
     const posts = mockApi({ swap: 'success' });
@@ -77,5 +85,14 @@ describe('Add G$ watcher (works with the pop-up closed)', () => {
     await new Promise((r) => setTimeout(r, 60));
     expect(result.current).toBeNull();
     expect(posts).toHaveLength(0);
+  });
+});
+
+describe('an order the server no longer knows', () => {
+  it('is forgotten, so Add G$ starts fresh instead of waiting forever', async () => {
+    const { isOrderGone, ApiError } = await import('./addGs');
+    expect(isOrderGone(new ApiError('Order not found', 404))).toBe(true);
+    expect(isOrderGone(new ApiError('Server error', 500))).toBe(false);
+    expect(isOrderGone(new Error("We couldn't reach GoodCash."))).toBe(false);
   });
 });
