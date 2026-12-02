@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Icon } from './Icon';
 import { startPolling } from '../lib/polling';
 import { Modal } from './Modal';
 import { useBankAccountVerification } from '../lib/useOffRamp';
@@ -509,7 +510,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
               data-1p-ignore
               data-lpignore="true"
               // Dots drawn by the browser, not a password field: a password field makes Chrome offer to save the BVN
-              style={{ paddingRight: 72, WebkitTextSecurity: showId ? 'none' : 'disc' } as React.CSSProperties}
+              style={{ paddingRight: 52, WebkitTextSecurity: showId ? 'none' : 'disc' } as React.CSSProperties}
             />
             <button
               type="button"
@@ -517,9 +518,10 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
               onClick={() => setShowId((v) => !v)}
               aria-label={showId ? `Hide ${idType}` : `Show ${idType}`}
               aria-pressed={showId}
-              style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', minHeight: 44, minWidth: 56, padding: '0 10px', background: 'none', border: 0, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer' }}
+              style={{ position: 'absolute', right: 4, top: '50%', transform: 'translateY(-50%)', width: 44, height: 44, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: 0, borderRadius: 999, color: 'var(--gc-muted, #5c5670)', cursor: 'pointer' }}
             >
-              {showId ? 'Hide' : 'Show'}
+              {/* The same eye as the balance: open while the number shows, crossed out while it is hidden */}
+              <Icon name={showId ? 'eye' : 'eyeSlash'} size={20} />
             </button>
           </div>
         </Field>

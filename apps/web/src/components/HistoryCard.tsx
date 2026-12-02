@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import type { Language } from '../lib/i18n';
 import { getTranslations } from '../lib/i18n';
 import { ORDERS_API_BASE, formatNaira } from '../lib/rate';
+import { HIDDEN_AMOUNT, useHiddenBalance } from '../lib/hiddenBalance';
 import { HistoryDetailModal } from './HistoryDetailModal';
 
 export type OnrampStage = 'waiting' | 'received' | 'done' | 'expired' | 'refund' | 'review';
@@ -55,6 +56,11 @@ export function getHistoryNaira(item: SwapHistoryItem, ngnPerUsdt?: number | nul
 }
 
 const ASSET_LABEL: Record<'g' | 'celo', string> = { g: 'G$', celo: 'CELO' };
+
+/** The main line of a row while the balance is hidden: what it was, no amounts. */
+export function hiddenHistoryTitle(item: SwapHistoryItem): string {
+  return item.kind === 'onramp' ? `Added ${item.asset === 'celo' ? 'CELO' : 'G$'} · ₦${HIDDEN_AMOUNT}` : `Cash out · ${HIDDEN_AMOUNT} G$`;
+}
 
 /** The main line of a row: "1,000 G$ → ₦1,500" or "₦5,000 → 4,000 G$". */
 export function getHistoryTitle(item: SwapHistoryItem, ngnPerUsdt?: number | null): string {
@@ -153,6 +159,8 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
   const t = getTranslations(language);
   const [currentFilter, setCurrentFilter] = useState<FilterType>('all');
   const [openId, setOpenId] = React.useState<string | null>(null);
+  // The balance eye hides the amounts here too
+  const [hidden] = useHiddenBalance();
   const [orderStatuses, setOrderStatuses] = React.useState<
     Record<string, { status: string; paymentReference?: string | null }>
   >({});
@@ -254,7 +262,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
                 className="gc-card"
                 role="button"
                 tabIndex={0}
-                aria-label={onramp ? `Open details for ${getHistoryTitle(item, ngnPerUsdt)}` : `Open details for ${item.amountInG.toLocaleString()} G$ cash out`}
+                aria-label={hidden ? `Open details for ${hiddenHistoryTitle(item)}` : onramp ? `Open details for ${getHistoryTitle(item, ngnPerUsdt)}` : `Open details for ${item.amountInG.toLocaleString()} G$ cash out`}
                 style={{ cursor: 'pointer' }}
                 onClick={() => setOpenId(item.id)}
                 onKeyDown={(e) => {
@@ -268,11 +276,11 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
                 <div className="flex justify-between items-start gap-2">
                   <div>
                     <div className="gc-big gc-big--history text-[#1c1434]">
-                      {getHistoryTitle(item, ngnPerUsdt)}
+                      {hidden ? hiddenHistoryTitle(item) : getHistoryTitle(item, ngnPerUsdt)}
                     </div>
                     <div className="text-xs font-semibold text-[#666] mt-2">
                       {formatDisplayDate(item.timestamp)}
-                      {Number.isFinite(item.amountOutUsdt) && (!onramp || item.amountOutUsdt > 0) && ` · $${item.amountOutUsdt.toFixed(2)}`}
+                      {!hidden && Number.isFinite(item.amountOutUsdt) && (!onramp || item.amountOutUsdt > 0) && ` · $${item.amountOutUsdt.toFixed(2)}`}
                     </div>
                   </div>
                   <span

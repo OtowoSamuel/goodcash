@@ -8,40 +8,8 @@ import { SandDunes } from './SandDunes';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 import { timeUntil } from '../lib/claim';
+import { useHiddenBalance } from '../lib/hiddenBalance';
 
-// Hide balance: one choice for every balance on screen (phone and both desktop cards), remembered on this device
-const HIDE_KEY = 'goodcash_hide_balance';
-const HIDE_EVENT = 'goodcash-hide-balance';
-// Kept in memory too, so the choice holds (and stays in step across cards) when the browser refuses storage
-let hiddenInMemory = false;
-function readHidden(): boolean {
-  try {
-    const saved = localStorage.getItem(HIDE_KEY);
-    return saved === null ? hiddenInMemory : saved === '1';
-  } catch {
-    return hiddenInMemory;
-  }
-}
-function useHiddenBalance(): [boolean, () => void] {
-  const [hidden, setHidden] = useState(readHidden);
-  useEffect(() => {
-    const sync = () => setHidden(readHidden());
-    window.addEventListener(HIDE_EVENT, sync);
-    return () => window.removeEventListener(HIDE_EVENT, sync);
-  }, []);
-  const toggle = () => {
-    const next = !hidden;
-    hiddenInMemory = next;
-    setHidden(next);
-    try {
-      localStorage.setItem(HIDE_KEY, next ? '1' : '0');
-    } catch {
-      /* storage can be refused; the choice still holds until reload */
-    }
-    window.dispatchEvent(new Event(HIDE_EVENT));
-  };
-  return [hidden, toggle];
-}
 
 interface ReadinessCardProps {
   balanceG: number;

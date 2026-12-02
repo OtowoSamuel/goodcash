@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from './Icon';
+import { HIDDEN_AMOUNT, useHiddenBalance } from '../lib/hiddenBalance';
 import {
   getHistoryNaira,
   getHistoryStatusLabel,
@@ -27,6 +28,8 @@ function shortDate(ts: number): string {
 
 /** Desktop Home: the last few cash outs and top-ups, with the same Paid / Processing words as History. */
 export const RecentActivity: React.FC<RecentActivityProps> = ({ history, ngnPerUsdt = null, onSeeAll, limit = 5, title = 'Recent activity' }) => {
+  // The balance eye hides these amounts too
+  const [hidden] = useHiddenBalance();
   const items = history.filter(isListedInHistory).slice(0, limit);
   // The same live check History does, so a paid cash out never still says Processing here
   const live = useLiveOrderStatuses(items);
@@ -65,8 +68,8 @@ export const RecentActivity: React.FC<RecentActivityProps> = ({ history, ngnPerU
                   </span>
                 </span>
                 <span className="gc-recent__end">
-                  <span className="gc-recent__amount">{naira != null ? `₦${Math.round(naira).toLocaleString()}` : '—'}</span>
-                  {!isTopUp && item.amountInG > 0 && <span className="gc-recent__g">{item.amountInG.toLocaleString()} G$</span>}
+                  <span className="gc-recent__amount">{hidden ? `₦${HIDDEN_AMOUNT}` : naira != null ? `₦${Math.round(naira).toLocaleString()}` : '—'}</span>
+                  {!isTopUp && item.amountInG > 0 && <span className="gc-recent__g">{hidden ? HIDDEN_AMOUNT : item.amountInG.toLocaleString()} G$</span>}
                 </span>
               </li>
             );
