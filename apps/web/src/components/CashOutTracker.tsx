@@ -165,7 +165,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
         validUntil:
           initialOrder.validUntil ?? new Date(Date.now() + 15 * 60 * 1000).toISOString(),
         status: (initialOrder.status as OffRampStatus) ?? 'initiated',
-        paymentReference: initialOrder.paymentReference ?? `PAY-NGN-${txHash.slice(2, 8).toUpperCase()}`,
+        paymentReference: initialOrder.paymentReference ?? null,
       };
     }
     return {
@@ -182,7 +182,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
       transactionFee: '0.00',
       validUntil: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
       status: 'initiated',
-      paymentReference: `PAY-NGN-${txHash.slice(2, 8).toUpperCase()}`,
+      paymentReference: null,
     };
   });
 
@@ -541,7 +541,8 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
 
   const explorerUrl = `https://celo.blockscout.com/tx/${txHash}`;
   const orderId = localOrder.orderId;
-  const bankReference = localOrder.paymentReference || `PAY-NGN-${txHash.slice(2, 8).toUpperCase()}`;
+  // Only the partner's own reference is ever shown; with none, the row is left out.
+  const bankReference = localOrder.paymentReference || null;
 
   const stepState = (n: 1 | 2 | 3 | 4): 'done' | 'current' | 'wait' => {
     if (n === 1) return 'done';
@@ -840,8 +841,8 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
           </div>
           {bankLine && <div className="gc-row"><span>Paid to</span><span>{bankLine}</span></div>}
           {accountHolderName && <div className="gc-row"><span>Name</span><span>{accountHolderName}</span></div>}
-          {currentStep === 4 && (
-            <div className="gc-row"><span>Bank reference</span><span className="font-mono">{bankReference || 'PAY-NGN-' + txHash.slice(2, 8).toUpperCase()}</span></div>
+          {currentStep === 4 && bankReference && (
+            <div className="gc-row"><span>Bank reference</span><span className="font-mono">{bankReference}</span></div>
           )}
           <div className="gc-row">
             <span>Transaction</span>

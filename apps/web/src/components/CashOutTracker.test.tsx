@@ -164,6 +164,13 @@ describe('CashOutTracker Component', () => {
     });
   });
 
+  it('shows no bank reference when the partner sent none (never a made-up one)', () => {
+    render(<CashOutTracker {...baseProps} initialStep={4} initialOrder={{ orderId: 'ord-no-ref', status: 'settled', paymentReference: null }} />);
+    expect(screen.getByText('Your naira has been sent to your bank')).toBeInTheDocument();
+    expect(screen.queryByText(/Bank reference/i)).toBeNull();
+    expect(screen.queryByText(/PAY-NGN/)).toBeNull();
+  });
+
   describe('Done appears only on settled', () => {
     it('does NOT show Done or "Your naira has been sent to your bank" when status is initiated', () => {
       render(
