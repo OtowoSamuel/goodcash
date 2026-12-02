@@ -805,14 +805,15 @@ describe('coming back from GoodDollar face verification', () => {
 });
 
 describe('Welcome for first-time visitors', () => {
-  it('shows the sand welcome when nobody has connected here, and "Look around first" opens Home as before', () => {
+  it('shows the sand welcome when nobody has connected here, with no way into Home without signing in', () => {
     storageMock.clear();
     sessionStorage.clear();
     render(<App walletAddress={null} />);
     expect(screen.getAllByRole('heading', { name: /Your G\$,\s*now naira\./ }).length).toBeGreaterThanOrEqual(1);
     expect(screen.queryAllByText(/your balance/i)).toHaveLength(0);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Look around first' })[0]);
-    expect(screen.getAllByText(/your balance/i)[0]).toBeInTheDocument();
+    expect(screen.queryAllByRole('button', { name: /look around/i })).toHaveLength(0);
+    expect(screen.getAllByRole('button', { name: 'Use my wallet app' }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByRole('button', { name: 'Sign in with email or passkey' }).length).toBeGreaterThanOrEqual(1);
   });
 
   it('people who connected here before go straight to Home (their wallet reconnects by itself)', () => {
@@ -831,8 +832,7 @@ describe('Welcome for first-time visitors', () => {
     storageMock.setItem('goodcash_history', JSON.stringify([{ id: 'h1', kind: 'offramp', timestamp: Date.now(), amountInG: 7777, txHash: '0xabc', steps: { swapped: 'completed', sentToPartner: 'completed', paidInNaira: 'completed' } }]));
     render(<App walletAddress={null} />);
     expect(await screen.findAllByRole('heading', { name: /Your G\$,\s*now naira\./ }, { timeout: 4000 })).not.toHaveLength(0);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Look around first' })[0]);
-    expect(screen.getAllByText(/your balance/i)[0]).toBeInTheDocument();
+    expect(screen.queryAllByText(/your balance/i)).toHaveLength(0);
     expect(screen.queryByText(/7,777/)).toBeNull();
   });
 

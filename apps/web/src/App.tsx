@@ -138,22 +138,6 @@ export function App({
 }: AppProps = {}) {
   const [currentTab, setCurrentTab] = useState<'home' | 'cashout' | 'history' | 'offramp'>('home');
   const [language] = useState<Language>('en');
-  /** The visitor chose to browse Home without a wallet this session (skips the welcome) */
-  const [lookAround, setLookAround] = useState<boolean>(() => {
-    try {
-      return sessionStorage.getItem('goodcash_look_around') === '1';
-    } catch {
-      return false;
-    }
-  });
-  const lookAroundFirst = () => {
-    setLookAround(true);
-    try {
-      sessionStorage.setItem('goodcash_look_around', '1');
-    } catch {
-      /* private windows can refuse storage; the choice still holds until reload */
-    }
-  };
   const [walletAddress, setWalletAddress] = useState<string | null>(initialWalletAddress);
   /** The automatic reconnect after a reload has finished (found a wallet or not) */
   const [restoreDone, setRestoreDone] = useState(false);
@@ -782,10 +766,8 @@ export function App({
     setWalletSheetOpen(false);
     if (!isDemoMode) setBalanceG(0);
     // Signed out on purpose: next time this device shows the Welcome screen, not Home with the old wallet's history
-    setLookAround(false);
     try {
       localStorage.setItem(SIGNED_OUT_KEY, '1');
-      sessionStorage.removeItem('goodcash_look_around');
     } catch {
       /* storage can be refused; the Welcome still shows for this visit */
     }
@@ -1578,7 +1560,7 @@ export function App({
   const strip = addOpen ? null : <StatusStrip notice={statusNotice} />;
 
   // First visit with no wallet: the sand welcome. People who connected here before go straight to Home (their wallet
-  // reconnects by itself), and "Look around first" keeps the old way of browsing Home without a wallet.
+  // reconnects by itself). There is no way past the Welcome without connecting a wallet or signing in.
   let hadWalletHere = false;
   try {
     // A wallet that signed out here counts as new: they see the Welcome again
@@ -1589,11 +1571,10 @@ export function App({
   // History on this device belongs to its wallet: with no wallet connected, none of it is shown
   const shownHistory = walletAddress || isDemoMode ? history : [];
   // A wallet used here before gets a moment to reconnect by itself; if it does not, they see the Welcome
-  const showWelcome = !walletAddress && !isDemoMode && !lookAround && (!hadWalletHere || restoreDone);
+  const showWelcome = !walletAddress && !isDemoMode && (!hadWalletHere || restoreDone);
   const welcomeProps = {
     onWalletApp: () => void handleConnectWallet('wallet'),
     onEmail: () => void handleConnectWallet('magic'),
-    onLookAround: lookAroundFirst,
     connectMessage: walletMessage,
   };
 

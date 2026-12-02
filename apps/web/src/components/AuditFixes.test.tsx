@@ -33,7 +33,7 @@ describe('Money words say only what is true', () => {
   });
 
   it('Welcome states the 10% GoodDollar reserve cost, never a lone "1% fee"', () => {
-    render(<WelcomeScreen variant="desk" onWalletApp={vi.fn()} onEmail={vi.fn()} onLookAround={vi.fn()} />);
+    render(<WelcomeScreen variant="desk" onWalletApp={vi.fn()} onEmail={vi.fn()} />);
     expect(screen.getByText(/10% goes to the GoodDollar reserve/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/A 1% GoodCash fee/);
   });
@@ -49,7 +49,7 @@ describe('Welcome buttons each do their own thing', () => {
   it('"Use my wallet app" and "Sign in with email or passkey" call different handlers', () => {
     const onWalletApp = vi.fn();
     const onEmail = vi.fn();
-    render(<WelcomeScreen variant="phone" onWalletApp={onWalletApp} onEmail={onEmail} onLookAround={vi.fn()} />);
+    render(<WelcomeScreen variant="phone" onWalletApp={onWalletApp} onEmail={onEmail} />);
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with email or passkey' }));
     expect(onEmail).toHaveBeenCalledTimes(1);
     expect(onWalletApp).not.toHaveBeenCalled();
@@ -58,7 +58,7 @@ describe('Welcome buttons each do their own thing', () => {
   });
 
   it('shows why connecting could not start instead of a button that seems dead', () => {
-    render(<WelcomeScreen variant="phone" onWalletApp={vi.fn()} onEmail={vi.fn()} onLookAround={vi.fn()} connectMessage="Wallet connection is not set up in this build yet." />);
+    render(<WelcomeScreen variant="phone" onWalletApp={vi.fn()} onEmail={vi.fn()} connectMessage="Wallet connection is not set up in this build yet." />);
     expect(screen.getByRole('alert')).toHaveTextContent('not set up');
   });
 });

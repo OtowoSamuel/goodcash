@@ -12,8 +12,6 @@ interface WelcomeScreenProps {
   onEmail: () => void;
   /** Shown when connecting could not start (for example a build without wallet sign-in) */
   connectMessage?: string | null;
-  /** Shows Home as before, without connecting */
-  onLookAround: () => void;
 }
 
 const t = getTranslations('en');
@@ -31,7 +29,7 @@ const TILES: { title: string; text: string; icon: IconName }[] = [
 ];
 
 /** First visit, no wallet yet: the purple sand, what GoodCash does, and the ways in. */
-export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ variant, onWalletApp, onEmail, onLookAround, connectMessage }) => {
+export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ variant, onWalletApp, onEmail, connectMessage }) => {
   const note = connectMessage ? <p className="gc-welcome__note" role="alert">{connectMessage}</p> : null;
   if (variant === 'phone') {
     return (
@@ -46,7 +44,6 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ variant, onWalletA
             {note}
             <button type="button" className="gc-welcome__primary gc-hit" onClick={onWalletApp}>Use my wallet app</button>
             <button type="button" className="gc-welcome__secondary gc-hit" onClick={onEmail}>Sign in with email or passkey</button>
-            <button type="button" className="gc-welcome__look gc-hit" onClick={onLookAround}>Look around first</button>
           </div>
         </div>
       </section>
@@ -64,7 +61,6 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ variant, onWalletA
             <button type="button" className="gc-btn gc-btn--white gc-hit gc-dwelcome__btn" onClick={onEmail}>Sign in with email or passkey</button>
           </div>
           {note}
-          <button type="button" className="gc-linkbtn gc-hit gc-dwelcome__look" onClick={onLookAround}>Look around first</button>
         </div>
         <div className="gc-dwelcome__card">
           <SandDunes />
