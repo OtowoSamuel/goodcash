@@ -732,7 +732,8 @@ button {
 /* ── Responsive: show/hide ───────────────────────────────────── */
 .gc-desktop-only { display: none; }
 
-@media (min-width: 900px) {
+/* Same cut-off as the app's desktop layout (768px), so a desktop screen never shows the phone's top bar */
+@media (min-width: 768px) {
   .gc-mobile-only  { display: none; }
   .gc-desktop-only { display: flex; }
 }
@@ -1977,4 +1978,43 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 /* Learn tiles share the row evenly, whether there are 3 (no wallet yet) or 4 */
 @media (min-width: 1100px) {
   .gc .gc-dlearn .gc-tiles { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+}
+
+/* Desktop Welcome fits one screen at any window height: sizes follow the window, nothing scrolls */
+@media (min-width: 768px) {
+  .gc .gc-main.gc-main--rail:has(> .gc-dwelcome) { padding-top: clamp(14px, 4vh, 48px); padding-bottom: clamp(14px, 4vh, 48px); }
+  .gc .gc-dwelcome { gap: clamp(14px, 3.6vh, 40px); padding-top: 0; justify-content: center; }
+  .gc .gc-dwelcome__top { flex-wrap: nowrap; gap: clamp(24px, 4vw, 64px); }
+  .gc .gc-dwelcome__copy { flex: 1 1 50%; gap: clamp(8px, 1.8vh, 18px); }
+  .gc .gc-dwelcome__title { font-size: clamp(32px, min(5.2vw, 8.2vh), 72px); }
+  .gc .gc-dwelcome__text { max-width: 520px; font-size: clamp(15px, min(1.5vw, 2.5vh), 20px); }
+  .gc .gc-dwelcome__actions { padding-top: clamp(0px, 0.8vh, 8px); }
+  .gc .gc-btn.gc-dwelcome__btn { height: clamp(42px, 6.4vh, 56px); font-size: clamp(15px, 2.2vh, 17px); }
+  .gc .gc-dwelcome__card { flex: 1 1 50%; max-width: none; aspect-ratio: auto; height: clamp(150px, 40vh, 440px); }
+  .gc .gc-dwelcome__brand { font-size: clamp(26px, 5.2vh, 54px); }
+  .gc .gc-dwelcome__tile { gap: clamp(4px, 1.1vh, 12px); padding: clamp(10px, 2vh, 22px) clamp(14px, 1.6vw, 24px); }
+  .gc .gc-dwelcome__tile-title { font-size: clamp(15px, 2.3vh, 18px); }
+  .gc .gc-dwelcome__tile-text { font-size: clamp(13px, 1.9vh, 15px); }
+}
+/* Short windows: the tile icons go, the words stay */
+@media (min-width: 768px) and (max-height: 640px) {
+  .gc .gc-dwelcome__tile svg { display: none; }
+}
+
+/* Welcome on narrower desktop windows: the two buttons stay on one line, the three tiles stay in one row */
+@media (min-width: 768px) {
+  .gc .gc-dwelcome__copy { flex: 1 1 56%; }
+  .gc .gc-dwelcome__card { flex: 1 1 44%; }
+  .gc .gc-dwelcome__actions { flex-wrap: nowrap; gap: clamp(8px, 1vw, 12px); }
+  .gc .gc-btn.gc-dwelcome__btn { padding: 0 clamp(14px, 1.7vw, 26px); white-space: nowrap; }
+  .gc .gc-dwelcome__tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(8px, 1.2vw, 14px); }
+}
+@media (min-width: 768px) and (max-width: 1099px) {
+  .gc .gc-btn.gc-dwelcome__btn { font-size: 15px; }
+  .gc .gc-dwelcome__tile-text { font-size: 13px; }
+}
+/* Welcome sits in the middle of the window height on tall screens */
+@media (min-width: 768px) {
+  .gc .gc-main.gc-main--rail:has(> .gc-dwelcome) { align-items: stretch; flex: 1 1 auto; }
+  .gc .gc-dfoot { gap: 12px 24px; flex-wrap: wrap; }
 }
