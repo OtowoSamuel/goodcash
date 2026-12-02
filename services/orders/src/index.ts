@@ -593,7 +593,7 @@ async function sendPaidEmailIfRequested(orderId: string, env: Env): Promise<void
       body: JSON.stringify({
         from: env.RESEND_FROM || 'GoodCash <onboarding@resend.dev>',
         to: [email],
-        subject: naira ? `Your ${naira} is on its way to your bank` : 'Your naira is on its way to your bank',
+        subject: naira ? `Your ${naira} has been sent to your bank` : 'Your naira has been sent to your bank',
         html: paidEmailHtml(orderId, naira),
         text: [
           'Good news: your GoodCash cash out is complete.',
