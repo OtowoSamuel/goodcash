@@ -1,7 +1,7 @@
 /**
  * Wallets inside the widget. Three ways to get a wallet, in this order:
  *   1. the host page signs for us (games with embedded wallets): see bridge.ts, no wallet is connected here;
- *   2. a wallet the browser already has (window.ethereum, an in-app wallet like MiniPay);
+ *   2. a wallet the browser already has (window.ethereum, or a wallet app's own browser);
  *   3. Magic's Wallet Kit panel: MetaMask, WalletConnect (phones), Coinbase, Phantom, Rabby, and email login.
  *      It is loaded only when the customer asks for it, so the widget stays small.
  *
@@ -38,7 +38,7 @@ export function browserHasWallet(win: Window = window): boolean {
   if (eth) {
     // On a phone a bare window.ethereum is not a wallet we can connect to: only a wallet app's own browser sets a flag.
     const phone = /Android|iPhone|iPad|iPod|Mobile/i.test(win.navigator?.userAgent ?? '');
-    const known = ['isMetaMask', 'isCoinbaseWallet', 'isTrust', 'isTrustWallet', 'isPhantom', 'isRabby', 'isMiniPay', 'isOkxWallet', 'isOKExWallet'].some((k) => eth[k] === true);
+    const known = ['isMetaMask', 'isCoinbaseWallet', 'isTrust', 'isTrustWallet', 'isPhantom', 'isRabby', 'isOkxWallet', 'isOKExWallet'].some((k) => eth[k] === true);
     if (!phone || known) return true;
   }
   let found = false;
@@ -172,7 +172,7 @@ export async function restoreMagic(): Promise<ConnectedWallet | null> {
   }
 }
 
-/** A wallet the browser already has (extension, or an in-app wallet such as MiniPay). */
+/** A wallet the browser already has (extension, or a wallet app's own browser). */
 export function injectedProvider(): Eip1193Provider | null {
   const w = typeof window !== 'undefined' ? (window as unknown as { ethereum?: Eip1193Provider; okxwallet?: Eip1193Provider }) : undefined;
   // OKX Wallet always sets window.okxwallet; it only sometimes also sets window.ethereum

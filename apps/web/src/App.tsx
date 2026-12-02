@@ -42,8 +42,6 @@ import { fetchPaycrestRate, MIN_NET_USDT_REQUIRED, ORDERS_API_BASE, getMinimumCa
 import { getNetQuote, type QuoteResult } from './lib/quote';
 import { LIVE_QUOTES, getLiveNetQuote } from './lib/liveQuote';
 import { decodeCashOutEvent, emitAnalyticsEvent } from './lib/analytics';
-import { detectMiniPay } from './lib/mobile';
-import { MiniPayNotice } from './components/MiniPayNotice';
 import { executeRouterSwap, IS_DEMO_MODE, fetchGBalance, friendlySwapError, friendlyConnectError, disconnectInjectedWallet, hasInjectedWallet, fetchSwapForRecovery, sendUsdtDeposit, DepositPendingError, SwapPendingError, fetchUsdtBalance, subscribeWalletEvents, ONE_TAP_ENABLED, activeProviderKind, computeOneTapMinOut, executeOneTapCashOut, isOneTapRouterPaused, chooseCashOutFlow, getNetworkFeeInfo, SwapUncertainError, type NetworkFeeInfo } from './lib/router';
 import { findOneTapPayment, findRecentCashOut, fetchWalletHistoryFull, createPaycrestOrder, createOneTapOrder, linkOneTapSwap, fetchOrderDetails, fetchOrderStatus, fetchUnfinishedSwaps, fetchWalletHistory, paycrestOrderAmount, type OffRampOrder, type OneTapOrder } from './lib/useOffRamp';
 import { mergeServerHistory, isHiddenSwap } from './lib/historySync';
@@ -137,7 +135,6 @@ export function App({
 }: AppProps = {}) {
   const [currentTab, setCurrentTab] = useState<'home' | 'cashout' | 'history' | 'offramp'>('home');
   const [language] = useState<Language>('en');
-  const [miniPayBlocked, setMiniPayBlocked] = useState<boolean>(() => detectMiniPay());
   /** The visitor chose to browse Home without a wallet this session (skips the welcome) */
   const [lookAround, setLookAround] = useState<boolean>(() => {
     try {
@@ -399,16 +396,6 @@ export function App({
   }, [trackerData]);
 
   useEffect(() => {
-    setMiniPayBlocked(detectMiniPay());
-  }, []);
-
-  useEffect(() => {
-    if (miniPayBlocked && walletAddress) {
-      setWalletAddress(null);
-    }
-  }, [miniPayBlocked, walletAddress]);
-
-  useEffect(() => {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem('goodcash_balance_g', balanceG.toString());
       localStorage.setItem('goodcash_balance_updated_at', String(Date.now()));
@@ -453,7 +440,6 @@ export function App({
   const MagicConnect = React.useMemo(() => React.lazy(() => import('./components/MagicConnect')), []);
 
   const handleConnectWallet = async (start?: 'magic') => {
-    if (miniPayBlocked || detectMiniPay()) return;
     setMagicStart(start === 'magic' ? 'magic' : undefined);
     if (isDemoMode) {
       setWalletAddress('0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF');
@@ -1530,16 +1516,6 @@ export function App({
     }
   };
 
-  if (miniPayBlocked) {
-    return (
-      <div className="relative min-h-screen w-full bg-[#120e20] text-white flex flex-col items-center justify-center px-4 py-10 font-sans">
-        <div className="absolute inset-0 bg-gradient-to-b from-[#120e20] via-[#18122c] to-[#0e0a1a]" />
-        <div className="relative z-10 w-full max-w-2xl">
-          <MiniPayNotice language={language} />
-        </div>
-      </div>
-    );
-  }
 
   // One status strip per screen: the single most urgent thing. (Replaces the floating banners and the yellow box.)
   const unfinishedCashOut = !!walletAddress && ((pendingSwapResult && !pendingQuote && !trackerData && mobileView !== 'finish') ||
@@ -1570,7 +1546,7 @@ export function App({
   } catch {
     hadWalletHere = false;
   }
-  const showWelcome = !walletAddress && !isDemoMode && !lookAround && !hadWalletHere && !miniPayBlocked && !detectMiniPay();
+  const showWelcome = !walletAddress && !isDemoMode && !lookAround && !hadWalletHere;
   const welcomeProps = {
     onWalletApp: () => void handleConnectWallet(),
     onEmail: () => void handleConnectWallet('magic'),
@@ -1706,7 +1682,6 @@ export function App({
         onConnectWallet={handleConnectWallet}
         onDisconnectWallet={handleDisconnectWallet}
         language={language}
-        isMiniPayBlocked={miniPayBlocked}
         isDemoMode={isDemoMode}
       />
 

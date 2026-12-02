@@ -127,7 +127,7 @@ export function ConnectGate({ theme, intro, onConnected, onClose }: Props) {
             </button>
           )}
           {!injected && !MAGIC_ENABLED && !WALLETCONNECT_ENABLED && (
-            <p className="gcw-note">No wallet was found. Open cash out inside your wallet app's browser (for example MiniPay), or on a device with a wallet.</p>
+            <p className="gcw-note">No wallet was found. Open cash out inside your wallet app's browser, or on a device with a wallet.</p>
           )}
         </>
       )}

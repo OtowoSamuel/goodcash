@@ -10,7 +10,6 @@ export interface NavbarProps {
   onConnectWallet: () => void;
   onDisconnectWallet: () => void;
   language: Language;
-  isMiniPayBlocked?: boolean;
   isDemoMode?: boolean;
 }
 
@@ -21,7 +20,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   onConnectWallet,
   onDisconnectWallet,
   language,
-  isMiniPayBlocked = false,
   isDemoMode = false,
 }) => {
   const [walletMenuOpen, setWalletMenuOpen] = useState(false);
@@ -90,11 +88,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="gc-chip gc-hit"
               style={{ cursor: 'pointer' }}
             >
-              {isMiniPayBlocked
-                ? t.browserOnly
-                : walletAddress
-                ? `${shortenAddress(walletAddress)} ▾`
-                : t.connectWallet}
+              {walletAddress ? `${shortenAddress(walletAddress)} ▾` : t.connectWallet}
             </button>
 
             {walletMenuOpen && walletAddress && (
@@ -171,11 +165,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="gc-chip gc-hit"
               style={{ cursor: 'pointer' }}
             >
-              {isMiniPayBlocked
-                ? t.browserOnly
-                : walletAddress
-                ? `${shortenAddress(walletAddress)} ▾`
-                : t.connectWallet}
+              {walletAddress ? `${shortenAddress(walletAddress)} ▾` : t.connectWallet}
             </button>
 
             {walletMenuOpen && walletAddress && (

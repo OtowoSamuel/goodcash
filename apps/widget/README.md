@@ -9,7 +9,7 @@ In this order:
    `signTypedData` function) lets the partner's page sign the one USDC permit instead (`typed=1` in the address), so the
    connect step is skipped. The widget checks who answered and that the signature came from the named wallet, and
    `widget.js` only signs a USDC permit on Base from that wallet (`hostWalletProvider` in `src/bridge.ts`).
-2. **A wallet the browser already has** (a desktop extension, or a wallet app's own browser such as MiniPay or MetaMask's).
+2. **A wallet the browser already has** (a desktop extension, or a wallet app's own browser such as MetaMask's).
 3. **Magic's Wallet Kit panel**, loaded only when the customer asks: WalletConnect (phone wallet apps), Coinbase, and
    email login. In a browser with no wallet in it the panel lists only WalletConnect and Coinbase, because MetaMask,
    Phantom and Rabby are browser extensions and fail with "connector not found" on a phone.

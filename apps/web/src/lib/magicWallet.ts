@@ -39,7 +39,7 @@ export function browserHasWallet(win: Window = window): boolean {
     // On a phone, a bare window.ethereum (injected by some browsers or tools) is not a wallet we can connect to:
     // only a wallet app's own browser sets one of these flags.
     const phone = /Android|iPhone|iPad|iPod|Mobile/i.test(win.navigator?.userAgent ?? '');
-    const known = ['isMetaMask', 'isCoinbaseWallet', 'isTrust', 'isTrustWallet', 'isPhantom', 'isRabby', 'isMiniPay', 'isOkxWallet', 'isOKExWallet'].some((k) => eth[k] === true);
+    const known = ['isMetaMask', 'isCoinbaseWallet', 'isTrust', 'isTrustWallet', 'isPhantom', 'isRabby', 'isOkxWallet', 'isOKExWallet'].some((k) => eth[k] === true);
     if (!phone || known) return true;
   }
   let found = false;

@@ -36,7 +36,6 @@ export interface Translations {
   connectWallet: string;
   connectedWallet: string;
   disconnect: string;
-  browserOnly: string;
   howItWorks: string;
   howItWorksStep1: string;
   howItWorksStep2: string;
@@ -152,9 +151,6 @@ export interface Translations {
   doneButton: string;
 
   // Step 10 keys (English-only; other languages fall back via getTranslations)
-  miniPayBlockedTitle: string;
-  miniPayBlockedBody1: string;
-  miniPayBlockedBody2: string;
   copyGoodCashLink: string;
   linkCopied: string;
   openInBrowser: string;
@@ -204,7 +200,6 @@ export const translations: Record<Language, Partial<Translations>> = {
     connectWallet: 'Connect wallet',
     connectedWallet: 'Connected wallet',
     disconnect: 'Disconnect',
-    browserOnly: 'Browser only',
     howItWorks: 'How it works',
     howItWorksStep1: 'Convert your G$ to dollars on Celo.',
     howItWorksStep2: 'We send it to a payout partner.',
@@ -314,9 +309,6 @@ export const translations: Record<Language, Partial<Translations>> = {
     noMatchingTransactions: 'No transactions match this filter.',
 
     // Step 10 keys (English-only; other languages fall back via getTranslations)
-    miniPayBlockedTitle: 'MiniPay does not support G$',
-    miniPayBlockedBody1: 'GoodCash needs a wallet that can hold G$ and complete the claim flow. MiniPay does not support G$ and cannot be used for this product.',
-    miniPayBlockedBody2: 'We do not connect the MiniPay wallet, do not show your address, and we do not run any claim or swap flow inside MiniPay.',
     copyGoodCashLink: 'Copy GoodCash link',
     linkCopied: 'Link copied',
     openInBrowser: 'Open in browser',

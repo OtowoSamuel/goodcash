@@ -358,7 +358,7 @@ export async function executeRouterSwap(args: ExecuteSwapArgs): Promise<SwapExec
     throw new Error('Cash out is paused right now. Nothing was sent. Please try again later.');
   }
 
-  // Real flow requires an Ethereum provider (e.g. MiniPay, MetaMask, Valora)
+  // Real flow requires an Ethereum provider (e.g. MetaMask, Valora)
   const injected = getEthereum();
   if (!injected) {
     throw new Error('No Celo wallet detected. Please connect a wallet first.');
