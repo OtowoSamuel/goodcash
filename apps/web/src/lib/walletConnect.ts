@@ -5,6 +5,7 @@ type WcProvider = {
   connect: () => Promise<void>;
   disconnect: () => Promise<void>;
   on: (event: string, cb: (...args: unknown[]) => void) => void;
+  removeListener?: (event: string, cb: (...args: unknown[]) => void) => void;
   request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
   session?: unknown;
 };
@@ -48,15 +49,32 @@ async function init(): Promise<WcProvider> {
   return provider;
 }
 
-/** Open the WalletConnect wallet picker (QR on desktop, wallet apps on phones). */
-export async function connectWithWalletConnect(onDisconnect?: () => void): Promise<string> {
+/** GoodWallet (GoodDollar's own wallet) is not in WalletConnect's app list. It opens its WalletConnect screen from
+ *  any link that carries the connection code (see GoodDAPP AppSwitch: it matches `wc:` in the link), so one tap
+ *  fills the code in for the person instead of making them scan or paste it. */
+export const GOODWALLET_URL = 'https://wallet.gooddollar.org';
+export function goodWalletLink(wcUri: string): string {
+  return `${GOODWALLET_URL}/?uri=${encodeURIComponent(wcUri)}`;
+}
+
+/** Open the WalletConnect wallet picker (QR on desktop, wallet apps on phones).
+ *  `onUri` receives the connection code as soon as it exists (used to open GoodWallet with it). */
+export async function connectWithWalletConnect(onDisconnect?: () => void, onUri?: (uri: string) => void): Promise<string> {
   if (!WALLETCONNECT_ENABLED) throw new Error('WalletConnect is not set up yet.');
   const p = await init();
   p.on('disconnect', () => {
     setActiveProvider(null);
     onDisconnect?.();
   });
-  if (!p.accounts?.length) await p.connect();
+  const uriListener = (uri: unknown) => {
+    if (typeof uri === 'string' && uri.startsWith('wc:')) onUri?.(uri);
+  };
+  if (onUri) p.on('display_uri', uriListener);
+  try {
+    if (!p.accounts?.length) await p.connect();
+  } finally {
+    if (onUri) p.removeListener?.('display_uri', uriListener);
+  }
   const account = p.accounts?.[0];
   if (!account) throw new Error('No account returned by the wallet.');
   setActiveProvider(p);

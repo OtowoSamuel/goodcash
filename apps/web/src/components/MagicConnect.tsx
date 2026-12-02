@@ -3,7 +3,7 @@ import { MagicWidget } from '@magic-ext/wallet-kit';
 import { getMagic, browserHasWallet, walletsForBrowser, type MagicLoginResult } from '../lib/magicWallet';
 import { Modal } from './Modal';
 import '../magicTheme.css';
-import { connectWithWalletConnect, WALLETCONNECT_ENABLED } from '../lib/walletConnect';
+import { connectWithWalletConnect, goodWalletLink, WALLETCONNECT_ENABLED } from '../lib/walletConnect';
 import { connectOkx, isPhoneBrowser, okxAppLink, okxProvider } from '../lib/okxWallet';
 
 interface Props {
@@ -39,6 +39,36 @@ export default function MagicConnect({ onConnected, onError, onClose, onWalletAp
     try {
       onWalletApp(await connectWithWalletConnect());
     } catch (e) {
+      onError(e);
+    }
+  };
+
+  // GoodWallet: open it in a new tab right away (inside the tap, so the browser allows it), then send it to
+  // GoodWallet's WalletConnect screen with our connection code. The person approves there and comes back here.
+  const useGoodWallet = async () => {
+    if (busy) return;
+    setBusy(true);
+    let tab: Window | null = null;
+    try {
+      tab = window.open('', '_blank');
+    } catch {
+      tab = null;
+    }
+    try {
+      onWalletApp(
+        await connectWithWalletConnect(undefined, (uri) => {
+          const link = goodWalletLink(uri);
+          if (tab && !tab.closed) tab.location.href = link;
+          else window.open(link, '_blank');
+        })
+      );
+    } catch (e) {
+      try {
+        tab?.close();
+      } catch {
+        /* already closed */
+      }
+      setBusy(false);
       onError(e);
     }
   };
@@ -88,6 +118,11 @@ export default function MagicConnect({ onConnected, onError, onClose, onWalletAp
         {WALLETCONNECT_ENABLED && (
           <button type="button" className={hasOkx ? 'gc-btn gc-btn--white' : 'gc-btn'} disabled={busy} onClick={useWalletApp}>
             {busy ? 'Opening your wallet…' : 'Use my wallet app'}
+          </button>
+        )}
+        {WALLETCONNECT_ENABLED && (
+          <button type="button" className="gc-btn gc-btn--white" disabled={busy} onClick={useGoodWallet}>
+            {busy ? 'Opening your wallet…' : 'GoodWallet'}
           </button>
         )}
         {!hasOkx && !browserHasWallet() && isPhoneBrowser() && (

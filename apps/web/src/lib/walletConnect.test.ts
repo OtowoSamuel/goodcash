@@ -11,3 +11,15 @@ describe('wallet app connection', () => {
     expect(o.rpcMap[42220]).toBe('https://forno.celo.org');
   });
 });
+
+import { goodWalletLink } from './walletConnect';
+
+describe('GoodWallet link', () => {
+  it('carries the WalletConnect code so GoodWallet opens its connect screen with it', () => {
+    const wc = 'wc:7f6e@2?relay-protocol=irn&symKey=abc123';
+    const link = goodWalletLink(wc);
+    expect(link.startsWith('https://wallet.gooddollar.org/?uri=')).toBe(true);
+    // GoodWallet decodes the link and looks for wc:<topic>@<version> (GoodDAPP AppSwitch)
+    expect(decodeURIComponent(link).match(/wc:[\w\d]+@?\d+.*/)?.[0]).toBe(wc);
+  });
+});
