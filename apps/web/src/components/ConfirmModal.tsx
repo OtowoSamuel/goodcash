@@ -116,7 +116,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
     <button
       type="button"
       onClick={onFinish}
-      className="w-full py-3.5 text-lg font-bold bg-[#7145d2] text-white border-2 border-[#e1ddfe] rounded-xl shadow-[4px_4px_0px_#111] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_#111] transition-all"
+      className="w-full py-3.5 text-lg font-bold bg-[#7145d2] text-white border-2 border-[#e1ddfe] rounded-xl transition-all"
     >
       {result.settled ? (t.doneButton || 'Done') : result.paid ? 'Track payout' : 'Continue'}
     </button>
@@ -127,7 +127,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
       type="button"
       disabled={isExpired || isSwapping || hasConfirmedSwap || feeShort}
       onClick={handleExecute}
-      className="w-full py-3.5 text-lg font-bold bg-[#7145d2] text-white border-2 border-[#e1ddfe] rounded-xl shadow-[4px_4px_0px_#111] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_#111] active:translate-x-1 active:translate-y-1 active:shadow-none transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+      className="w-full py-3.5 text-lg font-bold bg-[#7145d2] text-white border-2 border-[#e1ddfe] rounded-xl active:translate-x-1 active:translate-y-1 active:shadow-none transition-all disabled:opacity-50 disabled:cursor-not-allowed"
     >
       {isSwapping
         ? t.confirming || 'Confirming...'
@@ -151,19 +151,19 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
       <StepBar steps={CASH_OUT_STEPS} at={stepAt} />
         {result ? (
           <>
-            <div className="bg-[#d9f9e8] border-2 border-[#e1ddfe] rounded-2xl p-5 shadow-[4px_4px_0px_#111] mb-4 text-center">
-              <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#e1ddfe] bg-white text-2xl font-black shadow-[3px_3px_0px_#111]">✓</div>
-              <div className="text-xs font-bold uppercase tracking-wider">
+            <div className="bg-[#d9f9e8] border-2 border-[#e1ddfe] rounded-2xl p-5 mb-4 text-center">
+              <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#e1ddfe] bg-white text-2xl font-black">✓</div>
+              <div className="text-sm font-semibold">
                 {result.settled ? 'Cash out complete' : result.paid ? 'Payment sent' : 'One more step'}
               </div>
               <div className="mt-1 text-4xl font-black">
                 {result.settled ? (t.nairaDelivered || 'Naira Delivered!') : result.paid ? 'Processing' : result.nairaText}
               </div>
               <div className="mt-1 text-sm font-semibold">
-                {result.settled ? `${result.nairaText} ${t.paidToYourBank || 'paid to your bank'}` : result.paid ? `${result.nairaText} is on its way to your bank` : 'Confirm the payment in your wallet to finish'}
+                {result.settled ? `${result.nairaText} ${t.paidToYourBank || 'paid to your bank'}` : result.paid ? `${result.nairaText} is being paid to your bank` : 'Confirm the payment in your wallet to finish'}
               </div>
             </div>
-            <div className="bg-white border-2 border-[#e1ddfe] rounded-2xl p-4 shadow-[4px_4px_0px_#111] mb-4">
+            <div className="bg-white border-2 border-[#e1ddfe] rounded-2xl p-4 mb-4">
               <div className="flex items-center justify-between py-2.5 border-b-2 border-dashed border-gray-300">
                 <span className="font-medium text-[#1c1434]">{t.gAmountLabel || 'G$ amount'}</span>
                 <span className="font-bold text-[#1c1434]">{amountG.toLocaleString(undefined, { maximumFractionDigits: 2 })} G$</span>
@@ -177,7 +177,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
         ) : (
           <>
         {/* Details Panel */}
-        <div className="bg-white border-2 border-[#e1ddfe] rounded-2xl p-4 shadow-[4px_4px_0px_#111] mb-4">
+        <div className="bg-white border-2 border-[#e1ddfe] rounded-2xl p-4 mb-4">
           <div className="flex items-center justify-between py-2.5 border-b-2 border-dashed border-gray-300">
             <span className="font-medium text-[#1c1434]">{t.gAmountLabel || 'G$ amount'}</span>
             <span className="font-bold text-[#1c1434]">
@@ -234,13 +234,13 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
         )}
 
         {feeShort && !hasConfirmedSwap && (
-          <div className="mb-4 bg-[#fff3c4] text-[#1c1434] border-2 border-[#e1ddfe] p-3 rounded-xl font-bold shadow-[2px_2px_0px_#111]" role="alert">
+          <div className="mb-4 bg-[#fff3c4] text-[#1c1434] border-2 border-[#e1ddfe] p-3 rounded-xl font-bold" role="alert">
             You can't send this yet. {networkFeeMessage(networkFee, ngnPerUsdt)}
           </div>
         )}
 
         {errorMessage && (
-          <div className="mb-4 bg-[#ff6b6b] text-white border-2 border-[#e1ddfe] p-3 rounded-xl font-bold shadow-[2px_2px_0px_#111] break-words" style={{ overflowWrap: "anywhere" }}>
+          <div className="mb-4 bg-[#ff6b6b] text-white border-2 border-[#e1ddfe] p-3 rounded-xl font-bold break-words" style={{ overflowWrap: "anywhere" }}>
             <span className="font-black">{hasConfirmedSwap ? 'Almost there' : /couldn't confirm/i.test(errorMessage) ? 'Please check' : 'Not sent'}: </span>
             {errorMessage}
           </div>
@@ -259,7 +259,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
               }
             }}
             disabled={isSwapping}
-            className="mb-3 w-full bg-[#fff1bf] border-2 border-[#e1ddfe] rounded-xl py-3 font-bold text-[#1c1434] shadow-[2px_2px_0px_#111] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all disabled:opacity-50"
+            className="mb-3 w-full bg-[#fff1bf] border-2 border-[#e1ddfe] rounded-xl py-3 font-bold text-[#1c1434] transition-all disabled:opacity-50"
           >
             {isSwapping ? t.retryingPayout || 'Retrying payout…' : t.retryPayout || 'Retry payout'}
           </button>
@@ -269,7 +269,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           <button
             type="button"
             onClick={onRefresh}
-            className="mb-3 w-full bg-white border-2 border-[#e1ddfe] rounded-xl py-3 font-bold text-[#1c1434] shadow-[2px_2px_0px_#111] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all"
+            className="mb-3 w-full bg-white border-2 border-[#e1ddfe] rounded-xl py-3 font-bold text-[#1c1434] transition-all"
           >
             {t.refreshQuote || 'Refresh quote'}
           </button>

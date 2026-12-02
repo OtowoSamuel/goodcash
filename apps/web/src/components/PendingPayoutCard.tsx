@@ -55,23 +55,23 @@ export const PendingPayoutCard: React.FC<PendingPayoutCardProps> = ({
   };
 
   return (
-    <div className="w-full rounded-3xl border-4 border-[#e1ddfe] bg-white p-6 shadow-[8px_8px_0px_#111]">
+    <div className="w-full rounded-3xl border-4 border-[#e1ddfe] bg-white p-6">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[11px] font-black uppercase tracking-[0.14em] text-[#1c1434]">Swap confirmed</p>
+          <p className="text-sm font-semibold text-[#5c5670]">Almost done</p>
           <h2 className="mt-1 text-2xl font-black text-[#1c1434]">Finish your payout</h2>
         </div>
-        <span className="rounded-full border-2 border-[#e1ddfe] bg-[#63f2b4] px-3 py-1 text-[11px] font-black uppercase text-[#1c1434]">
+        <span className="rounded-full border-2 border-[#e1ddfe] bg-[#d9f9e8] px-3 py-1 text-[13px] font-semibold text-[#0b6b3f]">
           ${usdtReceived.toFixed(2)}
         </span>
       </div>
 
       <p className="mt-3 text-sm font-bold text-[#1c1434]">
-        Your G$ was already swapped. Re-enter your bank details to create the payout order. These details are used
-        for this request only and are never stored.
+        Your G$ was changed to dollars, and they are safe in your wallet. The payment to your bank has not started
+        yet. Enter your bank details again to finish. They are used for this payment only and are never stored.
       </p>
 
-      <div className="mt-4 rounded-2xl border-2 border-[#e1ddfe] bg-white p-4 shadow-[4px_4px_0px_#111]">
+      <div className="mt-4 rounded-2xl border-2 border-[#e1ddfe] bg-white p-4">
         <div className="flex items-center justify-between gap-3 border-b-2 border-dashed border-gray-300 pb-3 text-sm font-bold text-[#1c1434]">
           <span className="flex-none">Bank</span>
           <div style={{ flex: '1 1 0', minWidth: 0 }}>
@@ -80,7 +80,7 @@ export const PendingPayoutCard: React.FC<PendingPayoutCardProps> = ({
         </div>
 
         <div className="mt-3 space-y-2">
-          <label className="block text-[11px] font-black uppercase tracking-[0.12em] text-[#1c1434]">Account number</label>
+          <label className="block text-[11px] font-semibold text-[#1c1434]">Account number</label>
           <input
             type="text"
             inputMode="numeric"
@@ -88,15 +88,15 @@ export const PendingPayoutCard: React.FC<PendingPayoutCardProps> = ({
             value={accountIdentifier}
             onChange={(e) => setAccountIdentifier(e.target.value)}
             placeholder="Enter 10 digits"
-            className="w-full rounded-xl border-2 border-[#e1ddfe] bg-white px-4 py-3 text-base font-bold text-[#1c1434] shadow-[2px_2px_0px_#111] outline-none placeholder:text-gray-400"
+            className="w-full rounded-xl border-2 border-[#e1ddfe] bg-white px-4 py-3 text-base font-bold text-[#1c1434] outline-none placeholder:text-gray-400"
           />
         </div>
 
         <div className="mt-3 space-y-2">
-          <label className="block text-[11px] font-black uppercase tracking-[0.12em] text-[#1c1434]">Account name</label>
+          <label className="block text-[11px] font-semibold text-[#1c1434]">Account name</label>
           <div
             aria-live="polite"
-            className="min-h-[48px] rounded-xl border-2 border-[#e1ddfe] bg-white px-4 py-3 text-base font-bold text-[#1c1434] shadow-[2px_2px_0px_#111]"
+            className="min-h-[48px] rounded-xl border-2 border-[#e1ddfe] bg-white px-4 py-3 text-base font-bold text-[#1c1434]"
           >
             {verificationStatus === 'loading' && <span className="text-gray-500">Checking your account…</span>}
             {verificationStatus === 'idle' && <span className="text-gray-500">Enter a 10-digit account number</span>}
@@ -119,21 +119,21 @@ export const PendingPayoutCard: React.FC<PendingPayoutCardProps> = ({
       </div>
 
       {errorMessage && (
-        <div className="mt-3 rounded-xl border-2 border-[#e1ddfe] bg-[#ff6b6b] p-3.5 text-xs font-bold text-white shadow-[3px_3px_0px_#111]">
-          <span className="font-black">Payout failed: </span>
+        <div className="mt-3 rounded-xl border-2 border-[#e1ddfe] bg-[#ff6b6b] p-3.5 text-xs font-bold text-white">
+          <span className="font-black">That did not go through: </span>
           {errorMessage}
         </div>
       )}
 
-      <p className="mt-3 break-all text-[11px] font-bold text-gray-500">Swap tx: {txHash}</p>
+      <p className="mt-3 break-all text-[11px] font-bold text-gray-500">Transaction: {txHash}</p>
 
       <button
         type="button"
         onClick={handleRetry}
         disabled={!canRetry || isRetrying}
-        className={`mt-4 w-full rounded-2xl border-2 border-[#e1ddfe] px-4 py-3.5 text-base font-black shadow-[4px_4px_0px_#111] transition ${
+        className={`mt-4 w-full rounded-2xl border-2 border-[#e1ddfe] px-4 py-3.5 text-base font-black transition ${
           canRetry && !isRetrying
-            ? 'bg-[#7145d2] text-white hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_#111]'
+            ? 'bg-[#7145d2] text-white'
             : 'cursor-not-allowed bg-gray-200 text-gray-400'
         }`}
       >
@@ -144,7 +144,7 @@ export const PendingPayoutCard: React.FC<PendingPayoutCardProps> = ({
       {onCancel && (
         <button
           onClick={() => {
-            if (window.confirm('This clears the reminder. Your funds stay safe in your wallet, and you can finish the payout later with the swap transaction hash. Continue?')) onCancel();
+            if (window.confirm('This clears the reminder. Your money stays safe in your wallet, and you can finish this payment later with the transaction number. Continue?')) onCancel();
           }}
           type="button"
           className="text-sm font-bold text-gray-600 hover:text-[#1c1434] underline block mx-auto mt-4 text-center cursor-pointer"
@@ -154,7 +154,7 @@ export const PendingPayoutCard: React.FC<PendingPayoutCardProps> = ({
       )}
       {onCancel && (
         <p className="mt-2 text-center text-[11px] font-semibold text-gray-600">
-          Cancelling only clears this reminder. Your funds stay safe in your wallet.
+          Cancelling only clears this reminder. Your money stays safe in your wallet.
         </p>
       )}
     </div>
