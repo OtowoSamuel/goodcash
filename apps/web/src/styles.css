@@ -2218,3 +2218,13 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-chip { display: inline-flex; align-items: center; gap: 8px; }
 .gc .gc-chip__avatar { width: 26px; height: 26px; margin-left: -6px; border-radius: 999px; background: var(--gc-pill-default); display: inline-flex; align-items: center; justify-content: center; }
 .gc .gc-phero__wallet svg { flex: none; }
+
+/* Worth and status pills on the desktop balance: icon close to its words, even breathing room on both sides.
+   The icon side gets a little less padding because the icon's own shape already leaves space. */
+.gc .gc-dhome .gc-dbal__naira { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 6px 14px 6px 10px; line-height: 1.3; white-space: nowrap; }
+.gc .gc-dhome .gc-dbal__naira svg { width: 16px; height: 16px; }
+.gc .gc-dbal__status { gap: 8px; padding: 6px 14px 6px 12px; line-height: 1.3; }
+@media (max-width: 1099px) { .gc .gc-dhome .gc-dbal__naira { white-space: normal; } }
+/* "Your balance" and its eye: the icon sits right after the words (its 30px button still gives the tap room) */
+.gc .gc-dbal__lab { gap: 2px; }
+.gc .gc-dbal__lab .gc-dbal__eye { margin-left: 0; }
