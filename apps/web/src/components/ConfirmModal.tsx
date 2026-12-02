@@ -158,7 +158,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
                 {result.settled ? 'Cash out complete' : result.paid ? 'Payment sent' : 'One more step'}
               </div>
               <div className="mt-1 text-4xl font-black">
-                {result.settled ? (t.nairaDelivered || 'Naira Delivered!') : result.paid ? 'Processing' : result.nairaText}
+                {result.settled ? (t.nairaDelivered || 'Your naira has been sent to your bank') : result.paid ? 'Processing' : result.nairaText}
               </div>
               <div className="mt-1 text-sm font-semibold">
                 {result.settled ? `${result.nairaText} ${t.paidToYourBank || 'paid to your bank'}` : result.paid ? `${result.nairaText} is being paid to your bank` : 'Confirm the payment in your wallet to finish'}
@@ -177,71 +177,48 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           </>
         ) : (
           <>
-        {/* Details Panel */}
-        <div className="bg-white border-2 border-[#e1ddfe] rounded-2xl p-4 mb-4">
-          <div className="flex items-center justify-between py-2.5 border-b-2 border-dashed border-gray-300">
-            <span className="font-medium text-[#1c1434]">{t.gAmountLabel || 'G$ amount'}</span>
-            <span className="font-bold text-[#1c1434]">
-              {amountG.toLocaleString(undefined, { maximumFractionDigits: 2 })} G$
-            </span>
+        {/* What they get, and where it goes */}
+        <div className="gc-card">
+          <div className="gc-lab">{t.youReceiveAbout}</div>
+          <div className="gc-review__amt">{Number.isFinite(cashoutRate.netNaira) ? formatNaira(cashoutRate.netNaira) : t.nairaUnavailable}</div>
+          <div className="gc-sm">{bankName ?? 'Bank'} •••• {bankLastFour}</div>
+          <div className="gc-sm">{accountHolderName ?? '—'}</div>
+        </div>
+        <div className="gc-card gc-cost">
+          <div className="gc-row">
+            <span>You give</span>
+            <span>{amountG.toLocaleString(undefined, { maximumFractionDigits: 2 })} G$</span>
           </div>
-
-          <div className="flex items-center justify-between py-2.5 border-b-2 border-dashed border-gray-300">
-            <span className="font-medium text-[#1c1434]">{t.exitContribution}</span>
-            <span className="font-bold text-[#1c1434]">−{Math.floor(exitContributionG).toLocaleString('en-US')} G$</span>
+          <div className="gc-row">
+            <span>GoodDollar contribution (10%)</span>
+            <span>−{Math.floor(exitContributionG).toLocaleString('en-US')} G$</span>
           </div>
-
           {GOODCASH_FEE_PERCENT > 0 && Number.isFinite(cashoutRate.netNaira) && (
-            <div className="flex items-center justify-between py-2.5 border-b-2 border-dashed border-gray-300">
-              <span className="font-medium text-[#1c1434]">GoodCash fee ({GOODCASH_FEE_PERCENT}%)</span>
-              <span className="font-bold text-[#1c1434]">{formatNaira(Math.max(1, (cashoutRate.netNaira * GOODCASH_FEE_PERCENT) / 100))}</span>
+            <div className="gc-row">
+              <span>GoodCash fee ({GOODCASH_FEE_PERCENT}%)</span>
+              <span>{formatNaira(Math.max(1, (cashoutRate.netNaira * GOODCASH_FEE_PERCENT) / 100))}</span>
             </div>
           )}
-
-          <div className="flex items-center justify-between py-2.5 border-b-2 border-dashed border-gray-300">
-            <span className="font-medium text-[#1c1434]">{t.youReceiveAbout}</span>
-            <span className="font-bold text-[#1c1434]">
-              {Number.isFinite(cashoutRate.netNaira) ? formatNaira(cashoutRate.netNaira) : t.nairaUnavailable}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between py-2.5 border-b-2 border-dashed border-gray-300">
-            <span className="font-medium text-[#1c1434]">{t.bankLabel}</span>
-            <span className="font-bold text-[#1c1434]">
-              {bankName ?? 'Bank'} •••• {bankLastFour}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between py-2.5 border-b-2 border-dashed border-gray-300">
-            <span className="font-medium text-[#1c1434]">{t.accountNameLabel}</span>
-            <span className="font-bold text-[#1c1434]">{accountHolderName ?? '—'}</span>
-          </div>
-
-          <div className="flex items-center justify-between pt-2.5">
-            <span className="font-medium text-[#1c1434]">{t.quoteRefreshesIn.replace('{seconds}s', '').trim()}</span>
-            <span className={`font-mono font-bold ${isExpired ? 'text-[#ff6b6b]' : 'text-[#7145d2]'}`}>
-              {secondsLeft}s
-            </span>
+          {networkFee && (
+            <div className="gc-row">
+              <span>Network fee (paid in CELO, not G$)</span>
+              <span>{feeNaira ? `₦${feeNaira.toLocaleString('en-US')} (${celoText(networkFee.feeCelo)} CELO)` : `${celoText(networkFee.feeCelo)} CELO`}</span>
+            </div>
+          )}
+          <div className="gc-row">
+            <span>{t.quoteRefreshesIn.replace('{seconds}s', '').trim()}</span>
+            <span style={{ color: isExpired ? '#8a1c1c' : undefined }}>{secondsLeft}s</span>
           </div>
         </div>
 
-        {networkFee && (
-          <div className="mb-3 flex items-center justify-between font-medium text-[#1c1434]">
-            <span>Network fee (paid in CELO, not G$)</span>
-            <span className="font-bold">
-              {feeNaira ? `₦${feeNaira.toLocaleString('en-US')} (${celoText(networkFee.feeCelo)} CELO)` : `${celoText(networkFee.feeCelo)} CELO`}
-            </span>
-          </div>
-        )}
-
         {feeShort && !hasConfirmedSwap && (
-          <div className="mb-4 bg-[#fff3c4] text-[#1c1434] border-2 border-[#e1ddfe] p-3 rounded-xl font-bold" role="alert">
+          <div className="gc-note" style={{ background: '#fff1bf' }} role="alert">
             You can't send this yet. {networkFeeMessage(networkFee, ngnPerUsdt)}
           </div>
         )}
 
         {errorMessage && (
-          <div className="mb-4 bg-[#ff6b6b] text-white border-2 border-[#e1ddfe] p-3 rounded-xl font-bold break-words" style={{ overflowWrap: "anywhere" }}>
+          <div className="gc-note" style={{ background: '#ffe1e1', overflowWrap: 'anywhere' }}>
             <span className="font-black">{hasConfirmedSwap ? 'Almost there' : /couldn't confirm/i.test(errorMessage) ? 'Please check' : 'Not sent'}: </span>
             {errorMessage}
           </div>
@@ -260,7 +237,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
               }
             }}
             disabled={isSwapping}
-            className="mb-3 w-full bg-[#fff1bf] border-2 border-[#e1ddfe] rounded-xl py-3 font-bold text-[#1c1434] transition-all disabled:opacity-50"
+            className="gc-btn gc-btn--white gc-hit"
           >
             {isSwapping ? t.retryingPayout || 'Retrying payout…' : t.retryPayout || 'Retry payout'}
           </button>
@@ -270,7 +247,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           <button
             type="button"
             onClick={onRefresh}
-            className="mb-3 w-full bg-white border-2 border-[#e1ddfe] rounded-xl py-3 font-bold text-[#1c1434] transition-all"
+            className="gc-btn gc-btn--white gc-hit"
           >
             {t.refreshQuote || 'Refresh quote'}
           </button>

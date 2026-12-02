@@ -2361,3 +2361,4 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 @media (max-width: 360px) { .gc .gc--mobile-shell .gc-card > .gc-row > .gc-big { font-size: 32px; min-width: 0; } .gc .gc--mobile-shell .gc-pill { flex: none; } }
 @media (max-width: 360px) { .gc .gc-modal__foot .gc-btn { font-size: 14px; padding-left: 8px; padding-right: 8px; } }
 .gc .gc-cost .gc-mark { white-space: nowrap; }
+.gc .gc-review__amt { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; color: var(--gc-ink); font-variant-numeric: proportional-nums; }

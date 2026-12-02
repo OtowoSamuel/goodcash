@@ -96,13 +96,13 @@ export default function MagicConnect({ onConnected, onError, onClose, onWalletAp
           </button>
         )}
         {WALLETCONNECT_ENABLED && (
-          <button type="button" className={hasOkx ? 'gc-btn gc-btn--white' : 'gc-btn'} disabled={busy} onClick={useWalletApp}>
-            {busy ? 'Opening your wallet…' : 'Use my wallet app'}
+          <button type="button" className={hasOkx ? 'gc-btn gc-btn--white' : 'gc-btn'} disabled={busy} onClick={useGoodWallet}>
+            {busy ? 'Opening your wallet…' : 'Use GoodWallet'}
           </button>
         )}
         {WALLETCONNECT_ENABLED && (
-          <button type="button" className="gc-btn gc-btn--white" disabled={busy} onClick={useGoodWallet}>
-            {busy ? 'Opening your wallet…' : 'GoodWallet'}
+          <button type="button" className="gc-btn gc-btn--white" disabled={busy} onClick={useWalletApp}>
+            {busy ? 'Opening your wallet…' : 'Use my wallet app'}
           </button>
         )}
         {!hasOkx && !browserHasWallet() && isPhoneBrowser() && (

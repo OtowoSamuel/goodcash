@@ -211,7 +211,7 @@ export const HistoryDetailModal: React.FC<HistoryDetailModalProps> = ({ item, na
               <>
                 <Dot state="done" label="G$ converted" sub="Done" />
                 <Dot state={step2Done ? 'done' : 'current'} label="Payment sent" sub={step2Done ? 'Done' : 'Waiting'} />
-                <Dot state={paid ? 'done' : step2Done ? 'current' : 'wait'} label="In your bank" sub={paid ? 'Done' : step2Done ? 'In progress' : 'Waiting'} />
+                <Dot state={paid ? 'done' : step2Done ? 'current' : 'wait'} label="Sent to your bank" sub={paid ? 'Done' : step2Done ? 'In progress' : 'Waiting'} />
               </>
             )}
           </div>
@@ -227,7 +227,7 @@ export const HistoryDetailModal: React.FC<HistoryDetailModalProps> = ({ item, na
           ) : (
             <>
               <div className="gc-row"><span>You gave</span><span>{item.amountInG.toLocaleString()} G$</span></div>
-              <div className="gc-row"><span>{paid ? 'You received' : 'You receive'}</span><span>{naira != null ? formatNaira(naira) : '—'}</span></div>
+              <div className="gc-row"><span>{paid ? 'Amount sent' : 'You receive'}</span><span>{naira != null ? formatNaira(naira) : '—'}</span></div>
             </>
           )}
           {reference && <div className="gc-row"><span>Bank reference</span><span className="font-mono" style={{ fontSize: 12 }}>{reference}</span></div>}

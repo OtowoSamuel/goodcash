@@ -76,7 +76,7 @@ export const MobileProcessingView: React.FC<MobileProcessingViewProps> = ({
               <i className="gc-dot" />
             </div>
             <div className="gc-tl__step">
-              <b>Naira in your bank</b>
+              <b>Naira sent to your bank</b>
               <p style={{ margin: 0 }}>Waiting</p>
             </div>
           </div>
