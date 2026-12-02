@@ -320,6 +320,8 @@ export function App({
     return () => clearTimeout(t);
   }, [paidNotice]);
   const [previewUsdt, setPreviewUsdt] = useState<number | null>(null);
+  const [preview, setPreview] = useState<{ g: number; naira: number | null }>({ g: 0, naira: null });
+  const onPreviewAmount = React.useCallback((g: number, naira: number | null) => setPreview({ g, naira }), []);
   const [liveNgnRate, setLiveNgnRate] = useState<number | null>(null);
   // True while the payout partner has no naira price: cash out shows "paused" instead of a made-up amount
   const [ngnRateFailed, setNgnRateFailed] = useState(false);
@@ -1704,7 +1706,11 @@ export function App({
       )}
 
       {paidNotice && (
-        <div role="status" className="gc-toast gc-toast--paid">
+        <div
+          role="status"
+          // Not over the Paid screen itself, which already says it (desktop tracker, phone tracker and success screens)
+          className={`gc-toast gc-toast--paid${currentTab === 'cashout' && trackerData && !pendingQuote ? ' gc-toast--notdesk' : ''}${mobileView === 'processing' || mobileView === 'success' ? ' gc-toast--notphone' : ''}`}
+        >
           <span className="gc-toast__ok" aria-hidden="true"><Icon name="check" size={20} /></span>
           <span className="gc-toast__body">
             <b className="gc-toast__title">{paidNotice.naira ? `Your ${formatNaira(paidNotice.naira)} has been sent to your bank` : 'Your naira has been sent to your bank'}</b>
@@ -1881,6 +1887,7 @@ export function App({
                   setSavedBankDetails={setSavedBankDetails}
                   ngnPerUsdt={liveNgnRate}
                   onPreviewUsdtChange={setPreviewUsdt}
+                  onPreviewAmount={onPreviewAmount}
                   walletConnected={Boolean(walletAddress)}
                   onConnectWallet={handleConnectWallet}
                 />
@@ -1898,51 +1905,24 @@ export function App({
           ) : null}
         </div>
 
-        {currentTab !== 'home' && (
+        {/* The tracker has its own Details card beside it, so the costs step aside for it */}
+        {currentTab !== 'home' && !(currentTab === 'cashout' && trackerData && !pendingQuote) && (
         <aside className="gc-side">
           {currentTab === 'cashout' && (
             <>
-              <div className="gc-card">
-                <div className="flex justify-between items-center mb-4">
-                  <h3 className="font-bold text-[#1c1434]">What you'll pay</h3>
-                </div>
-                <div className="gc-row border-b border-solid border-[#ebe8fe] pt-3 pb-3">
-                  <span>GoodDollar contribution</span>
-                  <span className="bg-[#fff1bf] px-2 py-0.5 rounded text-[#1c1434] font-medium">10% of your G$</span>
-                </div>
+              <div className="gc-card gc-cost gc-cash__costs">
+                <h2 className="gc-trk__h">What it costs</h2>
+                <div className="gc-row"><span>You give</span><span>{preview.g > 0 ? `${preview.g.toLocaleString('en-US')} G$` : '—'}</span></div>
+                <div className="gc-row"><span>GoodDollar contribution (10%)</span><span>{preview.g > 0 ? `${Math.floor(preview.g * 0.1).toLocaleString('en-US')} G$` : '—'}</span></div>
                 {GOODCASH_FEE_PERCENT > 0 && (
-                  <div className="gc-row border-b border-solid border-[#ebe8fe] pt-3 pb-3">
-                    <span>GoodCash fee</span>
-                    <span>{GOODCASH_FEE_PERCENT}% of your naira</span>
-                  </div>
+                  <div className="gc-row"><span>GoodCash fee ({GOODCASH_FEE_PERCENT}%)</span><span>{preview.naira ? formatNaira(Math.max(1, (preview.naira * GOODCASH_FEE_PERCENT) / 100)) : '—'}</span></div>
                 )}
-                <div className="gc-row border-b border-solid border-[#ebe8fe] pt-3 pb-3">
-                  <span>Network fee (paid in CELO)</span>
-                  <span>{networkFee ? `₦${networkFee.celoUsd && liveNgnRate ? Math.max(1, Math.ceil(networkFee.feeCelo * networkFee.celoUsd * liveNgnRate)).toLocaleString('en-US') : '—'}` : 'checking…'}</span>
-                </div>
-                <div className="gc-row pt-3 pb-3">
-                  <span>You'll receive</span>
-                  <span>
-                    {(() => {
-                      const usdt = pendingQuote?.quote
-                        ? Number(pendingQuote.quote.usdtOut) / 1e6
-                        : trackerData?.usdtReceived ?? pendingSwapResult?.usdtReceived ?? previewUsdt;
-                      return usdt !== null && Number.isFinite(usdt) ? `$${usdt.toFixed(2)}` : '—';
-                    })()}
-                  </span>
-                </div>
+                <div className="gc-row"><span>Network fee (paid in CELO)</span><span>{networkFee ? `₦${networkFee.celoUsd && liveNgnRate ? Math.max(1, Math.ceil(networkFee.feeCelo * networkFee.celoUsd * liveNgnRate)).toLocaleString('en-US') : '—'}` : 'checking…'}</span></div>
+                <div className="gc-row gc-cash__total"><span>You'll receive</span><span>{preview.g > 0 && preview.naira ? formatNaira(preview.naira) : '—'}</span></div>
               </div>
-              <div className="gc-card">
-                <div className="gc-lab">{t.routeTitle}</div>
-                <div className="gc-sm" style={{ marginTop: '4px' }}>
-                  {t.routeExplanation}
-                </div>
-              </div>
-              <div className="gc-card gc-card--ye">
-                <div className="gc-lab">{t.goodToKnowTitle}</div>
-                <div className="gc-sm" style={{ marginTop: '4px' }}>
-                  {t.goodToKnowText}
-                </div>
+              <div className="gc-card gc-cash__safe">
+                <Icon name="shield" size={22} />
+                <span>Your G$ stays in your wallet until you confirm. Nothing moves before that.</span>
               </div>
             </>
           )}

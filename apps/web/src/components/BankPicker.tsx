@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Icon } from './Icon';
 import type { BankInstitution } from '../lib/useOffRamp';
 
 /**
@@ -44,51 +45,21 @@ interface Props {
   /** Spoken label for the button */
   label?: string;
   z?: number;
+  /** Opens the list over the page (the Cash out page). In a pop-up it opens in line, so it is never cut off. */
+  overlay?: boolean;
 }
 
 const Row: React.FC<{ bank: BankInstitution; selected: boolean; onPick: () => void }> = ({ bank, selected, onPick }) => (
-  <button
-    type="button"
-    onClick={onPick}
-    className="gc-hit"
-    style={{
-      display: 'flex',
-      alignItems: 'center',
-      gap: 12,
-      width: '100%',
-      textAlign: 'left',
-      padding: '10px 12px',
-      borderRadius: 14,
-      border: '1px solid #e1ddfe',
-      background: selected ? '#d9f9e8' : '#fff',
-      fontWeight: 700,
-      color: '#111',
-    }}
-  >
-    <span
-      aria-hidden
-      style={{
-        width: 32,
-        height: 32,
-        flex: 'none',
-        borderRadius: 10,
-        border: '1px solid #e1ddfe',
-        background: '#ede6ff',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontWeight: 800,
-      }}
-    >
-      {bank.name.trim().charAt(0).toUpperCase()}
-    </span>
-    <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{bank.name.trim()}</span>
-    {selected && <span aria-hidden>✓</span>}
+  <button type="button" aria-pressed={selected} onClick={onPick} className={`gc-bankrow ${selected ? 'gc-bankrow--on' : ''}`}>
+    <span aria-hidden className="gc-bankrow__mark">{bank.name.trim().charAt(0).toUpperCase()}</span>
+    <span className="gc-bankrow__name">{bank.name.trim()}</span>
+    {selected && <Icon name="check" size={18} />}
   </button>
 );
 
-export const BankPicker: React.FC<Props> = ({ banks, loading = false, value, onChange, label = 'Bank', z = 95 }) => {
+export const BankPicker: React.FC<Props> = ({ banks, loading = false, value, onChange, label = 'Bank', z = 95, overlay = false }) => {
   const [open, setOpen] = useState(false);
+  const [up, setUp] = useState(false);
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   const selected = banks.find((b) => b.code === value) ?? null;
@@ -97,8 +68,28 @@ export const BankPicker: React.FC<Props> = ({ banks, loading = false, value, onC
   useEffect(() => {
     if (open) {
       setQuery('');
-      setTimeout(() => searchRef.current?.focus(), 50);
+      setTimeout(() => searchRef.current?.focus({ preventScroll: true }), 50);
     }
+  }, [open]);
+
+  // Clicking elsewhere or Escape closes the list
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => {
+      if (!boxRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      setOpen(false);
+    };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', esc, true);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', esc, true);
+    };
   }, [open]);
 
   const pick = (code: string) => {
@@ -107,27 +98,32 @@ export const BankPicker: React.FC<Props> = ({ banks, loading = false, value, onC
   };
 
   return (
-    <>
+    <div ref={boxRef} className="gc-bankp">
       <button
         type="button"
         aria-label={label}
         aria-haspopup="listbox" aria-expanded={open}
         disabled={loading}
-        onClick={() => setOpen(true)}
-        className="w-full rounded-xl border border-[#e1ddfe] bg-white px-4 py-3 text-base font-bold text-[#1c1434] outline-none gc-hit"
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, textAlign: 'left' }}
+        onClick={(e) => {
+          // No room under the button (above the page footer): open upward instead
+          const r = e.currentTarget.getBoundingClientRect();
+          setUp(overlay && window.innerHeight - r.bottom < 440 && r.top > 400);
+          setOpen((v) => !v);
+        }}
+        className="gc-field gc-bankp__btn gc-hit"
       >
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: selected ? '#111' : '#6b6585' }}>
           {loading ? 'Loading banks…' : selected ? selected.name.trim() : 'Choose your bank'}
         </span>
-        <span aria-hidden style={{ fontSize: 18 }}>›</span>
+        <Icon name="chevronDown" size={18} />
       </button>
 
       {open && (
         <div
           role="listbox"
           aria-label="Banks"
-          style={{ marginTop: 8, border: '1px solid #e1ddfe', borderRadius: 16, background: '#fff', padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}
+          className={`gc-bankp__list ${overlay ? 'gc-bankp__list--over' : ''} ${up ? 'gc-bankp__list--up' : ''}`}
+          style={overlay ? { zIndex: z } : undefined}
         >
           <input
             ref={searchRef}
@@ -136,9 +132,9 @@ export const BankPicker: React.FC<Props> = ({ banks, loading = false, value, onC
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search banks"
             aria-label="Search banks"
-            className="w-full rounded-xl border border-[#e1ddfe] bg-white px-4 py-3 text-base font-bold text-[#1c1434] outline-none"
+            className="gc-field"
           />
-          <div style={{ maxHeight: 280, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, paddingRight: 2 }}>
+          <div className="gc-bankp__scroll">
             {popular.length > 0 && (
               <>
                 <div className="gc-lab">{query ? 'Popular matches' : 'Popular'}</div>
@@ -159,7 +155,7 @@ export const BankPicker: React.FC<Props> = ({ banks, loading = false, value, onC
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 };
 

@@ -57,8 +57,9 @@ describe('Bank Details - Part 8 compliance', () => {
       />
     );
 
-    // Initial state: idle message
-    expect(screen.getByText(/Enter a 10-digit account number/i)).toBeInTheDocument();
+    // Nothing checked yet: no name shown, nothing to confirm
+    expect(screen.queryByText(/Checking your account/i)).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
 
     vi.unstubAllGlobals();
   });
@@ -145,23 +146,23 @@ describe('Price Protection - slippage terminology', () => {
 
     // Default is 1%
     const pill1 = screen.getByRole('button', { name: '1%' });
-    expect(pill1).toHaveClass('bg-[#7145d2] text-white');
+    expect(pill1).toHaveAttribute('aria-pressed', 'true');
 
     // Click 2%
     const pill2 = screen.getByRole('button', { name: '2%' });
     fireEvent.click(pill2);
 
     // 2% should now be selected
-    expect(pill2).toHaveClass('bg-[#7145d2] text-white');
-    expect(pill1).not.toHaveClass('bg-[#7145d2] text-white');
+    expect(pill2).toHaveAttribute('aria-pressed', 'true');
+    expect(pill1).not.toHaveAttribute('aria-pressed', 'true');
 
     // Click 3%
     const pill3 = screen.getByRole('button', { name: '3%' });
     fireEvent.click(pill3);
 
     // 3% should now be selected
-    expect(pill3).toHaveClass('bg-[#7145d2] text-white');
-    expect(pill2).not.toHaveClass('bg-[#7145d2] text-white');
+    expect(pill3).toHaveAttribute('aria-pressed', 'true');
+    expect(pill2).not.toHaveAttribute('aria-pressed', 'true');
 
     vi.unstubAllGlobals();
   });
@@ -188,7 +189,7 @@ describe('Price Protection - slippage terminology', () => {
     );
 
     const pill1 = screen.getByRole('button', { name: '1%' });
-    expect(pill1).toHaveClass('bg-[#7145d2] text-white');
+    expect(pill1).toHaveAttribute('aria-pressed', 'true');
 
     vi.unstubAllGlobals();
   });

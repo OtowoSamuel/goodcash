@@ -251,7 +251,7 @@ describe('shared rate conversion', () => {
     });
   });
 
-  it('shows a 10% exit contribution on the cash-out screen', async () => {
+  it('gives the costs list the amount it works the 10% contribution from', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({
@@ -260,12 +260,14 @@ describe('shared rate conversion', () => {
       })
     );
 
+    const onPreviewAmount = vi.fn();
     render(
       React.createElement(CashOutCard, {
         balanceG: 6000,
         onInitiateCashOut: () => undefined,
         language: 'en',
         ngnPerUsdt: fakeNgnRate,
+        onPreviewAmount,
       })
     );
 
@@ -273,7 +275,7 @@ describe('shared rate conversion', () => {
     fireEvent.change(input, { target: { value: '1000' } });
 
     await waitFor(() => {
-      expect(screen.getByText('−100 G$')).toBeInTheDocument();
+      expect(onPreviewAmount).toHaveBeenLastCalledWith(1000, expect.any(Number));
     });
   });
 

@@ -1,4 +1,5 @@
 import { BankPicker } from './BankPicker';
+import { Icon } from './Icon';
 import React, { useState, useEffect } from 'react';
 import type { Language } from '../lib/i18n';
 import { getTranslations } from '../lib/i18n';
@@ -26,6 +27,8 @@ interface CashOutCardProps {
   activeCashOutAmount?: string;
   setActiveCashOutAmount?: (amount: string) => void;
   onPreviewUsdtChange?: (usdt: number | null) => void;
+  /** The amount typed and the naira it gives, for the costs beside the form */
+  onPreviewAmount?: (amountG: number, naira: number | null) => void;
   /** False when no wallet is connected: Review then asks the user to connect first. */
   walletConnected?: boolean;
   onConnectWallet?: () => void;
@@ -39,6 +42,7 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
   language,
   ngnPerUsdt: initialNgnRate = null,
   onPreviewUsdtChange,
+  onPreviewAmount,
   walletConnected = true,
   onConnectWallet,
 }) => {
@@ -55,7 +59,6 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
   }, [quote, onPreviewUsdtChange]);
   const [rateError, setRateError] = useState<string | null>(null);
   const [quoteTick, setQuoteTick] = useState(0);
-  const [showBankDetails, setShowBankDetails] = useState<boolean>(false);
 
   const {
     institutions,
@@ -168,6 +171,10 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
 
   const amountNumber = parseFloat(inputAmountG.replace(/,/g, '')) || 0;
   const rate = getCashoutRate(amountNumber, 123.48, ngnPerUsdt);
+  const previewNaira = Number.isFinite(rate.netNaira) ? rate.netNaira : null;
+  useEffect(() => {
+    onPreviewAmount?.(amountNumber, previewNaira);
+  }, [amountNumber, previewNaira, onPreviewAmount]);
   const isHighImpact = quote ? quote.priceImpactBps > MAX_PRICE_IMPACT_BPS : false;
   const isOverBalance = amountNumber > balanceG;
   const minG = getMinimumCashOutG();
@@ -187,13 +194,12 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
 
   return (
     <>
+      <h1 className="gc-cash__title">Cash out</h1>
       {/* YOU GIVE Card */}
-      <div className="gc-card">
+      <div className="gc-card gc-cash__card">
         <div className="gc-row">
           <span className="gc-lab">{t.youGiveG}</span>
-          <span className="gc-pill gc-pill--white">
-            Balance {balanceG.toLocaleString()} G$
-          </span>
+          <span className="gc-cash__note">You have {balanceG.toLocaleString()} G$</span>
         </div>
         <div className="gc-row" style={{ marginTop: '4px' }}>
           <input
@@ -234,14 +240,14 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
           ))}
         </div>
         {!IS_DEMO_MODE && (
-          <div className="gc-sm" role={isBelowMinimum && amountNumber > 0 ? 'alert' : undefined} style={{ marginTop: 8, fontWeight: 700, color: isBelowMinimum && amountNumber > 0 ? '#b00020' : '#444' }}>
+          <div className="gc-sm" role={isBelowMinimum && amountNumber > 0 ? 'alert' : undefined} style={{ marginTop: 10, color: isBelowMinimum && amountNumber > 0 ? '#8a1c1c' : undefined }}>
             Minimum cash out is {minG.toLocaleString()} G$
           </div>
         )}
       </div>
 
       {/* You receive (at today's rate) card */}
-      <div className="gc-card">
+      <div className="gc-card gc-cash__card">
         <span className="gc-lab">{t.youReceiveAbout}</span>
         <div className="gc-row">
           <div className="gc-big" role="status" aria-live="polite">
@@ -271,94 +277,56 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
             {rateError}
           </div>
         ) : null}
-      </div>
-
-      {/* PRICE PROTECTION Card */}
-      <div className="gc-card">
-        <div className="gc-row">
-          <span className="gc-lab">{t.priceProtection}</span>
-          <div style={{ display: 'flex', gap: '6px' }}>
+        <div className="gc-cash__pp">
+          <span>{t.priceProtection}</span>
+          <span className="gc-cash__ppset" role="group" aria-label={t.priceProtection}>
             {[1, 2, 3].map((val) => (
-              <button
-                key={val}
-                type="button"
-                className={`border-2 border-[#e1ddfe] rounded-full px-4 py-1 font-medium transition-colors ${slippagePercent === val ? 'bg-[#7145d2] text-white' : 'bg-white text-[#1c1434] hover:bg-gray-100'}`}
-                onClick={() => setSlippagePercent(val)}
-              >
+              <button key={val} type="button" aria-pressed={slippagePercent === val} className={`gc-cash__ppbtn gc-hit ${slippagePercent === val ? 'gc-cash__ppbtn--on' : ''}`} onClick={() => setSlippagePercent(val)}>
                 {val}%
               </button>
             ))}
-          </div>
-        </div>
-        <div className="gc-sm" style={{ marginTop: '6px', color: '#333' }}>
-          Quote refreshes in {secondsRemaining}s
+          </span>
+          <span className="gc-cash__ppnote">Quote refreshes in {secondsRemaining}s</span>
         </div>
       </div>
 
-      {/* Review CTA — opens bank details */}
-      {!showBankDetails && (
-        <button
-          type="button"
-          onClick={() => (walletConnected ? setShowBankDetails(true) : onConnectWallet?.())}
-          disabled={walletConnected && payoutPaused}
-          className={`gc-btn gc-hit w-full ${walletConnected && payoutPaused ? 'gc-btn--dis' : ''}`}
-        >
-          {!walletConnected ? 'Connect wallet to continue' : payoutPaused ? 'Cash out is paused for now' : 'Review'}
-        </button>
+      {/* Pay to */}
+      {walletConnected && (
+        <div className="gc-card gc-cash__card">
+          <span className="gc-lab">Pay to</span>
+          <div className="gc-cash__payto">
+            <BankPicker overlay banks={institutions} loading={institutionsLoading} value={institutionCode} onChange={setInstitutionCode} label="Bank" z={40} />
+            <div>
+              <label className="sr-only" htmlFor="account-number">Account number</label>
+              <input
+                id="account-number"
+                type="text"
+                inputMode="numeric"
+                value={accountIdentifier}
+                onChange={(e) => setAccountIdentifier(e.target.value)}
+                placeholder="10-digit account number"
+                className="gc-field"
+              />
+            </div>
+          </div>
+          {verificationStatus === 'loading' && <div className="gc-cash__name" role="status">Checking your account…</div>}
+          {verificationStatus === 'error' && <div className="gc-cash__name gc-cash__name--bad" role="alert">{verificationError}</div>}
+          {verificationStatus === 'verified' && accountName && (
+            <>
+              <div className="gc-cash__name gc-cash__name--ok"><Icon name="check" size={18} /><span>{accountName}</span></div>
+              <label className="gc-sm">
+                <input type="checkbox" name="confirmAccountName" value="yes" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+                I confirm this is my account name
+              </label>
+            </>
+          )}
+          {institutionsError && <p className="gc-sm" style={{ color: '#8a1c1c' }}>{institutionsError}</p>}
+        </div>
       )}
 
-      {/* Bank Details — revealed by the Review CTA */}
-      <div className={`gc-card ${showBankDetails ? '' : 'hidden'}`}>
-        <div className="gc-row" style={{ marginBottom: '8px', gap: '12px' }}>
-          <span className="gc-lab" style={{ whiteSpace: 'nowrap', flex: 'none' }}>Bank details</span>
-          <div style={{ flex: '1 1 0', minWidth: 0 }}>
-            <BankPicker banks={institutions} loading={institutionsLoading} value={institutionCode} onChange={setInstitutionCode} label="Bank" z={95} />
-          </div>
-        </div>
-        <div style={{ marginTop: '12px' }}>
-          <label className="gc-lab" htmlFor="account-number">Account number</label>
-          <input
-            id="account-number"
-            type="text"
-            inputMode="numeric"
-            value={accountIdentifier}
-            onChange={(e) => setAccountIdentifier(e.target.value)}
-            placeholder="10-digit account number"
-            className="w-full rounded-xl border-2 border-[#e1ddfe] bg-white px-3 py-3 text-base text-[#1c1434] outline-none placeholder:text-[#666] relative z-10"
-            style={{ marginTop: '4px' }}
-          />
-        </div>
-        <div style={{ marginTop: '12px' }}>
-          <label className="gc-lab">Account name</label>
-          <div
-            className="min-h-[48px] rounded-xl border-2 border-[#e1ddfe] bg-white px-3 py-3 text-base text-[#1c1434]"
-            style={{ marginTop: '4px' }}
-          >
-            {verificationStatus === 'loading' && <span className="text-[#666]">Checking your account…</span>}
-            {verificationStatus === 'idle' && <span className="text-[#666]">Enter a 10-digit account number</span>}
-            {verificationStatus === 'error' && <span className="text-[#b91c1c]">{verificationError}</span>}
-            {verificationStatus === 'verified' && accountName && <span className="font-semibold">{accountName}</span>}
-          </div>
-          {verificationStatus === 'verified' && accountName && (
-            <label className="gc-sm" style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', marginTop: '8px' }}>
-              <input
-                type="checkbox"
-                name="confirmAccountName"
-                value="yes"
-                checked={confirmed}
-                onChange={(e) => setConfirmed(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#7145d2]"
-              />
-              I confirm this is my account name
-            </label>
-          )}
-          {institutionsError && <p className="gc-sm" style={{ color: '#b91c1c' }}>{institutionsError}</p>}
-        </div>
-        <div className="gc-row" style={{ marginTop: '12px', borderTop: '2px dashed #cfc3ee', paddingTop: '10px' }}>
-          <span className="gc-sm">Exit contribution</span>
-          <span className="gc-pill gc-pill--yellow">−{Math.floor(rate.exitContributionG).toLocaleString('en-US')} G$</span>
-        </div>
-      </div>
+      {!walletConnected && (
+        <button type="button" onClick={() => onConnectWallet?.()} className="gc-btn gc-hit w-full">Connect wallet to continue</button>
+      )}
 
       {/* Final action — submits the cash out for review */}
       <button
@@ -377,18 +345,15 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
           );
         }}
         disabled={!canReview}
-        aria-label="Review cash out"
-        className={showBankDetails ? `gc-btn gc-hit w-full ${!canReview ? 'gc-btn--dis' : ''}` : 'hidden'}
+        className={walletConnected ? `gc-btn gc-hit w-full ${!canReview ? 'gc-btn--dis' : ''}` : 'hidden'}
       >
-        Review cash out
+        {payoutPaused ? 'Cash out is paused for now' : 'Review cash out'}
       </button>
 
-      {showBankDetails && !canReview && (
-        <div className="gc-sm" style={{ textAlign: 'center', color: '#b91c1c' }}>
+      {walletConnected && !canReview && !payoutPaused && (
+        <div className="gc-sm" style={{ textAlign: 'center' }}>
           {!isBankDetailsValid
             ? 'Complete and confirm your bank details'
-            : payoutPaused
-            ? 'Cash out is paused for now'
             : isRateUnavailable
             ? t.rateUnavailableTryAgain
             : isOverBalance
