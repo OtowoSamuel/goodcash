@@ -1577,7 +1577,7 @@ export function App({
   };
 
   return (
-    <div className="gc min-h-screen flex flex-col">
+    <div className="gc gc-root min-h-screen flex flex-col">
       {magicOpen && (
         <React.Suspense fallback={null}>
           <MagicConnect
@@ -1693,7 +1693,7 @@ export function App({
       )}
 
       {/* ── Desktop Layout ── */}
-      <div className="hidden md:flex flex-col flex-1">
+      <div className="gc-desk hidden md:flex flex-col flex-1">
       <Navbar
         currentTab={currentTab}
         onSelectTab={(tab) => {
