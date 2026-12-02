@@ -1,35 +1,30 @@
 import React, { useEffect } from 'react';
+import { Icon } from './Icon';
 
 interface ModalProps {
   /** Spoken name of the pop-up for screen readers. */
   label: string;
   title: string;
   onClose: () => void;
-  /** Aria label for the ✕ button. */
+  /** Aria label for the close button. */
   closeLabel?: string;
   /** Buttons that stay pinned at the bottom of the pop-up. */
   footer?: React.ReactNode;
   /** Stack order, so a pop-up opened from another sits on top of it. */
   z?: number;
+  /** Kept for older callers; every pop-up is now white */
   tone?: 'lilac' | 'white';
+  /** 'lg' for long forms and receipts (Add G$, cash out details): a little wider on desktop */
+  size?: 'md' | 'lg';
   children: React.ReactNode;
 }
 
 /**
- * The one pop-up frame used everywhere in GoodCash. It is always centred on screen, dims the page behind it,
- * scrolls only its middle part, and keeps the title and buttons in view. Use this for every pop-up so they
- * look and behave the same on phones and desktops.
+ * The one pop-up frame used everywhere in GoodCash (Purple sand): a soft purple-tinted backdrop, a white card with
+ * rounded corners and a soft shadow, a round close button, a body that scrolls on its own, and the buttons pinned
+ * at the bottom. Phones and desktops share it; on desktop it is 480px wide (560px for 'lg').
  */
-export const Modal: React.FC<ModalProps> = ({
-  label,
-  title,
-  onClose,
-  closeLabel = 'Close',
-  footer,
-  z = 60,
-  tone = 'lilac',
-  children,
-}) => {
+export const Modal: React.FC<ModalProps> = ({ label, title, onClose, closeLabel = 'Close', footer, z = 60, size = 'md', children }) => {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -39,34 +34,16 @@ export const Modal: React.FC<ModalProps> = ({
   }, [onClose]);
 
   return (
-    <div
-      className="gc fixed inset-0 flex items-center justify-center p-3"
-      style={{ background: 'rgba(17, 17, 17, 0.55)', minHeight: 0, zIndex: z }}
-      role="dialog"
-      aria-modal="true"
-      aria-label={label}
-      onClick={onClose}
-    >
-      <div
-        className="flex w-full max-w-md flex-col overflow-hidden rounded-3xl border border-[#e1ddfe] shadow-sm"
-        style={{ maxHeight: 'min(88vh, 720px)', background: tone === 'white' ? '#fff' : '#f5f4fd' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between px-4 pt-4 pb-2">
-          <div className="gc-title" style={{ fontSize: 20 }}>{title}</div>
-          <button type="button" onClick={onClose} aria-label={closeLabel} className="gc-back">✕</button>
+    <div className="gc gc-modal-backdrop" style={{ zIndex: z }} role="dialog" aria-modal="true" aria-label={label} onClick={onClose}>
+      <div className={`gc-modal gc-modal--${size}`} onClick={(e) => e.stopPropagation()}>
+        <div className="gc-modal__head">
+          <h2 className="gc-modal__title">{title}</h2>
+          <button type="button" onClick={onClose} aria-label={closeLabel} className="gc-modal__close gc-hit">
+            <Icon name="close" size={20} />
+          </button>
         </div>
-        <div className="flex-1 overflow-y-auto px-4 pb-3" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {children}
-        </div>
-        {footer && (
-          <div
-            className="flex gap-2 border-t-[2.5px] border-[#e1ddfe] px-4 py-3"
-            style={{ background: tone === 'white' ? '#fff' : '#f5f4fd' }}
-          >
-            {footer}
-          </div>
-        )}
+        <div className="gc-modal__body">{children}</div>
+        {footer && <div className="gc-modal__foot">{footer}</div>}
       </div>
     </div>
   );

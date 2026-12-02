@@ -1881,7 +1881,7 @@ export function App({
                 )}
                 <div className="gc-row border-b border-solid border-[#ebe8fe] pt-3 pb-3">
                   <span>Network fee (paid in CELO)</span>
-                  <span>{networkFee ? `about ₦${networkFee.celoUsd && liveNgnRate ? Math.max(1, Math.ceil(networkFee.feeCelo * networkFee.celoUsd * liveNgnRate)).toLocaleString('en-US') : '—'}` : 'checking…'}</span>
+                  <span>{networkFee ? `₦${networkFee.celoUsd && liveNgnRate ? Math.max(1, Math.ceil(networkFee.feeCelo * networkFee.celoUsd * liveNgnRate)).toLocaleString('en-US') : '—'}` : 'checking…'}</span>
                 </div>
                 <div className="gc-row pt-3 pb-3">
                   <span>You get at least</span>
@@ -1890,7 +1890,7 @@ export function App({
                       const usdt = pendingQuote?.quote
                         ? Number(pendingQuote.quote.usdtOut) / 1e6
                         : trackerData?.usdtReceived ?? pendingSwapResult?.usdtReceived ?? previewUsdt;
-                      return usdt !== null && Number.isFinite(usdt) ? `≈ $${usdt.toFixed(2)}` : '—';
+                      return usdt !== null && Number.isFinite(usdt) ? `$${usdt.toFixed(2)}` : '—';
                     })()}
                   </span>
                 </div>
@@ -1948,7 +1948,7 @@ export function App({
                   <span className="gc-sm"><u>Paid</u>: {t.statusPaidExplanation.replace(/^[^:]*:\s*/, '')}</span>
                 </div>
               </div>
-              <div className="gc-card gc-card--mint">
+              <div className="gc-card">
                 <div className="gc-lab">{t.receiptsTitle}</div>
                 <div className="gc-sm" style={{ marginTop: '4px' }}>
                   {t.receiptsExplanation}

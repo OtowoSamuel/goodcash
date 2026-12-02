@@ -141,6 +141,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
 
   return (
     <Modal
+        size="lg"
       label="Cash out"
       title={result ? 'Done' : 'Review cash out'}
       closeLabel="Close review sheet"
@@ -193,7 +194,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           {GOODCASH_FEE_PERCENT > 0 && Number.isFinite(cashoutRate.netNaira) && (
             <div className="flex items-center justify-between py-2.5 border-b-2 border-dashed border-gray-300">
               <span className="font-medium text-[#1c1434]">GoodCash fee ({GOODCASH_FEE_PERCENT}%)</span>
-              <span className="font-bold text-[#1c1434]">about {formatNaira(Math.max(1, (cashoutRate.netNaira * GOODCASH_FEE_PERCENT) / 100))}</span>
+              <span className="font-bold text-[#1c1434]">{formatNaira(Math.max(1, (cashoutRate.netNaira * GOODCASH_FEE_PERCENT) / 100))}</span>
             </div>
           )}
 
@@ -228,7 +229,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           <div className="mb-3 flex items-center justify-between font-medium text-[#1c1434]">
             <span>Network fee (paid in CELO, not G$)</span>
             <span className="font-bold">
-              {feeNaira ? `about ₦${feeNaira.toLocaleString('en-US')} (${celoText(networkFee.feeCelo)} CELO)` : `about ${celoText(networkFee.feeCelo)} CELO`}
+              {feeNaira ? `₦${feeNaira.toLocaleString('en-US')} (${celoText(networkFee.feeCelo)} CELO)` : `${celoText(networkFee.feeCelo)} CELO`}
             </span>
           </div>
         )}

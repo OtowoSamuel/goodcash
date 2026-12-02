@@ -619,7 +619,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
       )}
 
       {activeFailure === 'refunded' && (
-        <div className={failureCard} style={{ background: '#ff9b9b' }}>
+        <div className={failureCard} style={{ background: '#ffe1e1' }}>
           <div className="gc-lab" style={{ display: 'flex', alignItems: 'center', gap: 6 }}><UndoIcon /> order refunded</div>
           <p className="gc-sm" style={{ margin: '6px 0' }}>
             This order was refunded to your Celo wallet. Any deposited funds have been returned.
@@ -682,7 +682,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
                 </button>
               )}
               {sendError && (
-                <div className="gc-note" role="alert" style={{ background: '#ff9b9b', overflowWrap: 'anywhere' }}>{sendError}</div>
+                <div className="gc-note" role="alert" style={{ background: '#ffe1e1', overflowWrap: 'anywhere' }}>{sendError}</div>
               )}
               {orderClosed && onOrderClosed && (
                 <button type="button" onClick={onOrderClosed} className="gc-btn gc-btn--white gc-hit">Start a fresh payout</button>
@@ -753,7 +753,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
           ) : (
             (loadFailed || !onSendDeposit) && (
               loadFailed ? (
-                <div className="gc-note" role="alert" style={{ background: '#ff9b9b' }}>
+                <div className="gc-note" role="alert" style={{ background: '#ffe1e1' }}>
                   <b>We couldn't load your payment.</b> Nothing was sent. Check your connection and try again.
                   <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
                     <button type="button" className="gc-pill gc-pill--white gc-hit" onClick={() => { setLoadFailed(false); setLoadTry((n) => n + 1); }}>Try again</button>

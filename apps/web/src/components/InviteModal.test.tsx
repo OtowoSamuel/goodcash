@@ -21,7 +21,7 @@ describe('InviteModal', () => {
   it('explains the offer plainly, with the naira it is about', async () => {
     m.fetchReferralSummary.mockResolvedValue(base);
     render(<InviteModal wallet={W} onClose={() => undefined} />);
-    expect(await screen.findByText(/Bring 2 friends, get G\$ 6,500 \(about ₦[\d,]+\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Bring 2 friends, get G\$ 6,500 \(₦[\d,]+\)/)).toBeInTheDocument();
     expect(screen.getByText(/Nobody pays anything/)).toBeInTheDocument();
     expect(screen.getByText(/claim their free G\$ in GoodCash/)).toBeInTheDocument();
     expect(screen.getByText(/used GoodCash before they opened your link do not count/)).toBeInTheDocument();

@@ -153,7 +153,7 @@ export const HistoryDetailModal: React.FC<HistoryDetailModalProps> = ({ item, na
   const paid = info.title === 'Paid';
   const failedFinal = info.tone === 'red';
   const step2Done = paid || info.title === 'Processing';
-  const bg = { mint: '#d9f9e8', yellow: '#fff1bf', red: '#ff9b9b', white: '#fff' }[info.tone];
+  const bg = { mint: '#d9f9e8', yellow: '#fff1bf', red: '#ffe1e1', white: '#f5f4fd' }[info.tone];
   const nairaIn = item.nairaIn ?? naira;
   const assetOutText = item.assetOut != null && Number.isFinite(item.assetOut)
     ? item.asset === 'celo'
@@ -164,6 +164,7 @@ export const HistoryDetailModal: React.FC<HistoryDetailModalProps> = ({ item, na
   return (
     <>
       <Modal
+        size="lg"
         label={isOnramp ? `Add ${what} details` : 'Cash out details'}
         title={isOnramp ? `Add ${what} details` : 'Cash out details'}
         closeLabel="Close details"

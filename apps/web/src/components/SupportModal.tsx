@@ -169,7 +169,7 @@ export const SupportModal: React.FC<SupportModalProps> = ({ context, defaultTopi
             </div>
           </details>
 
-          {problem && <div className="gc-note" role="alert" style={{ background: '#ff9b9b' }}>{problem}</div>}
+          {problem && <div className="gc-note" role="alert" style={{ background: '#ffe1e1' }}>{problem}</div>}
           {unreachable && (
             <div className="gc-sm" role="status" style={{ textAlign: 'center' }}>
               We couldn't reach support just now. Your message wasn't lost: tap Send again in a minute.

@@ -361,7 +361,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
 
   const emailBox = order ? (
     emailState === 'saved' ? (
-      <div className="gc-note" style={{ background: '#d9f9e8' }}>
+      <div className="gc-note">
         <b>We'll email you</b> when your money arrives, and again when your {what} is in your wallet.
       </div>
     ) : (
@@ -444,7 +444,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
           <input className={INPUT} inputMode="numeric" placeholder="₦5,000" value={naira} onChange={(e) => setNaira(e.target.value.replace(/[^\d,]/g, ''))} aria-label="Amount in naira" />
         </Field>
         {!quote && !quoteError && amount >= ONRAMP_MIN_NAIRA && (
-          <div className="gc-note" style={{ background: '#d9f9e8' }} role="status" aria-live="polite">
+          <div className="gc-note" role="status" aria-live="polite">
             <div className="gc-lab">You get at least</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span className="w-6 h-6 shrink-0 rounded-full border-4 border-[#e1ddfe] border-t-transparent animate-spin" aria-hidden="true" />
@@ -454,7 +454,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
           </div>
         )}
         {quote && (
-          <div className="gc-note" style={{ background: '#d9f9e8' }}>
+          <div className="gc-note">
             <div className="gc-lab">You get at least</div>
             <b style={{ fontSize: 24 }}>{formatAssetAmount(quote.amountOutMin ?? quote.gOutMin, asset)}</b>
             <div className="gc-sm">
@@ -594,7 +594,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
           <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ marginTop: 3 }} />
           <span>I will pay from the account above, with my own money. A payment from any other account is sent back.</span>
         </label>
-        {error && <div className="gc-note" style={{ background: '#ffd6d6' }}>{error}</div>}
+        {error && <div className="gc-note" style={{ background: '#ffe1e1' }}>{error}</div>}
       </>
     );
     footer = (
@@ -607,9 +607,9 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
     title = stage === 'expired' ? 'Time ran out' : 'Payment returned';
     body =
       stage === 'expired' ? (
-        <div className="gc-note" style={{ background: '#ffd6d6' }}>This order ran out of time before your payment arrived. If you sent money, it will be returned to your account. You can start again.</div>
+        <div className="gc-note" style={{ background: '#ffe1e1' }}>This order ran out of time before your payment arrived. If you sent money, it will be returned to your account. You can start again.</div>
       ) : (
-        <div className="gc-note" style={{ background: '#fff3c4' }}>Your payment is being returned to your account. This happens when it came from a different account than the one you gave, or a different amount was sent.</div>
+        <div className="gc-note" style={{ background: '#fff1bf' }}>Your payment is being returned to your account. This happens when it came from a different account than the one you gave, or a different amount was sent.</div>
       );
     footer = primary('Start again', () => { save(null); saved.current = null; setOrder(null); setStage('waiting'); setStep('amount'); }, true);
   } else if (step === 'pay' && order) {
@@ -623,7 +623,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
     ];
     body = (
       <>
-        <div className="gc-note" style={{ background: '#fff3c4' }}>
+        <div className="gc-note" style={{ background: '#fff1bf' }}>
           Open your bank app and send exactly <b>{formatNaira(Number(order.amountToTransfer))}</b> to this account, from <b>your own account</b>.
         </div>
         {details.map(([k, v]) => (
@@ -656,7 +656,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
             </div>
           </div>
         ) : stage === 'review' ? (
-          <div className="gc-note" style={{ background: '#fff3c4' }}>
+          <div className="gc-note" style={{ background: '#fff1bf' }}>
             <b>Your payment arrived and is being checked.</b>
             <div className="gc-sm">This can take longer than usual. You don't need to do anything, and please don't send it again.</div>
           </div>
@@ -671,7 +671,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
             {showBank ? 'Hide bank details' : 'Show bank details again'}
           </button>
         )}
-        <div className="gc-note" style={{ background: '#fff3c4' }}>
+        <div className="gc-note" style={{ background: '#fff1bf' }}>
           <b>Please keep GoodCash open in this tab.</b> Don't close the tab or the browser. This page moves to the next step by itself when your money arrives, and you will see a message here.
         </div>
         {stage !== 'review' && emailBox}
@@ -697,7 +697,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
           </div>
         </div>
         <div className="gc-note">Your wallet will ask you to approve once. It costs you nothing. Please keep this tab open until it is done.</div>
-        {error && <div className="gc-note" style={{ background: '#ffd6d6' }}>{error}</div>}
+        {error && <div className="gc-note" style={{ background: '#ffe1e1' }}>{error}</div>}
       </>
     );
     footer = primary(`Get my ${what}`, () => void getG(), true);
@@ -714,7 +714,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
           </div>
           <div className="gc-sm" style={{ marginTop: 6 }}>Almost there. It takes about a minute.</div>
         </div>
-        <div className="gc-note" style={{ background: '#fff3c4' }}>
+        <div className="gc-note" style={{ background: '#fff1bf' }}>
           <b>Please keep this tab open.</b> You will see a message here when your {what} arrives.
         </div>
       </>
@@ -732,7 +732,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
   }
 
   return (
-    <Modal label={`Add ${what}`} title={title} onClose={finish} z={80} tone="white" footer={footer}>
+    <Modal label={`Add ${what}`} title={title} onClose={finish} z={80} tone="white" size="lg" footer={footer}>
       <Progress step={step} asset={asset} />
       {body}
     </Modal>

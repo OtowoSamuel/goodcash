@@ -123,7 +123,8 @@ export function getLiveHistoryStatus(item: SwapHistoryItem, liveStatus?: string 
   if (isPaidOutStatus(liveStatus ?? undefined) || item.steps?.paidInNaira === 'completed') return 'paid';
   if (liveStatus && ['initiated', 'deposited', 'pending', 'fulfilling'].includes(liveStatus)) return 'onItsWay';
   if (item.steps?.paidInNaira === 'processing' || item.steps?.sentToPartner === 'completed') return 'onItsWay';
-  return 'unknown';
+  // No live answer yet: say what this device last knew, the same as the phone's History screen
+  return getSavedHistoryStatus(item);
 }
 
 /** Live partner status for the cash outs among these rows that are not already marked paid (keyed by order id). */

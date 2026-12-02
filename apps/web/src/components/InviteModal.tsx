@@ -6,7 +6,7 @@ import { VoteNudge } from './VoteNudge';
 
 const g = (n: number) => `G$ ${Math.round(n).toLocaleString('en-US')}`;
 /** Rounded to the nearest ₦100 so it reads as the estimate it is */
-const aboutNaira = (n: number) => `about ₦${(Math.round(n / 100) * 100).toLocaleString('en-US')}`;
+const aboutNaira = (n: number) => `₦${(Math.round(n / 100) * 100).toLocaleString('en-US')}`;
 
 /** Invite friends: the customer's own link, what they earn, and how their friends are doing. */
 export const InviteModal: React.FC<{ wallet: string; onClose: () => void; onVote?: () => void }> = ({ wallet, onClose, onVote }) => {
@@ -60,7 +60,7 @@ export const InviteModal: React.FC<{ wallet: string; onClose: () => void; onVote
         </button>
       }
     >
-      <div className="gc-note" style={info && !info.open ? undefined : { background: '#d9f9e8' }}>
+      <div className="gc-note" >
         {info && !info.open ? (
           <>
             <b>The invite rewards have ended.</b> Thank you for sharing GoodCash. Your link still works as a normal link.

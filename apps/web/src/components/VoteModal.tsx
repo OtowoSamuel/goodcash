@@ -333,7 +333,7 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
 
   return (
     <Modal label="Vote for GoodCash" title="Vote for GoodCash" onClose={busy ? () => undefined : onClose} z={70} tone="white" footer={footer}>
-      <div className="gc-note" style={{ background: '#d9f9e8' }}>
+      <div className="gc-note">
         <b>Voting is free.</b> GoodCash is in the GoodBuilders programme, and verified GoodDollar members help decide how much funding each project gets. Your vote uses voting points, not G$. Only a small network fee is paid, in CELO.
       </div>
 

@@ -153,7 +153,7 @@ export const HomeLinks: React.FC<{
           )}
           {open === 'costs' && <div className="gc-note">{t.whatItCostsExplanation}</div>}
           {open === 'safe' && (
-            <div className="gc-note" style={{ background: '#d9f9e8' }}>
+            <div className="gc-note">
               {t.staySafeText}{' '}
               <a href={BLOCKSCOUT_URL} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline', fontWeight: 800 }}>
                 Contract {SHORT_ROUTER_ADDRESS} ↗

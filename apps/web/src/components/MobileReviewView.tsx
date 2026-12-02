@@ -44,7 +44,7 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
   const [busy, setBusy] = useState(false);
   const feeShort = !!networkFee && !networkFee.enough;
   const feeNaira = networkFee?.celoUsd && ngnPerUsd ? Math.max(1, Math.ceil(networkFee.feeCelo * networkFee.celoUsd * ngnPerUsd)) : null;
-  const feeText = !networkFee ? 'checking…' : feeNaira ? `about ₦${feeNaira.toLocaleString('en-US')} (${celoText(networkFee.feeCelo)} CELO)` : `about ${celoText(networkFee.feeCelo)} CELO`;
+  const feeText = !networkFee ? 'checking…' : feeNaira ? `₦${feeNaira.toLocaleString('en-US')} (${celoText(networkFee.feeCelo)} CELO)` : `${celoText(networkFee.feeCelo)} CELO`;
   const exitContributionG = amountG != null ? getCashoutRate(amountG).exitContributionG : 0;
   const [bank, setBank] = useState<SavedBank | null>(null);
   const [isBankModalOpen, setIsBankModalOpen] = useState(false);
@@ -131,7 +131,7 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
           {GOODCASH_FEE_PERCENT > 0 && (
             <div className="gc-row">
               <span>GoodCash fee ({GOODCASH_FEE_PERCENT}%)</span>
-              <span>{nairaEstimate != null ? `about ₦${Math.max(1, Math.round((nairaEstimate * GOODCASH_FEE_PERCENT) / 100)).toLocaleString('en-US')}` : '—'}</span>
+              <span>{nairaEstimate != null ? `₦${Math.max(1, Math.round((nairaEstimate * GOODCASH_FEE_PERCENT) / 100)).toLocaleString('en-US')}` : '—'}</span>
             </div>
           )}
           <div className="gc-row">
@@ -145,7 +145,7 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
         </div>
 
         {errorMessage && (
-          <div className="gc-note" role="alert" style={{ background: '#ff9b9b', overflowWrap: 'anywhere' }}>
+          <div className="gc-note" role="alert" style={{ background: '#ffe1e1', overflowWrap: 'anywhere' }}>
             {errorMessage}
           </div>
         )}
