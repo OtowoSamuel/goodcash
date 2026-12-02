@@ -32,3 +32,16 @@ describe('GoodWallet when the network cannot reach WalletConnect', () => {
     expect(friendlyConnectError(new Error(msg))).toBe(msg);
   });
 });
+
+describe('GoodWallet tab cannot take over the GoodCash tab', () => {
+  it('opens the tab with its link back to GoodCash cut', async () => {
+    const { connectGoodWallet } = await import('./walletConnect');
+    const fakeTab = { opener: {} as unknown, closed: false, close() {}, location: { href: '' } };
+    const g = globalThis as unknown as { window?: unknown };
+    const prev = g.window;
+    g.window = { open: () => fakeTab, setTimeout: () => 0, clearTimeout: () => {} };
+    connectGoodWallet().catch(() => {}); // WalletConnect is not set up in tests: it rejects, which is fine here
+    expect(fakeTab.opener).toBeNull();
+    g.window = prev;
+  });
+});

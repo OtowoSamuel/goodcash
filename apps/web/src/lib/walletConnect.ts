@@ -117,6 +117,10 @@ export function connectGoodWallet(onDisconnect?: () => void): Promise<string> {
   let tab: Window | null = null;
   try {
     tab = window.open('', '_blank');
+    // Cut GoodWallet's link back to this tab. After an approval GoodWallet sets window.opener.location to ITS OWN
+    // address (GoodWallet src/sections/WalletConnect/requests/RequestHandler.ts), which turned the GoodCash tab into
+    // GoodWallet. With no opener it only closes its own tab, and the person is back on GoodCash, connected.
+    if (tab) tab.opener = null;
   } catch {
     tab = null;
   }
