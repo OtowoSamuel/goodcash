@@ -45,7 +45,7 @@ import { decodeCashOutEvent, emitAnalyticsEvent } from './lib/analytics';
 import { executeRouterSwap, IS_DEMO_MODE, fetchGBalance, friendlySwapError, friendlyConnectError, disconnectInjectedWallet, hasInjectedWallet, fetchSwapForRecovery, sendUsdtDeposit, DepositPendingError, SwapPendingError, fetchUsdtBalance, subscribeWalletEvents, ONE_TAP_ENABLED, activeProviderKind, computeOneTapMinOut, executeOneTapCashOut, isOneTapRouterPaused, chooseCashOutFlow, getNetworkFeeInfo, SwapUncertainError, type NetworkFeeInfo } from './lib/router';
 import { findOneTapPayment, findRecentCashOut, fetchWalletHistoryFull, createPaycrestOrder, createOneTapOrder, linkOneTapSwap, fetchOrderDetails, fetchOrderStatus, fetchUnfinishedSwaps, fetchWalletHistory, paycrestOrderAmount, type OffRampOrder, type OneTapOrder } from './lib/useOffRamp';
 import { mergeServerHistory, isHiddenSwap } from './lib/historySync';
-import { disconnectWalletConnect, restoreWalletConnect } from './lib/walletConnect';
+import { connectGoodWallet, disconnectWalletConnect, restoreWalletConnect, WALLETCONNECT_ENABLED } from './lib/walletConnect';
 import { disconnectOkx, restoreOkx } from './lib/okxWallet';
 import { MAGIC_ENABLED, finishMagicLogin, restoreMagic, disconnectMagic, type MagicLoginResult } from './lib/magicWallet';
 import { PendingPayoutCard } from './components/PendingPayoutCard';
@@ -465,6 +465,19 @@ export function App({
     }
     setWalletMessage(null);
     setMagicOpen(true);
+  };
+
+  // Welcome's "Use GoodWallet": no pop-up first, so GoodWallet's tab can open inside the tap
+  const handleGoodWallet = async () => {
+    setWalletMessage(null);
+    try {
+      const address = await connectGoodWallet();
+      setWalletAddress(address);
+      setWalletMessage(null);
+      emitAnalyticsEvent('wallet_connected', { wallet: address, wallet_type: 'other', referral_tag: 'direct' });
+    } catch (e) {
+      setWalletMessage(friendlyConnectError(e));
+    }
   };
 
   const onMagicConnected = async (result: MagicLoginResult) => {
@@ -1573,6 +1586,7 @@ export function App({
   // A wallet used here before gets a moment to reconnect by itself; if it does not, they see the Welcome
   const showWelcome = !walletAddress && !isDemoMode && (!hadWalletHere || restoreDone);
   const welcomeProps = {
+    onGoodWallet: WALLETCONNECT_ENABLED && !isDemoMode ? () => void handleGoodWallet() : undefined,
     onWalletApp: () => void handleConnectWallet('wallet'),
     onEmail: () => void handleConnectWallet('magic'),
     connectMessage: walletMessage,
@@ -2009,7 +2023,7 @@ export function App({
       </div>
 
       {/* ── Mobile Shell ── */}
-      <div className="gc--mobile-shell md:!hidden w-full bg-[#f5f4fd] relative">
+      <div className={`gc--mobile-shell md:!hidden w-full bg-[#f5f4fd] relative${showWelcome ? ' gc--mobile-shell--welcome' : ''}`}>
         {/* Debug Panel - Only visible in development */}
         {isDemoMode && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug') && (
           <div className="fixed bottom-24 right-2 z-[100] bg-black/80 text-white p-2 rounded-lg text-xs">

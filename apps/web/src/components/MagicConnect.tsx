@@ -3,10 +3,7 @@ import { MagicWidget } from '@magic-ext/wallet-kit';
 import { getMagic, browserHasWallet, walletsForBrowser, type MagicLoginResult } from '../lib/magicWallet';
 import { Modal } from './Modal';
 import '../magicTheme.css';
-import { connectWithWalletConnect, goodWalletLink, WALLETCONNECT_ENABLED } from '../lib/walletConnect';
-
-export const GOODWALLET_NO_LINK =
-  "We couldn't reach WalletConnect from this internet connection, so GoodWallet could not open. Try mobile data or another Wi-Fi, then try again.";
+import { connectGoodWallet, connectWithWalletConnect, WALLETCONNECT_ENABLED } from '../lib/walletConnect';
 import { connectOkx, isPhoneBrowser, okxAppLink, okxProvider } from '../lib/okxWallet';
 
 interface Props {
@@ -46,49 +43,14 @@ export default function MagicConnect({ onConnected, onError, onClose, onWalletAp
     }
   };
 
-  // GoodWallet: open it in a new tab right away (inside the tap, so the browser allows it), then send it to
-  // GoodWallet's WalletConnect screen with our connection code. The person approves there and comes back here.
-  const useGoodWallet = async () => {
+  // GoodWallet in one tap (it must open straight from the tap: see connectGoodWallet)
+  const useGoodWallet = () => {
     if (busy) return;
     setBusy(true);
-    let tab: Window | null = null;
-    try {
-      tab = window.open('', '_blank');
-    } catch {
-      tab = null;
-    }
-    const closeTab = () => {
-      try {
-        tab?.close();
-      } catch {
-        /* already closed */
-      }
-    };
-    // If the connection link never comes (the network cannot reach WalletConnect), never leave a blank tab behind
-    let gotUri = false;
-    const giveUp = window.setTimeout(() => {
-      if (gotUri) return;
-      closeTab();
-      setBusy(false);
-      onError(new Error(GOODWALLET_NO_LINK));
-    }, 15_000);
-    try {
-      onWalletApp(
-        await connectWithWalletConnect(undefined, (uri) => {
-          gotUri = true;
-          window.clearTimeout(giveUp);
-          const link = goodWalletLink(uri);
-          if (tab && !tab.closed) tab.location.href = link;
-          else window.open(link, '_blank');
-        })
-      );
-      window.clearTimeout(giveUp);
-    } catch (e) {
-      window.clearTimeout(giveUp);
-      closeTab();
+    connectGoodWallet().then(onWalletApp, (e) => {
       setBusy(false);
       onError(e);
-    }
+    });
   };
 
   const useOkx = async () => {

@@ -2228,3 +2228,15 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 /* "Your balance" and its eye: the icon sits right after the words (its 30px button still gives the tap room) */
 .gc .gc-dbal__lab { gap: 2px; }
 .gc .gc-dbal__lab .gc-dbal__eye { margin-left: 0; }
+
+/* Welcome with GoodWallet: GoodWallet first (white), other wallet apps second (outlined), email as a quieter link */
+.gc .gc-welcome__actions > .gc-welcome__link {
+  align-self: center; width: auto; min-height: 44px; margin-top: 2px; padding: 10px 18px;
+  border: 0; border-radius: 999px; background: rgba(28, 20, 52, 0.42); color: #fff;
+  font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.gc .gc-welcome__actions > .gc-welcome__link:hover { background: rgba(28, 20, 52, 0.55); }
+.gc .gc-dwelcome__email { align-self: flex-start; min-height: 44px; margin-top: 6px; padding: 0 2px; font-size: 16px; font-weight: 700; color: var(--gc-pu-text, #5b39a9); }
+.gc .gc-btn.gc-dwelcome__email--btn { align-self: flex-start; margin-top: 12px; }
+/* The Welcome has no bottom menu: drop the room kept for it, so the Welcome fits the screen with no scroll */
+.gc .gc--mobile-shell.gc--mobile-shell--welcome { padding-bottom: 0; min-height: 0; }

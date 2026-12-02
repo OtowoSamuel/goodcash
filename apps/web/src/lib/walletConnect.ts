@@ -107,3 +107,52 @@ export async function disconnectWalletConnect(): Promise<void> {
   setActiveProvider(null);
 }
 
+export const GOODWALLET_NO_LINK =
+  "We couldn't reach WalletConnect from this internet connection, so GoodWallet could not open. Try mobile data or another Wi-Fi, then try again.";
+
+/** Connect GoodWallet in one tap. MUST be called straight from the tap (it opens GoodWallet's tab before anything
+ *  else, which browsers only allow inside a tap). The tab is sent to GoodWallet's WalletConnect screen with our
+ *  connection code; if the code never comes (the network cannot reach WalletConnect), the tab closes after 15s. */
+export function connectGoodWallet(onDisconnect?: () => void): Promise<string> {
+  let tab: Window | null = null;
+  try {
+    tab = window.open('', '_blank');
+  } catch {
+    tab = null;
+  }
+  const closeTab = () => {
+    try {
+      tab?.close();
+    } catch {
+      /* already closed */
+    }
+  };
+  let gotUri = false;
+  let timer: number | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(() => {
+      if (gotUri) return;
+      closeTab();
+      reject(new Error(GOODWALLET_NO_LINK));
+    }, 15_000);
+  });
+  const connect = connectWithWalletConnect(onDisconnect, (uri) => {
+    gotUri = true;
+    window.clearTimeout(timer);
+    const link = goodWalletLink(uri);
+    if (tab && !tab.closed) tab.location.href = link;
+    else window.open(link, '_blank');
+  });
+  return Promise.race([connect, timeout]).then(
+    (account) => {
+      window.clearTimeout(timer);
+      return account;
+    },
+    (e) => {
+      window.clearTimeout(timer);
+      if (!gotUri) closeTab();
+      throw e;
+    }
+  );
+}
+

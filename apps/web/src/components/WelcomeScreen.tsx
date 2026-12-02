@@ -6,6 +6,8 @@ import { GOODCASH_FEE_PERCENT } from '../lib/units';
 
 interface WelcomeScreenProps {
   variant: 'phone' | 'desk';
+  /** Connects GoodWallet in one tap (left out when wallet apps can't connect in this build) */
+  onGoodWallet?: () => void;
   /** Opens the usual connect window (it offers the right wallet options for this browser) */
   onWalletApp: () => void;
   /** Opens straight at email and passkey sign-in */
@@ -29,7 +31,7 @@ const TILES: { title: string; text: string; icon: IconName }[] = [
 ];
 
 /** First visit, no wallet yet: the purple sand, what GoodCash does, and the ways in. */
-export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ variant, onWalletApp, onEmail, connectMessage }) => {
+export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ variant, onGoodWallet, onWalletApp, onEmail, connectMessage }) => {
   const note = connectMessage ? <p className="gc-welcome__note" role="alert">{connectMessage}</p> : null;
   if (variant === 'phone') {
     return (
@@ -42,8 +44,18 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ variant, onWalletA
           <div className="gc-sp" />
           <div className="gc-welcome__actions">
             {note}
-            <button type="button" className="gc-welcome__primary gc-hit" onClick={onWalletApp}>Use my wallet app</button>
-            <button type="button" className="gc-welcome__secondary gc-hit" onClick={onEmail}>Sign in with email or passkey</button>
+            {onGoodWallet ? (
+              <>
+                <button type="button" className="gc-welcome__primary gc-hit" onClick={onGoodWallet}>Use GoodWallet</button>
+                <button type="button" className="gc-welcome__secondary gc-hit" onClick={onWalletApp}>Use my wallet app</button>
+                <button type="button" className="gc-welcome__link gc-hit" onClick={onEmail}>Sign in with email or passkey</button>
+              </>
+            ) : (
+              <>
+                <button type="button" className="gc-welcome__primary gc-hit" onClick={onWalletApp}>Use my wallet app</button>
+                <button type="button" className="gc-welcome__secondary gc-hit" onClick={onEmail}>Sign in with email or passkey</button>
+              </>
+            )}
           </div>
         </div>
       </section>
@@ -57,9 +69,16 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ variant, onWalletA
           <h1 id="gc-welcome-title-desk" className="gc-dwelcome__title">Your G$,<br />now naira.</h1>
           <p className="gc-dwelcome__text">Cash out to any Nigerian bank in a few taps, and claim your free G$ every day. Your money stays in your wallet.</p>
           <div className="gc-dwelcome__actions">
-            <button type="button" className="gc-btn gc-hit gc-dwelcome__btn" onClick={onWalletApp}>Use my wallet app</button>
-            <button type="button" className="gc-btn gc-btn--white gc-hit gc-dwelcome__btn" onClick={onEmail}>Sign in with email or passkey</button>
+            {onGoodWallet ? (
+              <>
+                <button type="button" className="gc-btn gc-hit gc-dwelcome__btn" onClick={onGoodWallet}>Use GoodWallet</button>
+                <button type="button" className="gc-btn gc-btn--white gc-hit gc-dwelcome__btn" onClick={onWalletApp}>Use my wallet app</button>
+              </>
+            ) : (
+              <button type="button" className="gc-btn gc-hit gc-dwelcome__btn" onClick={onWalletApp}>Use my wallet app</button>
+            )}
           </div>
+          <button type="button" className={onGoodWallet ? 'gc-linkbtn gc-hit gc-dwelcome__email' : 'gc-btn gc-btn--white gc-hit gc-dwelcome__btn gc-dwelcome__email--btn'} onClick={onEmail}>Sign in with email or passkey</button>
           {note}
         </div>
         <div className="gc-dwelcome__card">
