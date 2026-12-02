@@ -1746,6 +1746,21 @@ describe('GoodCash fee on cash outs', () => {
     err.mockRestore();
   });
 
+  it('F4b. When the partner has no provider for this size (low liquidity), the customer is told to try smaller, never larger', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? new Response('{"status":"error","message":"no provider available for USDT to NGN conversion with amount 25 on celo"}', { status: 400 })
+        : new Response(JSON.stringify({ data: MOCK_PAYCREST_RESPONSE }), { status: 200 })));
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await create();
+    expect(res.status).toBe(400);
+    const body = JSON.stringify(await res.json());
+    expect(body).toMatch(/can't send this much right now/);
+    expect(body).toMatch(/smaller amount/);
+    expect(body).not.toMatch(/larger amount/);
+    err.mockRestore();
+  });
+
   it('F5. A screen that did not show the fee (an older version) is never charged it, nor one that showed a different percent', async () => {
     for (const shown of [null, 0, 2, 0.5]) {
       posted = [];

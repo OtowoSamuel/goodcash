@@ -1240,6 +1240,10 @@ async function createPaycrestOrderRaw(
       const errText = await res.text();
       // Sanitise: do not forward raw Paycrest error which may contain internal details
       console.error(`[orders] Paycrest error ${res.status} (order amount ${input.amount}): ${safePartnerError(errText)}`);
+      // Low liquidity: the partner has no provider for this size right now. Never tell the customer to go bigger.
+      if (/no provider|liquidity/i.test(errText)) {
+        return { response: err("Our bank partner can't send this much right now. Nothing was sent. Please try a smaller amount, or try again later.", 400) };
+      }
       // A refusal of the order itself (not an outage) usually means it is too small for the partner: say so plainly
       if (res.status === 400 || res.status === 422) {
         return { response: err('The payout partner could not take an order this small. Please try a slightly larger amount.', 400) };
