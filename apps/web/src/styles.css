@@ -2416,3 +2416,5 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-trk__emailrow .gc-btn { flex: none; width: auto; height: 48px; padding: 0 20px; font-size: 15px; }
 .gc .gc-trk__end { display: flex; gap: 10px; width: 100%; max-width: 420px; padding-top: 6px; }
 .gc .gc-trk__end .gc-btn { flex: 1 1 0; width: auto; min-width: 0; height: 48px; font-size: 15px; padding: 0 12px; }
+/* Narrow phones: a long receipt label wraps instead of pushing the amount off screen */
+@media (max-width: 420px) { .gc .gc-trk__details .gc-row > span:first-child { white-space: normal; flex: 1 1 auto; min-width: 0; } }
