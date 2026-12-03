@@ -227,8 +227,12 @@ describe('GET /orders/:id', () => {
       paymentReference: null,
     }));
 
+    // 'pending' is not final, so the worker asks Paycrest first; the partner is unreachable here,
+    // so it answers from the cache (and the test never makes a real network call)
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network failure')));
     const req = makeRequest('GET', '/orders/550e8400-e29b-41d4-a716-446655440000');
     const res = await worker.fetch(req, env);
+    vi.unstubAllGlobals();
 
     expect(res.status).toBe(200);
     const data = await res.json() as Record<string, unknown>;
