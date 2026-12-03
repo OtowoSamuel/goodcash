@@ -54,8 +54,8 @@ export const RecentActivity: React.FC<RecentActivityProps> = ({ history, ngnPerU
             const isTopUp = item.kind === 'onramp';
             const title = isTopUp ? `Added ${item.asset === 'celo' ? 'CELO' : 'G$'}` : 'Cash out to bank';
             const label = getHistoryStatusLabel(status);
-            // The circle shows where it stands (green tick paid, yellow clock processing); the word is written beside the time
-            const icon = status === 'paid' ? 'check' : status === 'onItsWay' ? 'clock' : isTopUp ? 'plus' : 'cashOut';
+            // The icon says what it is (plus for added, arrow for a cash out); the circle's colour and the word say where it stands
+            const icon = isTopUp ? 'plus' : 'cashOut';
             return (
               <li key={item.id} className="gc-recent__row">
                 <span className={`gc-recent__icon gc-recent__icon--${status}`}>
