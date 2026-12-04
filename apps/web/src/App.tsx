@@ -9,6 +9,8 @@ import { VerifyGate } from './components/VerifyGate';
 import { useVerified } from './lib/verified';
 import { VerifyReturn } from './components/VerifyReturn';
 import { VoteModal } from './components/VoteModal';
+import { SupportPrompt } from './components/SupportPrompt';
+import { useVotePrompt } from './lib/votePrompt';
 import { takeVerifyReturn, type PendingVerify, type VerifyIntent } from './lib/goodid';
 import { getWalletLink, openWalletApp } from './lib/walletLink';
 import React, { useState, useEffect, useRef } from 'react';
@@ -573,6 +575,8 @@ export function App({
   const [moreTick, setMoreTick] = useState(0);
   /** The free G$ card is actually on screen, so the phone's Claim button has somewhere to go */
   const [claimShown, setClaimShown] = useState(false);
+  /** Set once the Support GoodCash pop-up is ready; the claim card calls it after a claim */
+  const afterClaimRef = useRef<(() => void) | null>(null);
   /** When the next free G$ opens, once today's is claimed (the phone's Claim button counts down to it) */
   const [claimNextAt, setClaimNextAt] = useState<number | null>(null);
   /** Phone Home "Claim" button: bring the free G$ card into view and put focus on its button */
@@ -634,6 +638,8 @@ export function App({
       }}
       onClaimed={() => {
         void fetchGBalance(walletAddress).then((b) => setBalanceG(Math.floor(b * 100) / 100)).catch(() => undefined);
+        // Right after a claim, someone who has not voted for GoodCash yet may be asked to support it
+        afterClaimRef.current?.();
       }}
       onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined}
       onShownChange={setClaimShown}
@@ -1595,6 +1601,15 @@ export function App({
     onEmail: () => void handleConnectWallet('magic'),
     connectMessage: walletMessage,
   };
+  // The small Support GoodCash pop-up: on opening GoodCash and after a claim, only for a verified person who has not
+  // voted for GoodCash. It waits until they are on Home with nothing else open.
+  const onHome = typeof window !== 'undefined' && window.matchMedia?.('(min-width: 768px)').matches ? currentTab === 'home' : mobileView === 'home';
+  const votePrompt = useVotePrompt(
+    walletAddress && !isDemoMode ? walletAddress : null,
+    verified.status,
+    onHome && !showWelcome && !appVoteOpen && !verifyGateOpen && !verifyReturn && !addOpen && !walletSheetOpen && !magicOpen && !pendingQuote && !trackerData,
+  );
+  afterClaimRef.current = votePrompt.afterClaim;
 
   return (
     <div className="gc gc-root min-h-screen flex flex-col">
@@ -1624,6 +1639,12 @@ export function App({
           onClose={() => setVerifyReturn(null)}
           onVote={() => { afterVote.current = verifyReturn.intent; setVerifyReturn(null); setAppVoteOpen(true); }}
           onDone={() => { const intent = verifyReturn.intent; setVerifyReturn(null); continueIntent(intent); }}
+        />
+      )}
+      {votePrompt.open && walletAddress && (
+        <SupportPrompt
+          onNotNow={votePrompt.dismiss}
+          onVote={() => { votePrompt.accept(); afterVote.current = 'vote'; setAppVoteOpen(true); }}
         />
       )}
       {appVoteOpen && walletAddress && (
