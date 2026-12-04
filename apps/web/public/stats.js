@@ -119,7 +119,8 @@
     // Detail cards
     rows('r-people', [
       ['Verified people', pe ? nf.format(pe.verifiedPeople) : null],
-      ['Wallets used', us ? nf.format(us.wallets) : null],
+      ['Cashed out or added', pe && pe.moneyPeople != null ? nf.format(pe.moneyPeople) : null],
+      ['Wallets that cashed out or added', us ? nf.format(us.wallets) : null],
       ['Came back for more', us ? nf.format(us.cameBack) : null],
       ['Both cashed out and added', us ? nf.format(us.usedBoth) : null],
       ['Partner apps', s.partners && s.partners.active > 0 ? nf.format(s.partners.active) : null],

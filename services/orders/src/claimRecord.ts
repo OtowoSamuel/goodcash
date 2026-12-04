@@ -78,6 +78,22 @@ export async function lastGoodCashClaim(store: Pick<Store, 'get'>, wallet: strin
   return parseClaimWallet(await store.get(`${CLAIM_WALLET_PREFIX}${wallet.toLowerCase()}`))?.last ?? 0;
 }
 
+/** Every wallet that has claimed in GoodCash (from the per-wallet records; names only, no values read) */
+export async function listClaimWallets(store: Pick<Store, 'list'>): Promise<string[]> {
+  const out: string[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 20; page++) {
+    const res = (await store.list({ prefix: CLAIM_WALLET_PREFIX, limit: 1000, cursor })) as { keys: Array<{ name: string }>; list_complete?: boolean; cursor?: string };
+    for (const k of res.keys) {
+      const w = k.name.slice(CLAIM_WALLET_PREFIX.length).toLowerCase();
+      if (WALLET.test(w)) out.push(w);
+    }
+    if (res.list_complete !== false || !res.cursor) break;
+    cursor = res.cursor;
+  }
+  return out;
+}
+
 const emptyTotals = (): ClaimTotals => ({ claims: 0, wallets: 0, g: 0, firstAt: null, weeks: {} });
 
 export async function readClaimTotals(store: Pick<Store, 'get'>): Promise<ClaimTotals> {

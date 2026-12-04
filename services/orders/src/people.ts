@@ -19,25 +19,38 @@ export interface PeopleSummary {
   verifiedPeople: number;
   /** Wallets whose verification is current right now */
   verifiedNow: number;
+  /** Of the verified people, those who have also cashed out or added G$ with naira (only when those wallets are given) */
+  moneyPeople?: number;
 }
 
-export async function summarisePeople(env: VerifiedEnv, wallets: Iterable<string>): Promise<PeopleSummary | null> {
+/**
+ * `moneyWallets`, when given, are the wallets that cashed out or added G$ with naira (a subset of `wallets`): the answer
+ * then also says how many of the verified people did that, as against only claiming their free G$.
+ */
+export async function summarisePeople(env: VerifiedEnv, wallets: Iterable<string>, moneyWallets?: Iterable<string>): Promise<PeopleSummary | null> {
   const all = [...new Set([...wallets].map((w) => w.toLowerCase()))];
+  const money = moneyWallets ? new Set([...moneyWallets].map((w) => w.toLowerCase())) : null;
   const [roots, ever] = await Promise.all([rootsOf(env, all), everVerifiedOf(env, all)]);
   if (!roots || !ever) return null;
   const people = new Set<string>();
+  const moneyPeople = new Set<string>();
   let verifiedWallets = 0;
   let verifiedNow = 0;
   for (const w of all) {
     const root = roots.get(w) ?? '0x' + '0'.repeat(40);
+    let person: string | null = null;
     if (!isZero(root)) {
       verifiedNow++;
-      verifiedWallets++;
-      people.add(root);
+      person = root;
     } else if (ever.get(w)) {
-      verifiedWallets++;
-      people.add(w);
+      person = w;
     }
+    if (!person) continue;
+    verifiedWallets++;
+    people.add(person);
+    if (money?.has(w)) moneyPeople.add(person);
   }
-  return { wallets: all.length, verifiedWallets, verifiedPeople: people.size, verifiedNow };
+  const summary: PeopleSummary = { wallets: all.length, verifiedWallets, verifiedPeople: people.size, verifiedNow };
+  if (money) summary.moneyPeople = moneyPeople.size;
+  return summary;
 }

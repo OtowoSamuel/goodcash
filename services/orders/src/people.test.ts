@@ -43,6 +43,11 @@ describe('verified people', () => {
     chain();
     expect(await summarisePeople({}, [A, B, C, D, E, F])).toEqual({ wallets: 6, verifiedWallets: 4, verifiedPeople: 3, verifiedNow: 3 });
   });
+  it('counts claimers as people and says how many of them also moved money', async () => {
+    chain();
+    // A and B are one person who claimed on A and cashed out on B; C only claimed; E cashed out
+    expect(await summarisePeople({}, [A, B, C, E], [B, E])).toEqual({ wallets: 4, verifiedWallets: 4, verifiedPeople: 3, verifiedNow: 3, moneyPeople: 2 });
+  });
   it('matches answers to wallets even when the node answers out of order', async () => {
     chain({ shuffle: true });
     expect(await summarisePeople({}, [A, C, D])).toEqual({ wallets: 3, verifiedWallets: 2, verifiedPeople: 2, verifiedNow: 2 });
@@ -55,7 +60,7 @@ describe('verified people', () => {
     chain({ fail: true });
     expect(await summarisePeople({}, [A, B])).toBeNull();
   });
-  it('asks in batches of 100, and does not try more than 500 wallets', async () => {
+  it('asks in batches of 100, and does not try more than 2,000 wallets', async () => {
     const calls = chain();
     const wallets = Array.from({ length: 250 }, (_, i) => `0x${i.toString(16).padStart(40, '0')}`);
     vi.stubGlobal('fetch', vi.fn(async (_u: string, init?: RequestInit) => {
@@ -66,7 +71,7 @@ describe('verified people', () => {
     calls.length = 0;
     expect((await summarisePeople({}, wallets))?.verifiedPeople).toBe(1);
     expect([...calls].sort()).toEqual([100, 100, 100, 100, 50, 50]); // roots and identity records, 100 at a time
-    expect(await rootsOf({}, Array.from({ length: 501 }, (_, i) => `0x${i.toString(16).padStart(40, '0')}`))).toBeNull();
+    expect(await rootsOf({}, Array.from({ length: 2001 }, (_, i) => `0x${i.toString(16).padStart(40, '0')}`))).toBeNull();
   });
   it('carries no wallet address in its answer', async () => {
     chain();

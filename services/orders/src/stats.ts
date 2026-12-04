@@ -11,7 +11,7 @@
 import { countActivePartners } from './partnerActive';
 import { summarisePeople, type PeopleSummary } from './people';
 import { excludedWallets, readTopUpTotals, summariseTopUps, type TopUpSummary } from './topupStats';
-import { readClaimTotals, summariseClaims } from './claimRecord';
+import { listClaimWallets, readClaimTotals, summariseClaims } from './claimRecord';
 import { listTopUpWallets, summariseUsage, type UsageSummary } from './usage';
 
 export interface StatsEnv {
@@ -231,8 +231,11 @@ export async function buildStats(env: StatsEnv, now = new Date()): Promise<Stats
   // Everyone who has used GoodCash: wallets with a cash out, and wallets with a counted top-up
   const topUpWallets = await listTopUpWallets(env.ORDER_STORE).catch(() => []);
   const usage = summariseUsage(rows, topUpWallets, now, exclude);
-  const users = [...rows.map((r) => r.wallet), ...topUpWallets.map((t) => t.wallet)].filter((w) => !exclude.has(w.toLowerCase()));
-  return { ...stats, usage, people: await summarisePeople(env, users) };
+  const moneyUsers = [...rows.map((r) => r.wallet), ...topUpWallets.map((t) => t.wallet)].filter((w) => !exclude.has(w.toLowerCase()));
+  // People also counts everyone who claimed their free G$ in GoodCash (from 30 Nov 2026), not only those who moved money
+  const claimWallets = await listClaimWallets(env.ORDER_STORE).catch(() => [] as string[]);
+  const users = [...moneyUsers, ...claimWallets.filter((w) => !exclude.has(w))];
+  return { ...stats, usage, people: await summarisePeople(env, users, moneyUsers) };
 }
 
 /** GET /stats */

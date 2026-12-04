@@ -86,7 +86,7 @@ export async function handleVerified(env: VerifiedEnv, wallet: string): Promise<
 }
 
 const BATCH = 100;
-const MAX_BATCHES = 5;
+const MAX_BATCHES = 20;
 
 /**
  * GoodDollar identity ("root") of many wallets at once, in as few requests as possible. A wallet GoodDollar has not

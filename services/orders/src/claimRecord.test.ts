@@ -130,3 +130,19 @@ describe('POST /claim/record', () => {
     expect(bad.status).toBe(400);
   });
 });
+
+describe('listClaimWallets', () => {
+  it('lists every wallet that claimed, across pages, and skips odd keys', async () => {
+    const { listClaimWallets } = await import('./claimRecord');
+    const W1 = '0x' + '1'.repeat(40);
+    const W2 = '0x' + '2'.repeat(40);
+    const pages = [
+      { keys: [{ name: `claimw:${W1}` }, { name: 'claimw:nonsense' }], list_complete: false, cursor: 'next' },
+      { keys: [{ name: `claimw:${W2.toUpperCase().replace('0X', '0x')}` }], list_complete: true },
+    ];
+    const seen: Array<string | undefined> = [];
+    const store = { list: async (o: { cursor?: string }) => { seen.push(o.cursor); return pages[seen.length - 1]; } };
+    expect(await listClaimWallets(store as never)).toEqual([W1, W2]);
+    expect(seen).toEqual([undefined, 'next']);
+  });
+});
