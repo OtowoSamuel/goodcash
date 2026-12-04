@@ -51,7 +51,7 @@ Only the targets change, never today's numbers. Changing the measure (from users
 ### What the data says (4 Dec 2026)
 
 - **Claims are a one-off unless there is a reward.** 424 claims from 417 wallets since 30 Nov. Almost nobody has claimed a second time in GoodCash yet.
-- **The referral reward is what brings people.** Joins per day: 4, 1, 5, 4, 10, then 48 and 43 once the reward spread. 115 people joined and 50 counted, and 19 rewards were paid (125,500 G$). That's about 2,500 G$ (about ₦360, $0.28) per verified friend who claimed.
+- **The referral reward is what brings people.** Joins per day: 4, 1, 5, 4, 10, then 48 and 43 once the reward spread. 115 people joined and 50 counted, and 19 rewards were paid (125,500 G$). That's about 2,500 G$ (about ₦400, $0.28) per verified friend who claimed.
 - **One claim (about 110 G$) is far below the cash out minimum (5,060 G$).** A claimer can't cash out for weeks unless they earn more, from referral rewards for example.
 - **People who move money come back.** 29 of 63 money wallets came back (46%). 7 used both cash out and top-up.
 - **Cash outs per week:** 13, 2, 11, 75, then 35 in the week to Thursday. About $8 per cash out. 10.06M G$ in the first month.
