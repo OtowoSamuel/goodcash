@@ -78,7 +78,7 @@ VOTE_TANK_ENABLED = "true"
 # "true" AND the secret REFERRAL_KEY (the referral wallet's key, set with wrangler secret put). Top that wallet up by hand.
 REFERRAL_PAY_ENABLED = "true"
 # Most G$ of rewards and welcome gifts paid in one day (about 23 counted friends)
-REFERRAL_DAILY_G = "100000"
+REFERRAL_DAILY_G = "320000"
 # Each top-up fills the wallet to this much CELO. The shared vote (GoodCash + GoodBuildIt) needs about 0.2 CELO in the
 # wallet at today's fee (about 0.1 CELO is spent, the rest stays with the voter). 0.1 was too little.
 VOTE_TANK_CELO = "0.25"
