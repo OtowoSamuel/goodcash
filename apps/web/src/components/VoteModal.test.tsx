@@ -53,18 +53,19 @@ const voteButton = () => screen.findByRole('button', { name: /vote with/i });
 describe('VoteModal', () => {
   it('starts with all the voter\'s points chosen, shows the fee, and sends exactly that vote', async () => {
     m.sendVote.mockResolvedValue('0x' + 'ab'.repeat(32));
-    m.confirmVote.mockResolvedValue({ status: 'done', ballot: ballot({ mine: 5, partnerMine: 5, available: 0, allocated: 10, projects: 2 }) });
+    m.confirmVote.mockResolvedValue({ status: 'done', ballot: ballot({ mine: 10, available: 0, allocated: 10, projects: 1 }) });
     open();
     const btn = await voteButton();
     expect(btn).toHaveTextContent('Vote with 10 points');
     await waitFor(() => expect(screen.getByText(/Your wallet has enough/)).toBeInTheDocument());
-    // shared 50/50 with GoodBuildIt, and the voter is told so before voting
-    expect(m.estimateVoteFee).toHaveBeenCalledWith(WALLET, { newTotal: 5, partnerTotal: 5 });
-    expect(screen.getByText(/shared with GoodBuildIt/).textContent).toMatch(/5 to GoodCash and 5 to GoodBuildIt/);
+    // sharing with GoodBuildIt is paused: every point goes to GoodCash, and the voter is told so
+    expect(m.estimateVoteFee).toHaveBeenCalledWith(WALLET, { newTotal: 10, partnerTotal: null });
+    expect(screen.getByText(/All 10 points go to GoodCash/)).toBeInTheDocument();
+    expect(screen.queryByText(/GoodBuildIt/)).toBeNull();
     fireEvent.click(btn);
     await waitFor(() => expect(screen.getByText(/Thank you!/)).toBeInTheDocument());
-    expect(m.sendVote).toHaveBeenCalledWith(WALLET, { newTotal: 5, partnerTotal: 5 }, 520_000n);
-    expect(screen.getByText(/GoodCash now has 5 points from you/).textContent).toMatch(/and GoodBuildIt has 5/);
+    expect(m.sendVote).toHaveBeenCalledWith(WALLET, { newTotal: 10, partnerTotal: null }, 520_000n);
+    expect(screen.getByText(/GoodCash now has 10 points from you/).textContent).not.toMatch(/GoodBuildIt/);
   });
 
   it('lets the voter choose fewer points, and the vote follows the slider', async () => {
@@ -74,10 +75,10 @@ describe('VoteModal', () => {
     await voteButton();
     fireEvent.change(screen.getByRole('slider'), { target: { value: '4' } });
     expect(await screen.findByRole('button', { name: 'Vote with 4 points' })).toBeInTheDocument();
-    await waitFor(() => expect(m.estimateVoteFee).toHaveBeenLastCalledWith(WALLET, { newTotal: 2, partnerTotal: 2 }));
+    await waitFor(() => expect(m.estimateVoteFee).toHaveBeenLastCalledWith(WALLET, { newTotal: 4, partnerTotal: null }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Vote with 4 points' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Vote with 4 points' }));
-    await waitFor(() => expect(m.sendVote).toHaveBeenCalledWith(WALLET, { newTotal: 2, partnerTotal: 2 }, 520_000n));
+    await waitFor(() => expect(m.sendVote).toHaveBeenCalledWith(WALLET, { newTotal: 4, partnerTotal: null }, 520_000n));
   });
 
   it('adds to existing support: the total sent is existing plus the new points', async () => {
@@ -86,8 +87,8 @@ describe('VoteModal', () => {
     const already = await screen.findByText(/You already support GoodCash/);
     expect(already.parentElement).toHaveTextContent('with 2 points');
     await voteButton();
-    // 2 already with GoodCash, 3 free: GoodCash's total 2+2, GoodBuildIt's 0+1 (totals, not shares)
-    await waitFor(() => expect(m.estimateVoteFee).toHaveBeenCalledWith(WALLET, { newTotal: 4, partnerTotal: 1 }));
+    // 2 already with GoodCash, 3 free: GoodCash.s total becomes 2+3 (totals, not shares)
+    await waitFor(() => expect(m.estimateVoteFee).toHaveBeenCalledWith(WALLET, { newTotal: 5, partnerTotal: null }));
   });
 
   it('gives every point to GoodCash, and says so, when GoodBuildIt is not an active project', async () => {
@@ -234,7 +235,7 @@ describe('VoteModal', () => {
       await waitFor(() => expect(screen.getByText(/GoodCash now has 10 points/)).toBeInTheDocument(), { timeout: 8000 });
       expect(m.registerVoter).toHaveBeenCalledWith(WALLET, undefined, undefined, expect.anything());
       expect(m.sendVote).toHaveBeenCalledTimes(1);
-      expect(m.sendVote).toHaveBeenCalledWith(WALLET, { newTotal: 5, partnerTotal: 5 }, 520_000n);
+      expect(m.sendVote).toHaveBeenCalledWith(WALLET, { newTotal: 10, partnerTotal: null }, 520_000n);
       // registering comes first
       expect(m.registerVoter.mock.invocationCallOrder[0]).toBeLessThan(m.sendVote.mock.invocationCallOrder[0]);
     });
@@ -246,7 +247,7 @@ describe('VoteModal', () => {
       m.confirmVote.mockResolvedValue({ status: 'done', ballot: ballot({ mine: 500 }) });
       open();
       fireEvent.click(await screen.findByRole('button', { name: 'Vote' }));
-      await waitFor(() => expect(m.sendVote).toHaveBeenCalledWith(WALLET, { newTotal: 250, partnerTotal: 250 }, 520_000n), { timeout: 8000 });
+      await waitFor(() => expect(m.sendVote).toHaveBeenCalledWith(WALLET, { newTotal: 500, partnerTotal: null }, 520_000n), { timeout: 8000 });
     });
 
     it('a first-time voter short of CELO gets the fee from GoodCash, then the vote goes on by itself', async () => {
@@ -304,7 +305,7 @@ describe('VoteModal', () => {
       m.confirmVote.mockResolvedValue({ status: 'done', ballot: ballot({ mine: 10 }) });
       open();
       fireEvent.click(await screen.findByRole('button', { name: 'Vote' }));
-      await waitFor(() => expect(m.sendVote).toHaveBeenCalledWith(WALLET, { newTotal: 5, partnerTotal: 5 }, 520_000n), { timeout: 10000 });
+      await waitFor(() => expect(m.sendVote).toHaveBeenCalledWith(WALLET, { newTotal: 10, partnerTotal: null }, 520_000n), { timeout: 10000 });
     });
 
     it.each([

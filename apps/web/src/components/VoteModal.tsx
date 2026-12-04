@@ -334,7 +334,7 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
   return (
     <Modal label="Vote for GoodCash" title="Vote for GoodCash" onClose={busy ? () => undefined : onClose} z={70} tone="white" footer={footer}>
       <div className="gc-note">
-        <b>Voting is free.</b> GoodCash is in the GoodBuilders programme, and verified GoodDollar members help decide how much funding each project gets. Your vote uses voting points, not G$. Only a small network fee is paid, in CELO.
+        <b>You can support GoodCash by voting.</b> Your vote uses voting points, not G$. Only a small network fee is paid, in CELO.
       </div>
 
       {phase === 'loading' && <div className="gc-sm" style={{ marginTop: 12 }} role="status">Checking your wallet…</div>}
@@ -372,7 +372,7 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
 
       {firstVote && (
         <div className="gc-sm" style={{ marginTop: 8 }}>
-          You are verified. Tap <b>Vote</b> and we set up your voting points, then vote with all of them, shared between GoodCash and GoodBuildIt, a fellow GoodDollar project. Your wallet will ask you to approve two things: a free message first (no money), then the vote.
+          You are verified. Tap <b>Vote</b> to support GoodCash.
         </div>
       )}
 

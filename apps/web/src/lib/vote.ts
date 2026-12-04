@@ -171,6 +171,12 @@ export interface VoteTotals {
   partnerTotal: number | null;
 }
 
+/**
+ * Sharing votes with GoodBuildIt is PAUSED (founder's call, 4 Dec 2026): every point goes to GoodCash.
+ * To bring it back, set this to true; the split code and its tests are kept.
+ */
+export const SHARE_WITH_GOODBUILDIT = false;
+
 export type VotePlan =
   | ({ ok: true; /** The same vote with every point to GoodCash, used if the shared vote would be refused */ alone: VoteTotals } & VoteTotals)
   | { ok: false; reason: 'not_active' | 'not_registered' | 'no_points' | 'too_many' | 'too_many_projects' | 'bad_amount' };
@@ -178,8 +184,9 @@ export type VotePlan =
 /**
  * Half the points (rounded down) to GoodBuildIt, the rest to GoodCash. Everything goes to GoodCash when GoodBuildIt is
  * not active, when only one point is given, or when the voter's project limit leaves room for one new project only.
+ * While SHARE_WITH_GOODBUILDIT is false, every point goes to GoodCash.
  */
-export function planVote(ballot: Ballot, points: number): VotePlan {
+export function planVote(ballot: Ballot, points: number, shareWithGoodBuildIt: boolean = SHARE_WITH_GOODBUILDIT): VotePlan {
   if (!ballot.active) return { ok: false, reason: 'not_active' };
   if (!ballot.registered) return { ok: false, reason: 'not_registered' };
   if (!Number.isInteger(points) || points < 1) return { ok: false, reason: 'bad_amount' };
@@ -191,7 +198,7 @@ export function planVote(ballot: Ballot, points: number): VotePlan {
   const gbNew = ballot.partnerMine === 0 ? 1 : 0;
   if (!room(gcNew)) return { ok: false, reason: 'too_many_projects' };
   const alone: VoteTotals = { newTotal: ballot.mine + points, partnerTotal: null };
-  const share = ballot.partnerActive && points >= 2 && room(gcNew + gbNew) ? Math.floor(points / 2) : 0;
+  const share = shareWithGoodBuildIt && ballot.partnerActive && points >= 2 && room(gcNew + gbNew) ? Math.floor(points / 2) : 0;
   // Other projects are never touched: only GoodCash's and GoodBuildIt's own totals are sent
   if (share === 0) return { ok: true, ...alone, alone };
   return { ok: true, newTotal: ballot.mine + points - share, partnerTotal: ballot.partnerMine + share, alone };
