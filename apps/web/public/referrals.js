@@ -7,7 +7,7 @@
   var dayMonth = function (d) { return new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }); };
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
   function plural(n, one, many) { return n === 1 ? one : many; }
-  function g(n) { return 'G$ ' + nf.format(Math.round(n)); }
+  function g(n) { return nf.format(Math.round(n)) + ' G$'; }
 
   var series = {};
   function drawChart(key) {
@@ -60,12 +60,10 @@
     $('meter-fill').style.width = used + '%';
     $('meter').setAttribute('aria-label', 'Budget used: ' + Math.round(used) + '%');
 
-    step('Joined', 'opened a link and tapped Accept', f.joined, f.joined, 'gr');
     step('Not verified yet', 'still to do the GoodDollar face check', f.notVerified, f.joined, 'gr');
     step('Verified, not claimed', 'still to claim their free G$ in GoodCash', f.verifiedNotClaimed, f.joined, 'ye');
-    step('Counted', 'verified and claimed in GoodCash', f.counted, f.joined, 'mi');
+    if (f.notChecked) step('Not checked yet', 'checked a few at a time', f.notChecked, f.joined, 'gr');
     var notes = [];
-    if (f.notChecked) notes.push(nf.format(f.notChecked) + ' more waiting friends not checked in this update.');
     if (f.dropped) notes.push(nf.format(f.dropped) + ' did not finish within 30 days, or did not count (for example, the same person twice).');
     $('funnel-note').textContent = notes.join(' ');
 
@@ -78,14 +76,11 @@
 
     var dl = $('r-money');
     [
-      ['Sent', g(s.paidG)],
-      ['Processing', g(s.onItsWayG)],
       ['Needs a look', s.needsCheckG ? g(s.needsCheckG) : null],
       ['Held for review', s.reviewG ? g(s.reviewG) : null],
       ['Rewards to inviters', nf.format(s.rewards.inviter.made) + ' (' + nf.format(s.rewards.inviter.paid) + ' sent)'],
-      ['Welcome gifts to friends', nf.format(s.rewards.welcome.made) + ' (' + nf.format(s.rewards.welcome.paid) + ' sent)'],
+      ['Welcome gifts to friends', s.welcomeG ? nf.format(s.rewards.welcome.made) + ' (' + nf.format(s.rewards.welcome.paid) + ' sent)' : null],
       ['Promised so far', g(s.committedG)],
-      ['Budget', g(s.budgetG)],
       ['Cost per counted friend', f.counted ? g(s.committedG / f.counted) : '–'],
     ].forEach(function (it) {
       if (it[1] === null) return;

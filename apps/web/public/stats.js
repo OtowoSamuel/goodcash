@@ -91,6 +91,7 @@
       $('excluded').textContent = 'Not counted: ' + nf.format(s.excluded.cashOuts) + ' test ' + plural(s.excluded.cashOuts, 'cash out', 'cash outs') + ' from our own wallets.';
     }
     var pe = s.people, u = s.topUps, us = s.usage, t = s.totals;
+    if (s.partners && s.partners.active > 0) { $('partners').textContent = nf.format(s.partners.active) + plural(s.partners.active, ' partner app uses', ' partner apps use') + ' GoodCash.'; $('partners').hidden = false; }
 
     // Hero
     $('h-people').textContent = pe ? nf.format(pe.verifiedPeople) : '–';
@@ -120,17 +121,15 @@
     rows('r-people', [
       ['Verified people', pe ? nf.format(pe.verifiedPeople) : null],
       ['Cashed out or added', pe && pe.moneyPeople != null ? nf.format(pe.moneyPeople) : null],
-      ['Wallets that cashed out or added', us ? nf.format(us.wallets) : null],
-      ['Came back for more', us ? nf.format(us.cameBack) : null],
+      ['Used GoodCash more than once', us ? nf.format(us.cameBack) : null],
       ['Both cashed out and added', us ? nf.format(us.usedBoth) : null],
-      ['Partner apps', s.partners && s.partners.active > 0 ? nf.format(s.partners.active) : null],
     ]);
     rows('r-cash', [
       ['Cash outs', nf.format(t.cashOuts)],
       ['G$ cashed out', nf.format(t.gDollars)],
       ['Worth in US dollars', usd.format(t.dollars)],
       ['Average cash out', t.cashOuts ? usd.format(t.dollars / t.cashOuts) : '–'],
-      ['Came back for more', nf.format(t.repeatWallets)],
+      ['Cashed out more than once', nf.format(t.repeatWallets)],
     ]);
     if (u) {
       if (u.firstAt) $('since').textContent = 'Counted since ' + new Date(u.firstAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Lagos' }) + '.';
@@ -138,14 +137,14 @@
         ['Top-ups', nf.format(u.topUps)],
         ['Naira added', naira.format(u.naira)],
         ['Average top-up', u.topUps ? naira.format(u.naira / u.topUps) : '–'],
-        ['Came back for more', us ? nf.format(us.topUpCameBack) : null],
+        ['Added more than once', us ? nf.format(us.topUpCameBack) : null],
       ]);
     }
     if (cl && cl.claims) {
       if (cl.firstAt) $('claims-since').textContent = 'Counted since ' + new Date(cl.firstAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Lagos' }) + '.';
       rows('r-claims', [
         ['Claims', nf.format(cl.claims)],
-        ['People who claimed', nf.format(cl.wallets)],
+        ['Wallets that claimed', nf.format(cl.wallets)],
         ['G$ claimed', nf.format(Math.round(cl.gDollars))],
       ]);
       $('claims-card').hidden = false;

@@ -86,13 +86,14 @@ td.n,th.n{text-align:right}
     <span class="live" id="updated"><i aria-hidden="true"></i>Loading…</span>
   </div>
   <div class="hero skel" id="hero">
-    <div class="big mi"><b id="h-people">00</b><span id="hl-people">verified people</span><small>verified by GoodDollar</small></div>
+    <div class="big mi"><b id="h-people">00</b><span id="hl-people">verified people</span><small>who used GoodCash</small></div>
     <div class="big ye"><b id="h-g">0,000,000</b><span>G$ cashed out</span><small id="h-usd">&nbsp;</small></div>
     <div class="big"><b id="h-cashouts">00</b><span id="hl-cashouts">cash outs</span><small>paid to Nigerian banks</small></div>
     <div class="big"><b id="h-naira">₦00,000</b><span>added with naira</span><small id="h-topups">&nbsp;</small></div>
   </div>
   <div class="week" id="week" hidden><span class="lab">This week so far</span></div>
   <div id="error" class="err" hidden></div>
+  <p class="sub" id="partners" style="margin-top:10px" hidden></p>
   <p class="sub" id="excluded" style="margin-top:10px"></p>
 </section>
 
@@ -140,7 +141,7 @@ td.n,th.n{text-align:right}
 
 <section class="card">
   <h2 style="margin-top:0">Where these numbers come from</h2>
-  <p><b>Cash outs</b> come from the public records of our contracts on the Celo network, the same records anyone can open on the block explorer. <b>Top-ups</b> are a running count we keep: each confirmed naira payment is added once, as a count and an amount. <b>Claims</b> are counted once each, after we check on Celo that the claim really happened in GoodCash, from 30 November 2026. No name or bank detail is kept in these counts or shown here, and no partner is named. <b>Verified people</b> are checked with GoodDollar. Its first verification lasts 3 days and the next one 180 days, so everyone GoodDollar has verified is counted, even if they need to verify again. The page refreshes about every 10 minutes.</p>
+  <p><b>Cash outs</b> come from the public records of our contracts on the Celo network, the same records anyone can open on the block explorer. <b>Top-ups</b> are a running count we keep: each confirmed naira payment is added once, as a count and an amount. <b>Claims</b> are counted once each, after we check on Celo that the claim really happened in GoodCash, from 30 November 2026. No name or bank detail is kept in these counts or shown here, and no partner is named. <b>Verified people</b> are people GoodDollar has verified, each counted once. The page refreshes about every 10 minutes.</p>
   <details>
     <summary>By contract (technical detail)</summary>
     <div style="overflow-x:auto"><table><thead><tr><th>Contract</th><th class="n">Cash outs</th><th class="n">G$</th></tr></thead><tbody id="routers"></tbody></table></div>
