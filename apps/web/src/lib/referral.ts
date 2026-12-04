@@ -98,7 +98,10 @@ function markHandled(wallet: string): void {
   }
 }
 
-export type AcceptResult = 'joined' | 'not_new' | 'already' | 'ended' | 'failed';
+/** How long Accept waits for the wallet to sign before saying it did not answer */
+export const SIGN_WAIT_MS = 120_000;
+
+export type AcceptResult = 'joined' | 'not_new' | 'already' | 'ended' | 'blocked' | 'failed';
 
 type Eip1193 = { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> };
 
@@ -112,14 +115,18 @@ export async function acceptInvite(wallet: string, provider: Eip1193, fetchFn: t
   const me = wallet.toLowerCase();
   const message = buildJoinMessage(me, ref, now);
   const hex = '0x' + [...new TextEncoder().encode(message)].map((b) => b.toString(16).padStart(2, '0')).join('');
-  const signature = (await provider.request({ method: 'personal_sign', params: [hex, me] })) as string;
+  // A wallet app on another screen (WalletConnect) can leave the request unanswered: stop waiting after a while
+  const signature = (await Promise.race([
+    provider.request({ method: 'personal_sign', params: [hex, me] }),
+    new Promise((_, reject) => setTimeout(() => reject(Object.assign(new Error('WALLET_TIMEOUT'), { code: 'WALLET_TIMEOUT' })), SIGN_WAIT_MS)),
+  ])) as string;
   const res = await fetchFn(`${ORDERS_API_BASE}/referral/join`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ wallet: me, ref, signature, issuedAt: now }),
   });
   const body = (await res.json().catch(() => ({}))) as { ok?: boolean; reason?: string };
-  const out: AcceptResult = body.ok ? 'joined' : body.reason === 'already_used' || body.reason === 'already_verified' ? 'not_new' : body.reason === 'already' ? 'already' : body.reason === 'ended' ? 'ended' : 'failed';
+  const out: AcceptResult = body.ok ? 'joined' : body.reason === 'already_used' || body.reason === 'already_verified' ? 'not_new' : body.reason === 'already' ? 'already' : body.reason === 'ended' ? 'ended' : body.reason === 'blocked' ? 'blocked' : 'failed';
   if (out !== 'failed') markHandled(me);
   return out;
 }

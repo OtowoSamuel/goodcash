@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal } from './Modal';
 import { startGoodDollarVerification, verifyStartError } from '../lib/goodid';
-import { celoText } from '../lib/router';
+import { celoText, hasInjectedWallet } from '../lib/router';
+import { getWalletLink, openWalletApp } from '../lib/walletLink';
 import {
   askForVoteFee,
   type SignedProof,
@@ -322,6 +323,18 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
   else if (phase === 'ready' && plan?.ok) footer = primary(`Vote with ${points} ${points === 1 ? 'point' : 'points'}`, () => void vote(), canVote);
   else if (busy) footer = primary('', () => undefined, false);
   else footer = primary('Close', onClose, true);
+  // On a phone the wallet app does not open by itself while it waits for a signature or the vote
+  const walletLink = (phase === 'registering' || phase === 'sending') && !hasInjectedWallet() ? getWalletLink() : null;
+  if (walletLink) {
+    footer = (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
+        <button type="button" onClick={openWalletApp} className="gc-btn gc-btn--white gc-hit" style={{ height: 46, width: '100%' }}>
+          Open {walletLink.name} to approve
+        </button>
+        {footer}
+      </div>
+    );
+  }
 
   const showSteps = phase !== 'loading' && phase !== 'unavailable' && !!ballot && ballot.active;
   const stepStyle = (done: boolean, active: boolean): React.CSSProperties => ({ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', fontWeight: 800, opacity: done || active ? 1 : 0.55 });

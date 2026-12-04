@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { acceptInvite, inviteHandled, savedReferral, WELCOME_G, type AcceptResult } from '../lib/referral';
-import { getWalletProvider } from '../lib/router';
+import { getWalletProvider, hasInjectedWallet } from '../lib/router';
+import { getWalletLink, openWalletApp } from '../lib/walletLink';
+import { reportIssue } from '../lib/diag';
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
@@ -17,6 +19,7 @@ export const InviteAcceptCard: React.FC<{
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   if (hidden || !ref) return null;
+  const walletLink = !hasInjectedWallet() ? getWalletLink() : null;
 
   const go = async () => {
     setBusy(true);
@@ -32,15 +35,26 @@ export const InviteAcceptCard: React.FC<{
         );
       } else if (out === 'not_new') {
         setNote('This invite is for people new to GoodCash. You can still use everything in GoodCash as normal.');
+      } else if (out === 'blocked') {
+        setNote('This invite link no longer works. Ask your friend for a new one. You can still use everything in GoodCash as normal.');
       } else if (out === 'ended') {
         setNote('The invite rewards have ended. You can still use everything in GoodCash as normal.');
       } else {
+        reportIssue('invite_accept_failed', new Error('server said no'));
         setNote('We could not accept the invite right now. Please try again.');
       }
       if (out !== 'failed') setTimeout(() => setHidden(true), 6000);
     } catch (e) {
-      const code = (e as { code?: number })?.code;
-      setNote(code === 4001 || /reject|denied|cancel/i.test(String((e as Error)?.message)) ? 'You cancelled in your wallet. Tap Accept to try again.' : 'We could not accept the invite right now. Please try again.');
+      const code = (e as { code?: number | string })?.code;
+      const cancelled = code === 4001 || /reject|denied|cancel/i.test(String((e as Error)?.message));
+      if (!cancelled) reportIssue('invite_accept_failed', e);
+      setNote(
+        cancelled
+          ? 'You cancelled in your wallet. Tap Accept to try again.'
+          : code === 'WALLET_TIMEOUT'
+            ? 'Your wallet did not answer. Open your wallet app, then tap Accept again.'
+            : 'We could not accept the invite right now. Please try again.',
+      );
     } finally {
       setBusy(false);
     }
@@ -58,10 +72,17 @@ export const InviteAcceptCard: React.FC<{
           )}
         </div>
       </div>
-      {!note?.startsWith('Invite accepted') && !note?.startsWith('This invite') && !note?.startsWith('The invite') && (
-        <button type="button" className="gc-btn gc-btn--white gc-hit gc-claim__btn" onClick={() => void go()} disabled={busy} aria-busy={busy}>
-          {busy ? 'Check wallet…' : 'Accept'}
-        </button>
+      {!note?.startsWith('Invite accepted') && !note?.startsWith('This invite') && !note?.startsWith('The invite') && !note?.startsWith('This invite link') && (
+        busy && walletLink ? (
+          // On a phone the wallet app does not open by itself: a tap here opens it to sign
+          <button type="button" className="gc-btn gc-btn--white gc-hit gc-claim__btn" onClick={openWalletApp} aria-busy="true">
+            Open {walletLink.name} to sign
+          </button>
+        ) : (
+          <button type="button" className="gc-btn gc-btn--white gc-hit gc-claim__btn" onClick={() => void go()} disabled={busy} aria-busy={busy}>
+            {busy ? 'Check wallet…' : 'Accept'}
+          </button>
+        )
       )}
     </div>
   );

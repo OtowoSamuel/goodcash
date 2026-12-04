@@ -227,7 +227,13 @@ export function liveChain(env: Pick<ReferralEnv, 'CELO_RPC_URL' | 'ORDER_STORE' 
 
 export type JoinResult =
   | { ok: true }
-  | { ok: false; reason: 'bad_wallet' | 'self' | 'already' | 'ended' | 'already_used' | 'bad_signature' | 'error' };
+  | { ok: false; reason: 'bad_wallet' | 'self' | 'blocked' | 'already' | 'ended' | 'already_used' | 'bad_signature' | 'error' };
+
+/**
+ * Wallets that may never invite. 0xafDe… is GoodCash's old owner wallet, whose key was stolen on 29 Nov 2026: a
+ * reward for its links would go to the thief. Old links from it still reach people, so they are refused here.
+ */
+export const BLOCKED_INVITERS = new Set(['0xafdeebb89cda1669361117ea2eae3411f1228cb6']);
 
 /**
  * The exact text a friend signs to accept an invite. Free, sends nothing. The signature proves the wallet's owner
@@ -250,6 +256,7 @@ export async function joinReferral(store: Store, chain: Chain, input: JoinInput,
   const inviter = inviterFrom(input.ref);
   if (!friend || !inviter) return { ok: false, reason: 'bad_wallet' };
   if (friend === inviter) return { ok: false, reason: 'self' };
+  if (BLOCKED_INVITERS.has(inviter)) return { ok: false, reason: 'blocked' };
   if (now > Date.parse(REFERRAL.endsAt)) return { ok: false, reason: 'ended' };
   const issuedAt = typeof input.issuedAt === 'number' ? input.issuedAt : NaN;
   if (typeof input.signature !== 'string' || !/^0x[0-9a-fA-F]+$/.test(input.signature) || input.signature.length > 20_000) return { ok: false, reason: 'bad_signature' };

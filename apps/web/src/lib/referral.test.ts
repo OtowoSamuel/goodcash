@@ -85,6 +85,20 @@ describe('accepting an invite', () => {
     expect(inviteHandled(B)).toBe(false);
   });
 
+  it('stops waiting when the wallet never answers', async () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem(REF_KEY, A);
+      const provider = { request: vi.fn(() => new Promise<string>(() => {})) };
+      const out = acceptInvite(B, provider, vi.fn() as unknown as typeof fetch, T);
+      const check = expect(out).rejects.toMatchObject({ code: 'WALLET_TIMEOUT' });
+      await vi.advanceTimersByTimeAsync(120_000);
+      await check;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('passes on a cancel in the wallet', async () => {
     localStorage.setItem(REF_KEY, A);
     const provider = { request: vi.fn(async () => { throw Object.assign(new Error('User rejected'), { code: 4001 }); }) };

@@ -389,6 +389,13 @@ describe('paying rewards', () => {
 });
 
 describe('safety', () => {
+  it('refuses links from the stolen old owner wallet, and writes nothing', async () => {
+    const { kv, chain } = setup();
+    const stolen = '0xafDeEbB89Cda1669361117eA2EAe3411F1228cb6';
+    expect(await join(kv, chain, friend(1), stolen.toLowerCase(), T0)).toEqual({ ok: false, reason: 'blocked' });
+    expect([...kv.store.keys()]).toEqual([]);
+  });
+
   it('refuses a join that the wallet did not sign, or that was signed for another invite', async () => {
     const { kv, chain } = setup();
     const f = friend(1);

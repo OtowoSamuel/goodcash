@@ -51,4 +51,16 @@ describe('InviteAcceptCard', () => {
     expect(await screen.findByText(/You cancelled/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Accept' })).toBeEnabled();
   });
+
+  it('on a phone wallet app, offers a button that opens the wallet while it waits, and says so if the wallet never answers', async () => {
+    localStorage.setItem(REF_KEY, A);
+    localStorage.setItem('WALLETCONNECT_DEEPLINK_CHOICE', JSON.stringify({ name: 'MetaMask', href: 'metamask://' }));
+    let fail: (e: unknown) => void = () => {};
+    render(<InviteAcceptCard wallet={W} accept={vi.fn(() => new Promise<never>((_, reject) => { fail = reject; }))} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    expect(await screen.findByRole('button', { name: 'Open MetaMask to sign' })).toBeEnabled();
+    fail(Object.assign(new Error('WALLET_TIMEOUT'), { code: 'WALLET_TIMEOUT' }));
+    expect(await screen.findByText(/Your wallet did not answer/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Accept' })).toBeEnabled();
+  });
 });
