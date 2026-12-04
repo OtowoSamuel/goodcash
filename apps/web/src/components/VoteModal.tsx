@@ -372,7 +372,7 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
 
       {firstVote && (
         <div className="gc-sm" style={{ marginTop: 8 }}>
-          You are verified. Tap <b>Vote</b> to support GoodCash.
+          You are verified. Tap <b>Vote</b> to support GoodCash. Your points are shared between GoodCash and GoodBuildIt, a fellow GoodDollar project.
         </div>
       )}
 

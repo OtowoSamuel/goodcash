@@ -49,15 +49,15 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe('planVote while sharing with GoodBuildIt is paused', () => {
-  it('is paused: every point goes to GoodCash', () => {
-    expect(SHARE_WITH_GOODBUILDIT).toBe(false);
-    expect(planVoteDefault(base, 10)).toEqual({ ok: true, newTotal: 10, partnerTotal: null, alone: T(10) });
-    expect(planVoteDefault({ ...base, mine: 2, partnerMine: 1, allocated: 6, available: 4, projects: 3 }, 4)).toMatchObject({ ok: true, newTotal: 6, partnerTotal: null });
+describe('planVote shares with GoodBuildIt by default', () => {
+  it('is on: the default plan is the shared plan', () => {
+    expect(SHARE_WITH_GOODBUILDIT).toBe(true);
+    expect(planVoteDefault(base, 10)).toEqual(planVoteDefault(base, 10, true));
+    expect(planVoteDefault(base, 10, false)).toEqual({ ok: true, newTotal: 10, partnerTotal: null, alone: T(10) });
   });
 });
 
-// The split is kept for when sharing comes back (SHARE_WITH_GOODBUILDIT = true)
+// The split (SHARE_WITH_GOODBUILDIT = true)
 describe('planVote (shared 50/50 with GoodBuildIt)', () => {
   const planVote = (b: Ballot, p: number) => planVoteDefault(b, p, true);
   const totals = (p: ReturnType<typeof planVote>) => (p.ok ? { newTotal: p.newTotal, partnerTotal: p.partnerTotal } : p);

@@ -183,10 +183,10 @@ export interface VoteTotals {
 }
 
 /**
- * Sharing votes with GoodBuildIt is PAUSED (founder's call, 4 Dec 2026): every point goes to GoodCash.
- * To bring it back, set this to true; the split code and its tests are kept.
+ * Votes are shared with GoodBuildIt (paused on 4 Dec 2026, turned back on the same day by the founder).
+ * Set to false to send every point to GoodCash; the split code and its tests are kept either way.
  */
-export const SHARE_WITH_GOODBUILDIT = false;
+export const SHARE_WITH_GOODBUILDIT = true;
 
 export type VotePlan =
   | ({ ok: true; /** The same vote with every point to GoodCash, used if the shared vote would be refused */ alone: VoteTotals } & VoteTotals)
