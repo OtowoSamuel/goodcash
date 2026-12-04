@@ -14,8 +14,8 @@ import { CELO_RPC_URL, ensureCeloChain, getWalletProvider } from './router';
 export const VOTE_CHAIN_ID = 42220;
 /** GoodBuilders Season 5 council (Flow State) */
 export const VOTE_COUNCIL: Address = '0x889e0aadaa3f8b28a794ef70da147827c620a590';
-/** GoodCash's funding address in that council (recipient number 11 when this was written) */
-export const GOODCASH_RECIPIENT: Address = '0xafdeebb89cda1669361117ea2eae3411f1228cb6';
+/** GoodCash's funding address in that council: recipient 13 since the old one (recipient 11) was removed after its key was stolen */
+export const GOODCASH_RECIPIENT: Address = '0xfb5ded21c08c8cda342f212419c4904b59550599';
 /**
  * GoodBuildIt, a fellow GoodBuilders project (recipient number 10). Each vote from GoodCash is shared 50/50 with it,
  * the odd point going to GoodCash; GoodBuild's own app shares its voters' points with GoodCash the same way.

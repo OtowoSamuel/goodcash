@@ -37,7 +37,7 @@ Written 23 November 2026, from GoodBuild's guide. Each vote from GoodCash is sha
 
 - Network: Celo mainnet, chain 42220.
 - Council (GoodBuilders Season 5): `0x889e0aadaa3f8b28a794ef70da147827c620a590`.
-- GoodCash's funding address in the council: `0xafdeebb89cda1669361117ea2eae3411f1228cb6` (recipient 11, active, never removed).
+- GoodCash's funding address in the council: `0xfb5ded21c08c8cda342f212419c4904b59550599` (recipient 13). The old address `0xafde…8cb6` (recipient 11) was removed after its key was stolen on 29 Nov 2026; votes given to it did not move to the new address.
 - Voting points are plain whole numbers. Most voters have 10; some have more (one has 500), so the slider never assumes 10.
 - Flow State's registration service: `POST https://flowstate.network/api/flow-council/eligibility`. No API key. It refuses requests from other websites (no CORS), which is why `POST /vote/register` on our Worker forwards the signed message. Chain and council are fixed in the Worker; the customer cannot choose them.
 - The signed message format was checked against the live service: the right text passes the signature check and reaches the GoodDollar check; a one-word change is rejected as an invalid signature.
