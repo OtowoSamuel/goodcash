@@ -32,7 +32,6 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
   amountG,
   nairaEstimate,
   usdtEstimate,
-  usdtMin,
   oneTap,
   networkFee,
   ngnPerUsd,
@@ -59,7 +58,6 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
   };
 
   const nairaStr = nairaEstimate != null ? formatNaira(nairaEstimate) : '₦ -';
-  const floorUsdt = usdtMin ?? null;
   const amountStr = amountG != null ? `${amountG.toLocaleString()} G$` : '— G$';
 
   return (
@@ -92,7 +90,6 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
           <div className="gc-big">{nairaStr}</div>
           <div className="gc-sm">
             for {amountStr}
-            {floorUsdt != null && floorUsdt > 0 ? ` · never less than $${floorUsdt.toFixed(2)}, or nothing is sent` : ''}
           </div>
         </div>
 
@@ -137,10 +134,6 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
           <div className="gc-row">
             <span>Network fee (paid in CELO, not G$)</span>
             <span>{feeText}</span>
-          </div>
-          <div className="gc-row">
-            <span>Price protection</span>
-            <span>1%</span>
           </div>
         </div>
 

@@ -23,13 +23,14 @@ describe('Money words say only what is true', () => {
     expect(document.body.textContent).not.toMatch(/about/);
   });
 
-  it('Review shows the minimum the swap enforces, not the expected amount', () => {
+  it('Review makes no dollar floor promise and has no Price protection row', () => {
     render(
       <MobileReviewView amountG={8000} nairaEstimate={1302} usdtEstimate={0.9} usdtMin={0.89} onBack={vi.fn()} onConfirm={vi.fn()} />
     );
     expect(screen.getByText("You receive at today's rate")).toBeInTheDocument();
-    expect(screen.getByText(/never less than \$0\.89, or nothing is sent/)).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/\$0\.90/);
+    expect(document.body.textContent).not.toMatch(/never less than/i);
+    expect(document.body.textContent).not.toMatch(/\$\s?\d/);
+    expect(document.body.textContent).not.toMatch(/Price protection/);
   });
 
   it('Welcome states the 10% GoodDollar reserve cost, never a lone "1% fee"', () => {
