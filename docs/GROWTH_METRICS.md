@@ -45,3 +45,33 @@ Claims count as use, because each one creates a G$ holder inside GoodCash. Volum
 ## GoodBuilders
 
 Only the targets change, never today's numbers. Changing the measure (from users to monthly active verified people, transactions and volume) needs Rael's agreement, like the revision sent in November.
+
+## Proposed milestones, with the reasoning (added 4 Dec 2026)
+
+### What the data says (4 Dec 2026)
+
+- **Claims are a one-off unless there is a reward.** 424 claims from 417 wallets since 30 Nov. Almost nobody has claimed a second time in GoodCash yet.
+- **The referral reward is what brings people.** Joins per day: 4, 1, 5, 4, 10, then 48 and 43 once the reward spread. 115 people joined and 50 counted, and 19 rewards were paid (125,500 G$). That's about 2,500 G$ (about ₦360, $0.28) per verified friend who claimed.
+- **One claim (about 110 G$) is far below the cash out minimum (5,060 G$).** A claimer can't cash out for weeks unless they earn more, from referral rewards for example.
+- **People who move money come back.** 29 of 63 money wallets came back (46%). 7 used both cash out and top-up.
+- **Cash outs per week:** 13, 2, 11, 75, then 35 in the week to Thursday. About $8 per cash out. 10.06M G$ in the first month.
+- **New money wallets per week:** 4, 5, 6, 32, 16. Without a reward it's about 5 a week. With the reward it's 16 to 32.
+- **Partners active:** 6.
+
+### Targets
+
+| Measure | 15 Dec 2026 | 31 Jan 2027 | 31 Mar 2027 |
+| --- | --- | --- | --- |
+| Monthly active verified people | 600 | 500 | 1,000 |
+| Transactions in the month (claims, cash outs, top-ups) | 900 | 1,500 | 3,000 |
+| Volume in the month (cash out plus top-up, in dollars) | $1,500 | $2,000 | $4,000 |
+| G$ through the contract, running total | 13M | 18M | 25M |
+| Money users who come back | 40% | 40% | 40% |
+| Partners with a real transaction | 6 | 8 | 10 |
+
+### Why these numbers
+
+- **15 Dec:** 479 today, plus about 120 more counted friends while the referral runs to 15 Dec, if the referral wallet is topped up. It holds 63,500 G$, enough for about 10 more rewards.
+- **31 Jan:** after the referral ends, one-off claimers drop away. 500 assumes a smaller ongoing reward of about 1.3M G$ (about $150) a month. Without one, expect about 300. January is also when cash out with no CELO goes live, so more claimers can cash out.
+- **31 Mar:** 1,000 means about 400 new verified people a month at about 2,500 G$ each, kept up for two months. Volume of $4,000 is about 400 cash outs at $10. The G$ running total grows by about 3 to 4M a month, as in the first month.
+- **Not promised:** that people claim daily in GoodCash without a reward. The data so far says they don't.
