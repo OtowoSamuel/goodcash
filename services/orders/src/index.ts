@@ -9,6 +9,7 @@
  *   POST /webhooks/paycrest    Receive and verify Paycrest status webhooks
  */
 
+import { explorerUrl } from './explorer';
 import { watchPayoutPrice, payoutHealth } from './payoutWatch';
 import { checkRelayQuote } from '@goodcash/core';
 import { handleStats } from './stats';
@@ -56,6 +57,7 @@ export interface Env {
   RATE_LIMITER?: { limit: (opts: { key: string }) => Promise<{ success: boolean }> }; // Cloudflare rate-limit binding (no storage writes)
   RESEND_FROM?: string;           // Sender for customer emails, e.g. "GoodCash <hello@goodcash.xyz>" (needs a verified domain)
   BLOCKSCOUT_URL?: string;        // Indexer used to find a wallet's swaps (default celo.blockscout.com)
+  BLOCKSCOUT_API_KEY?: string;    // Secret: free key from dev.blockscout.com, so Cloudflare's shared addresses are not limited
   VERIFY_SWAP_ONCHAIN?: string;   // "false" disables swap-proof checks (tests/local only)
   RATE_LIMIT_MAX?: string;        // Requests per window per IP
   RATE_LIMIT_WINDOW_SECONDS?: string;
@@ -814,11 +816,10 @@ async function getWalletSwapRows(wallet: string, env: Env): Promise<SwapRow[]> {
   if (!rows) {
     try {
       const router = (env.ROUTER_ADDRESS || RETIRED_ROUTER_V1).toLowerCase();
-      const base = env.BLOCKSCOUT_URL || 'https://celo.blockscout.com';
       const topic1 = `0x${'0'.repeat(24)}${w.slice(2)}`;
       const res = await fetch(
-        `${base}/api?module=logs&action=getLogs&fromBlock=${ROUTER_DEPLOY_BLOCK}&toBlock=latest` +
-          `&address=${router}&topic0=${CASH_OUT_TOPIC}&topic1=${topic1}&topic0_1_opr=and`
+        explorerUrl(env, `/api?module=logs&action=getLogs&fromBlock=${ROUTER_DEPLOY_BLOCK}&toBlock=latest` +
+          `&address=${router}&topic0=${CASH_OUT_TOPIC}&topic1=${topic1}&topic0_1_opr=and`)
       );
       if (!res.ok) throw new Error(`indexer ${res.status}`);
       const payload = (await res.json()) as { result?: unknown };
@@ -2663,8 +2664,7 @@ export function matchOnrampDeliveries(
 async function fetchDeliveries(wallet: string, sinceSec: number, env: Env): Promise<OnrampDelivery[] | null> {
   let items: Array<Record<string, any>>;
   try {
-    const base = env.BLOCKSCOUT_URL || 'https://celo.blockscout.com';
-    const res = await fetch(`${base}/api/v2/addresses/${wallet.toLowerCase()}/token-transfers?type=ERC-20&filter=to`, {
+    const res = await fetch(explorerUrl(env, `/api/v2/addresses/${wallet.toLowerCase()}/token-transfers?type=ERC-20&filter=to`), {
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(4000),
     });
@@ -3140,7 +3140,9 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   // POST /referral/join { wallet, ref, signature, issuedAt } - a friend accepts an invite, signed by their own wallet.
   // Only a wallet GoodDollar has not verified yet is recorded; it counts later, once verified and claimed (on the schedule).
   if (m === 'POST' && pathname === '/referral/join') {
-    const limited = await checkRateLimit(request, env, 'referral-join', 'strict');
+    // Normal limit, not strict: many phones on one Nigerian mobile network share one address, and the signature already
+    // proves each request (strict, 5 a minute, turned friends away on 4 Dec 2026)
+    const limited = await checkRateLimit(request, env, 'referral-join');
     if (limited) return limited;
     let body: { wallet?: unknown; ref?: unknown; signature?: unknown; issuedAt?: unknown };
     try {

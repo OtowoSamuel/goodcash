@@ -9,6 +9,7 @@
  */
 
 import { countActivePartners } from './partnerActive';
+import { explorerUrl } from './explorer';
 import { summarisePeople, type PeopleSummary } from './people';
 import { excludedWallets, readTopUpTotals, summariseTopUps, type TopUpSummary } from './topupStats';
 import { listClaimWallets, readClaimTotals, summariseClaims } from './claimRecord';
@@ -17,6 +18,7 @@ import { listTopUpWallets, summariseUsage, type UsageSummary } from './usage';
 export interface StatsEnv {
   ORDER_STORE: KVNamespace;
   BLOCKSCOUT_URL?: string;
+  BLOCKSCOUT_API_KEY?: string;
   ROUTER_ADDRESS?: string;
   ROUTER_V2_ADDRESS?: string;
   ROUTER_V2_DEPLOY_BLOCK?: string;
@@ -114,12 +116,11 @@ export function decodeCashOut(log: ExplorerLog, router: 'v1' | 'v2'): CashOutRow
 }
 
 async function fetchLogs(env: StatsEnv, address: string, topic0: string, fromBlock: number): Promise<ExplorerLog[]> {
-  const base = env.BLOCKSCOUT_URL || 'https://celo.blockscout.com';
   const all: ExplorerLog[] = [];
   let from = fromBlock;
   for (let page = 0; page < MAX_PAGES; page++) {
     const res = await fetch(
-      `${base}/api?module=logs&action=getLogs&fromBlock=${from}&toBlock=latest&address=${address}&topic0=${topic0}`,
+      explorerUrl(env, `/api?module=logs&action=getLogs&fromBlock=${from}&toBlock=latest&address=${address}&topic0=${topic0}`),
     );
     if (!res.ok) throw new Error(`explorer ${res.status}`);
     const body = (await res.json()) as { result?: Array<ExplorerLog & { blockNumber: string }>; message?: string };

@@ -29,6 +29,7 @@
  *   refpay-total                   -> G$ committed to rewards so far
  *   refpay-day:<yyyy-mm-dd>        -> G$ paid that day
  */
+import { explorerUrl } from './explorer';
 import { createPublicClient, createWalletClient, decodeFunctionResult, encodeFunctionData, http, parseAbi, type Hex } from 'viem';
 import { lastGoodCashClaim } from './claimRecord';
 import { privateKeyToAccount } from 'viem/accounts';
@@ -107,6 +108,7 @@ export interface ReferralEnv {
   KEY_LOCK?: DurableObjectNamespace;
   CELO_RPC_URL?: string;
   BLOCKSCOUT_URL?: string;
+  BLOCKSCOUT_API_KEY?: string;
   ROUTER_ADDRESS?: string;
   ROUTER_V2_ADDRESS?: string;
   ROUTER_V2_DEPLOY_BLOCK?: string;
@@ -162,7 +164,7 @@ export function rpcFor(env: Pick<ReferralEnv, 'CELO_RPC_URL'>) {
   };
 }
 
-export function liveChain(env: Pick<ReferralEnv, 'CELO_RPC_URL' | 'ORDER_STORE' | 'BLOCKSCOUT_URL' | 'ROUTER_ADDRESS' | 'ROUTER_V2_ADDRESS' | 'ROUTER_V2_DEPLOY_BLOCK'>): Chain {
+export function liveChain(env: Pick<ReferralEnv, 'CELO_RPC_URL' | 'ORDER_STORE' | 'BLOCKSCOUT_URL' | 'BLOCKSCOUT_API_KEY' | 'ROUTER_ADDRESS' | 'ROUTER_V2_ADDRESS' | 'ROUTER_V2_DEPLOY_BLOCK'>): Chain {
   const rpc = rpcFor(env);
   const call = async (to: string, functionName: 'getWhitelistedRoot' | 'connectedAccounts' | 'identities' | 'lastClaimed', arg: string) => {
     const data = encodeFunctionData({ abi: ABI, functionName, args: [arg as Hex] });
@@ -192,13 +194,12 @@ export function liveChain(env: Pick<ReferralEnv, 'CELO_RPC_URL' | 'ORDER_STORE' 
       const times: number[] = [];
       const raw = await env.ORDER_STORE.get(`${TOPUP_WALLET_PREFIX}${me}`);
       if (raw !== null) times.push(parseTopUpWallet(raw)?.first ?? 0); // a top-up with no known date counts as long ago
-      const base = env.BLOCKSCOUT_URL || 'https://celo.blockscout.com';
       const topic1 = `0x${'0'.repeat(24)}${me.slice(2)}`;
       const v2 = env.ROUTER_V2_ADDRESS && WALLET.test(env.ROUTER_V2_ADDRESS) ? env.ROUTER_V2_ADDRESS : null;
       const v2Block = Number(env.ROUTER_V2_DEPLOY_BLOCK) > 0 ? Number(env.ROUTER_V2_DEPLOY_BLOCK) : V1_DEPLOY_BLOCK;
       const routers: Array<[string, string, number]> = [[env.ROUTER_ADDRESS || V1_ROUTER, V1_TOPIC, V1_DEPLOY_BLOCK], ...(v2 ? [[v2, V2_TOPIC, v2Block] as [string, string, number]] : [])];
       for (const [address, topic0, from] of routers) {
-        const res = await fetch(`${base}/api?module=logs&action=getLogs&fromBlock=${from}&toBlock=latest&address=${address}&topic0=${topic0}&topic1=${topic1}&topic0_1_opr=and`);
+        const res = await fetch(explorerUrl(env, `/api?module=logs&action=getLogs&fromBlock=${from}&toBlock=latest&address=${address}&topic0=${topic0}&topic1=${topic1}&topic0_1_opr=and`));
         if (!res.ok) throw new Error(`explorer ${res.status}`);
         const body = (await res.json()) as { result?: Array<{ timeStamp?: string }>; message?: string };
         if (!Array.isArray(body.result)) {
