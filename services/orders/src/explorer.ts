@@ -11,8 +11,10 @@ export interface ExplorerEnv {
 
 /** Full explorer URL for a path such as `/api?module=logs&...` or `/api/v2/...`, with the key when one is set. */
 export function explorerUrl(env: ExplorerEnv, path: string): string {
-  const base = (env.BLOCKSCOUT_URL || 'https://celo.blockscout.com').replace(/\/+$/, '');
   const key = env.BLOCKSCOUT_API_KEY?.trim();
+  // Keys from dev.blockscout.com work on Blockscout's own API address (chain 42220 is Celo), not on celo.blockscout.com,
+  // which ignores them and keeps limiting us (seen 4 Dec 2026)
+  const base = (env.BLOCKSCOUT_URL || (key ? 'https://api.blockscout.com/42220' : 'https://celo.blockscout.com')).replace(/\/+$/, '');
   if (!key) return `${base}${path}`;
   return `${base}${path}${path.includes('?') ? '&' : '?'}apikey=${encodeURIComponent(key)}`;
 }
