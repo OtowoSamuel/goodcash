@@ -60,9 +60,11 @@
     $('meter-fill').style.width = used + '%';
     $('meter').setAttribute('aria-label', 'Budget used: ' + Math.round(used) + '%');
 
+    step('Joined', 'opened a link and tapped Accept', f.joined, f.joined, 'gr');
     step('Not verified yet', 'still to do the GoodDollar face check', f.notVerified, f.joined, 'gr');
     step('Verified, not claimed', 'still to claim their free G$ in GoodCash', f.verifiedNotClaimed, f.joined, 'ye');
     if (f.notChecked) step('Not checked yet', 'checked a few at a time', f.notChecked, f.joined, 'gr');
+    step('Counted', 'verified and claimed in GoodCash', f.counted, f.joined, 'mi');
     var notes = [];
     if (f.dropped) notes.push(nf.format(f.dropped) + ' did not finish within 30 days, or did not count (for example, the same person twice).');
     $('funnel-note').textContent = notes.join(' ');
@@ -76,6 +78,8 @@
 
     var dl = $('r-money');
     [
+      ['Sent', g(s.paidG)],
+      ['Still to send', g(s.onItsWayG)],
       ['Needs a look', s.needsCheckG ? g(s.needsCheckG) : null],
       ['Held for review', s.reviewG ? g(s.reviewG) : null],
       ['Rewards to inviters', nf.format(s.rewards.inviter.made) + ' (' + nf.format(s.rewards.inviter.paid) + ' sent)'],
