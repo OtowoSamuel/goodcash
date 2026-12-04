@@ -51,6 +51,7 @@ const COUNCIL_ABI = [
   },
   { type: 'function', name: 'recipientIdByAddress', stateMutability: 'view', inputs: [{ name: '', type: 'address' }], outputs: [{ name: '', type: 'uint160' }] },
   { type: 'function', name: 'maxVotingSpread', stateMutability: 'view', inputs: [], outputs: [{ name: '', type: 'uint8' }] },
+  { type: 'function', name: 'recipientById', stateMutability: 'view', inputs: [{ name: '', type: 'uint160' }], outputs: [{ name: '', type: 'address' }] },
   {
     type: 'function',
     name: 'vote',
@@ -116,7 +117,17 @@ export async function readBallot(wallet: string, client: ReadClient = publicClie
     read<number>(client, 'maxVotingSpread', [], blockNumber),
   ]);
   const power = Number(voter.votingPower);
-  const given = voter.votes.filter((v) => v.amount > 0n);
+  // Points left on a project the council has since removed (GoodCash's old project 11 after its key was stolen) still
+  // show in the voter's list, but the council no longer counts them: they are free to give again. A removed project
+  // reads as the zero address.
+  const listed = voter.votes.filter((v) => v.amount > 0n);
+  const stillThere = await Promise.all(
+    listed.map(async (v) => {
+      const a = await read<unknown>(client, 'recipientById', [v.recipientId], blockNumber);
+      return !(typeof a === 'string' && /^0x0{40}$/i.test(a));
+    }),
+  );
+  const given = listed.filter((_, i) => stillThere[i]);
   const allocated = given.reduce((n, v) => n + Number(v.amount), 0);
   const mine = recipientId === 0n ? 0 : Number(given.find((v) => v.recipientId === recipientId)?.amount ?? 0n);
   const partnerMine = partnerId === 0n ? 0 : Number(given.find((v) => v.recipientId === partnerId)?.amount ?? 0n);

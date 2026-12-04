@@ -142,6 +142,16 @@ describe('readBallot', () => {
     const b = await readBallot(WALLET, client({ votingPower: 10n, votes: [{ recipientId: 11n, amount: 2n }, { recipientId: 10n, amount: 1n }, { recipientId: 3n, amount: 4n }] }) as never);
     expect(b).toEqual({ registered: true, power: 10, allocated: 7, mine: 2, partnerMine: 1, partnerActive: true, available: 3, active: true, spread: 0, projects: 3 });
   });
+  it('does not count points left on a project the council removed (they are free to give again)', async () => {
+    const c = client({ votingPower: 20n, votes: [{ recipientId: 11n, amount: 10n }, { recipientId: 10n, amount: 10n }] }, { gc: 13n });
+    const base = c.readContract.getMockImplementation()!;
+    const council = {
+      readContract: async (a: { functionName: string; args?: unknown[] }): Promise<unknown> =>
+        a.functionName === 'recipientById' ? (a.args?.[0] === 11n ? '0x0000000000000000000000000000000000000000' : GOODBUILDIT_RECIPIENT) : base(a),
+    };
+    const b = await readBallot(WALLET, council as never);
+    expect(b).toMatchObject({ power: 20, allocated: 10, mine: 0, partnerMine: 10, available: 10, projects: 1, active: true });
+  });
   it('ignores projects given zero points', async () => {
     const b = await readBallot(WALLET, client({ votingPower: 10n, votes: [{ recipientId: 3n, amount: 0n }] }) as never);
     expect(b).toMatchObject({ allocated: 0, projects: 0, available: 10 });
