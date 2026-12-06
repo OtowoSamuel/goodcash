@@ -9,6 +9,7 @@
  *   POST /webhooks/paycrest    Receive and verify Paycrest status webhooks
  */
 
+import { priceLooksWrong, readRelayWatch, watchRelay } from './relayWatch';
 import { explorerUrl } from './explorer';
 import { watchPayoutPrice, payoutHealth } from './payoutWatch';
 import { checkRelayQuote } from '@goodcash/core';
@@ -2061,6 +2062,20 @@ async function handleOnrampQuote(request: Request, env: Env): Promise<Response> 
   if (!out?.amount) return unavailable();
   const gOut = Number(BigInt(out.amount)) / 1e18;
   const minOut = relay.details?.currencyOut?.minimumAmount ? Number(BigInt(relay.details.currencyOut.minimumAmount)) / 1e18 : gOut * 0.99;
+  // Relay keeps quoting even when it cannot deliver (relayWatch.ts): refuse before the customer pays any naira
+  const watch = (await readRelayWatch(env.ORDER_STORE))?.[asset] ?? null;
+  const label = ONRAMP_ASSETS[asset].label;
+  const paused = () => err(`Adding ${label} with naira is paused right now. Please try again later. Nothing has been taken.`, 503);
+  if (watch?.health === 'down') return paused();
+  const tooSmall = watch?.minUsd != null && usdtDelivered < watch.minUsd;
+  if (tooSmall || priceLooksWrong(gOut / usdtDelivered, watch?.refPerUsd ?? null)) {
+    if (watch?.minUsd != null && usdtDelivered < watch.minUsd) {
+      const least = Math.max(minNaira, Math.ceil(((watch.minUsd + ONRAMP_FEE_RESERVE_USDT) * rate) / 100) * 100);
+      return json({ error: `For now, the least you can add is ₦${least.toLocaleString('en-US')}. Smaller amounts can't be turned into ${label} at the moment.`, minNaira: least }, 400);
+    }
+    console.error(`[onramp] ${label} price looks wrong: ${Math.round(gOut / usdtDelivered)} per dollar, normal ${Math.round(watch?.refPerUsd ?? 0)}`);
+    return paused();
+  }
   const feeUsd = Number(relay.fees?.relayer?.amountUsd ?? 0) + Number(relay.fees?.gas?.amountUsd ?? 0) + Number(relay.fees?.app?.amountUsd ?? 0);
   return json({
     naira,
@@ -2298,6 +2313,14 @@ async function handleRelayQuote(request: Request, env: Env): Promise<Response> {
     } catch (e) {
       console.error('[relay] quote refused:', (e as Error).message);
       return err('Could not get a price right now. Please try again.', 502);
+    }
+    // Relay can quote a price it cannot deliver (6 Dec 2026): stop before the customer signs anything
+    const outAtomic = (quote as { details?: { currencyOut?: { amount?: string } } }).details?.currencyOut?.amount;
+    const perUsd = typeof outAtomic === 'string' && /^\d+$/.test(outAtomic) ? Number(BigInt(outAtomic)) / 1e18 / (Number(amount) / 1e6) : null;
+    const watched = (await readRelayWatch(env.ORDER_STORE))?.[asset] ?? null;
+    if (watched?.health === 'down' || priceLooksWrong(perUsd, watched?.refPerUsd ?? null)) {
+      console.error(`[relay] conversion refused, price looks wrong: ${perUsd === null ? 'none' : Math.round(perUsd)} per dollar, normal ${Math.round(watched?.refPerUsd ?? 0)}`);
+      return err(`We can't turn your dollars into ${ONRAMP_ASSETS[asset].label} right now. Your dollars are safe in your wallet. Please try again in a few hours.`, 503);
     }
     // Remember which order, wallet, asset and amount this price was for, so the signed answer can only be used for that
     const quoted = (quote as { requestId?: string }).requestId;
@@ -3380,6 +3403,11 @@ export default {
       await watchPayoutPrice(env);
     } catch (e) {
       console.error('[payout-watch] failed:', e);
+    }
+    try {
+      await watchRelay(env);
+    } catch (e) {
+      console.error('[relay-watch] failed:', e);
     }
   },
 };
