@@ -106,3 +106,32 @@ describe('the team\'s own wallets', () => {
     expect(s.excluded).toEqual({ cashOuts: 0, gDollars: 0 });
   });
 });
+
+describe('cash-out records kept in storage', () => {
+  it('reads only new blocks from the node, in windows, adds new cash outs once with their time, and moves the saved block on', async () => {
+    const { scanNewLogs, V2_TOPIC } = await import('./stats');
+    const v2 = '0x546698368a246539df5e641edc2b79c5782ea359';
+    const old = { transactionHash: '0xaa', data: '0x', topics: [V2_TOPIC], timeStamp: '0x1' };
+    const calls: Array<{ method: string; params: unknown[] }> = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (_u: string, init: RequestInit) => {
+      const { method, params } = JSON.parse(String(init.body));
+      calls.push({ method, params });
+      const result =
+        method === 'eth_blockNumber' ? '0x' + (100 + 6000 + 3).toString(16)
+        : method === 'eth_getLogs' ? ((params[0] as { fromBlock: string }).fromBlock === '0x65' ? [{ ...old, blockNumber: '0x70' }, { transactionHash: '0xbb', data: '0x01', topics: [V2_TOPIC], blockNumber: '0x70' }] : [])
+        : { timestamp: '0x6750' };
+      return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result }));
+    }) as typeof fetch;
+    try {
+      const next = await scanNewLogs({} as never, { block: 100, v1: [], v2: [old] }, v2);
+      expect(next.block).toBe(6100);
+      expect(next.v2.map((l) => l.transactionHash)).toEqual(['0xaa', '0xbb']);
+      expect(next.v2[1].timeStamp).toBe('0x6750');
+      const windows = calls.filter((c) => c.method === 'eth_getLogs').map((c) => (c.params[0] as { fromBlock: string; toBlock: string }));
+      expect(windows).toEqual([{ fromBlock: '0x65', toBlock: '0x13ec', address: v2, topics: [V2_TOPIC] }, { fromBlock: '0x13ed', toBlock: '0x17d4', address: v2, topics: [V2_TOPIC] }]);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+});

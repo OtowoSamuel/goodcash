@@ -118,6 +118,69 @@ export function decodeCashOut(log: ExplorerLog, router: 'v1' | 'v2'): CashOutRow
   return { tx: log.transactionHash, wallet, time, g: units(w[0], 18), usd: units(w[2], 6), router };
 }
 
+// --- Cash-out records kept in storage, topped up from Celo's node ------------------------------------------------
+
+export const SCAN_KEY = 'stats:logscan';
+const SCAN_WINDOW = 5000; // the public node answers at most 5,000 blocks per request
+const SCAN_MAX_WINDOWS = 12; // about 16 hours of blocks per build; more catches up on the next builds
+const SCAN_HEAD_LAG = 3; // the node's servers can be a few blocks apart
+
+export interface ScanState {
+  /** Last block already read */
+  block: number;
+  v1: ExplorerLog[];
+  v2: ExplorerLog[];
+}
+
+async function readScan(store: Pick<KVNamespace, 'get'>): Promise<ScanState | null> {
+  try {
+    const raw = await store.get(SCAN_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw) as ScanState;
+    return Number.isFinite(s.block) && Array.isArray(s.v1) && Array.isArray(s.v2) ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+async function rpc(env: StatsEnv, method: string, params: unknown[]): Promise<unknown> {
+  const res = await fetch(env.CELO_RPC_URL || 'https://forno.celo.org', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  const body = (await res.json().catch(() => null)) as { result?: unknown; error?: unknown } | null;
+  if (!res.ok || !body || body.error || body.result === undefined) throw new Error(`rpc ${method} failed`);
+  return body.result;
+}
+
+/** Reads the router's new cash-out records since the saved block (V1 is retired, so it has no new ones). */
+export async function scanNewLogs(env: StatsEnv, state: ScanState, v2: string): Promise<ScanState> {
+  const latest = parseInt(String(await rpc(env, 'eth_blockNumber', [])), 16) - SCAN_HEAD_LAG;
+  const seen = new Set(state.v2.map((l) => l.transactionHash.toLowerCase()));
+  const added: ExplorerLog[] = [];
+  const times = new Map<string, string>();
+  let from = state.block + 1;
+  for (let w = 0; w < SCAN_MAX_WINDOWS && from <= latest; w++) {
+    const to = Math.min(from + SCAN_WINDOW - 1, latest);
+    const logs = (await rpc(env, 'eth_getLogs', [{ fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}`, address: v2, topics: [V2_TOPIC] }])) as Array<{ transactionHash: string; data: string; topics: string[]; blockNumber: string }>;
+    for (const l of logs) {
+      if (seen.has(l.transactionHash.toLowerCase())) continue;
+      let ts = times.get(l.blockNumber);
+      if (!ts) {
+        const block = (await rpc(env, 'eth_getBlockByNumber', [l.blockNumber, false])) as { timestamp?: string } | null;
+        ts = block?.timestamp ?? '0x0';
+        times.set(l.blockNumber, ts);
+      }
+      seen.add(l.transactionHash.toLowerCase());
+      added.push({ transactionHash: l.transactionHash, data: l.data, topics: l.topics, timeStamp: ts });
+    }
+    from = to + 1;
+  }
+  return { block: from - 1, v1: state.v1, v2: [...state.v2, ...added] };
+}
+
 async function fetchLogs(env: StatsEnv, address: string, topic0: string, fromBlock: number): Promise<ExplorerLog[]> {
   const all: ExplorerLog[] = [];
   let from = fromBlock;
@@ -223,10 +286,22 @@ export async function buildStats(env: StatsEnv, now = new Date()): Promise<Stats
   const v2 = env.ROUTER_V2_ADDRESS && /^0x[0-9a-fA-F]{40}$/.test(env.ROUTER_V2_ADDRESS) ? env.ROUTER_V2_ADDRESS.toLowerCase() : null;
   const v2Block = Number(env.ROUTER_V2_DEPLOY_BLOCK) > 0 ? Number(env.ROUTER_V2_DEPLOY_BLOCK) : V1_DEPLOY_BLOCK;
 
-  const [logs1, logs2] = await Promise.all([
-    fetchLogs(env, v1, V1_TOPIC, V1_DEPLOY_BLOCK),
-    v2 ? fetchLogs(env, v2, V2_TOPIC, v2Block) : Promise.resolve([] as ExplorerLog[]),
-  ]);
+  // Cash-out records are kept in storage and topped up from Celo's own node, block by block. The block explorer is
+  // only asked when nothing is stored yet (it hung for a day from Cloudflare on 5 and 6 Dec 2026).
+  const saved = v2 ? await readScan(env.ORDER_STORE) : null;
+  let logs1: ExplorerLog[];
+  let logs2: ExplorerLog[];
+  if (saved && v2) {
+    const next = await scanNewLogs(env, saved, v2);
+    if (next.block > saved.block) await env.ORDER_STORE.put(SCAN_KEY, JSON.stringify(next)).catch(() => undefined);
+    logs1 = next.v1;
+    logs2 = next.v2;
+  } else {
+    [logs1, logs2] = await Promise.all([
+      fetchLogs(env, v1, V1_TOPIC, V1_DEPLOY_BLOCK),
+      v2 ? fetchLogs(env, v2, V2_TOPIC, v2Block) : Promise.resolve([] as ExplorerLog[]),
+    ]);
+  }
   const rows = [
     ...logs1.map((l) => decodeCashOut(l, 'v1')),
     ...logs2.map((l) => decodeCashOut(l, 'v2')),
