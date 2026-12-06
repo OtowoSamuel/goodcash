@@ -242,7 +242,9 @@ export async function buildStats(env: StatsEnv, now = new Date()): Promise<Stats
 /** GET /stats */
 export async function handleStats(env: StatsEnv): Promise<Response> {
   const edge = typeof caches !== 'undefined' ? (caches as unknown as { default?: Cache }).default : undefined;
-  const cacheKey = new Request('https://cache.goodcash.invalid/public-stats');
+  // The 10-minute window is part of the key, so a copy can never be served past its window even if the cache
+  // keeps it longer than asked (on 5 and 6 Dec 2026 one copy was served for over 20 hours)
+  const cacheKey = new Request(`https://cache.goodcash.invalid/public-stats/${Math.floor(Date.now() / (CACHE_SECONDS * 1000))}`);
   const headers = { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${CACHE_SECONDS}`, 'Access-Control-Allow-Origin': '*' };
 
   const hit = await edge?.match(cacheKey);
