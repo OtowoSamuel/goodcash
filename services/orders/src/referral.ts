@@ -199,7 +199,7 @@ export function liveChain(env: Pick<ReferralEnv, 'CELO_RPC_URL' | 'ORDER_STORE' 
       const v2Block = Number(env.ROUTER_V2_DEPLOY_BLOCK) > 0 ? Number(env.ROUTER_V2_DEPLOY_BLOCK) : V1_DEPLOY_BLOCK;
       const routers: Array<[string, string, number]> = [[env.ROUTER_ADDRESS || V1_ROUTER, V1_TOPIC, V1_DEPLOY_BLOCK], ...(v2 ? [[v2, V2_TOPIC, v2Block] as [string, string, number]] : [])];
       for (const [address, topic0, from] of routers) {
-        const res = await fetch(explorerUrl(env, `/api?module=logs&action=getLogs&fromBlock=${from}&toBlock=latest&address=${address}&topic0=${topic0}&topic1=${topic1}&topic0_1_opr=and`));
+        const res = await fetch(explorerUrl(env, `/api?module=logs&action=getLogs&fromBlock=${from}&toBlock=latest&address=${address}&topic0=${topic0}&topic1=${topic1}&topic0_1_opr=and`), { signal: AbortSignal.timeout(15_000) });
         if (!res.ok) throw new Error(`explorer ${res.status}`);
         const body = (await res.json()) as { result?: Array<{ timeStamp?: string }>; message?: string };
         if (!Array.isArray(body.result)) {

@@ -35,6 +35,9 @@ export const V2_TOPIC = '0xf76a7b57d20e27c73ccada71d551173e9a82e46372f8dedf840cb
 const USDT = '0x48065fbbe25f71c9282ddf5e1cd6d6a887483d5e';
 
 const CACHE_SECONDS = 600;
+/** One explorer call may take this long; the whole build this long, before the last good copy is shown instead */
+const EXPLORER_TIMEOUT_MS = 15_000;
+const BUILD_TIMEOUT_MS = 20_000;
 const SNAPSHOT_KEY = 'stats:snapshot';
 const PAGE_SIZE = 1000;
 const MAX_PAGES = 5;
@@ -121,6 +124,7 @@ async function fetchLogs(env: StatsEnv, address: string, topic0: string, fromBlo
   for (let page = 0; page < MAX_PAGES; page++) {
     const res = await fetch(
       explorerUrl(env, `/api?module=logs&action=getLogs&fromBlock=${from}&toBlock=latest&address=${address}&topic0=${topic0}`),
+      { signal: AbortSignal.timeout(EXPLORER_TIMEOUT_MS) },
     );
     if (!res.ok) throw new Error(`explorer ${res.status}`);
     const body = (await res.json()) as { result?: Array<ExplorerLog & { blockNumber: string }>; message?: string };
@@ -252,7 +256,11 @@ export async function handleStats(env: StatsEnv): Promise<Response> {
 
   let stats: Stats | null = null;
   try {
-    stats = await buildStats(env);
+    // Never leave the page waiting: past the limit, the last good copy is shown (and this build is dropped)
+    stats = await Promise.race([
+      buildStats(env),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('stats build took too long')), BUILD_TIMEOUT_MS)),
+    ]);
     const saved = await env.ORDER_STORE.get(SNAPSHOT_KEY).catch(() => null);
     const previous = saved ? (JSON.parse(saved) as Stats) : null;
     if (!previous || previous.totals.cashOuts !== stats.totals.cashOuts || previous.totals.gDollars !== stats.totals.gDollars) {
