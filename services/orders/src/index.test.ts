@@ -16,9 +16,10 @@ import type { Env } from './index.js';
 class MockKV {
   private store: Map<string, { value: string; expiration?: number }> = new Map();
 
-  async get(key: string): Promise<string | null> {
+  async get(key: string, type?: string): Promise<any> {
     const entry = this.store.get(key);
-    return entry ? entry.value : null;
+    if (!entry) return null;
+    return type === 'json' ? JSON.parse(entry.value) : entry.value;
   }
 
   async put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void> {
@@ -1138,6 +1139,38 @@ describe('GET /onramp/quote (Add G$)', () => {
       expect(text).toMatch(/not available right now/i);
       expect(text).not.toMatch(/paycrest|li\.quest|squid|usdt|lifi|base/i);
     }
+  });
+
+  it('Q3b. Says what works when the naira partner only takes small top-ups (7 Dec 2026), and pauses when nothing fits', async () => {
+    // The naira partner takes up to $2 (about ₦2,700); the swap is fine at every size
+    const kv = new MockKV();
+    await kv.put('onramp-watch:state', JSON.stringify({ health: 'low', maxUsd: 2, rate: 1384.52, since: 1 }));
+    vi.stubGlobal('fetch', mockFetch({ rate: null }));
+    let res = await worker.fetch(makeRequest('GET', '/onramp/quote?naira=7000'), makeEnv(kv));
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: string; maxNaira: number };
+    expect(body.error).toBe("For now, the most you can add is ₦2,700. Bigger amounts can't be added at the moment.");
+    expect(body.maxNaira).toBe(2700);
+
+    // The swap also needs at least $3: no amount fits both, so top-ups are paused
+    await kv.put('relay-watch:state', JSON.stringify({ g: { health: 'low', minUsd: 3, refPerUsd: 8800 }, celo: { health: 'ok', minUsd: 0.7, refPerUsd: null }, since: 1 }));
+    res = await worker.fetch(makeRequest('GET', '/onramp/quote?naira=7000'), makeEnv(kv));
+    expect(res.status).toBe(503);
+    expect(await res.text()).toMatch(/paused right now.*Nothing has been taken/);
+    vi.stubGlobal('fetch', mockFetch());
+    res = await worker.fetch(makeRequest('GET', '/onramp/quote?naira=1200'), makeEnv(kv));
+    expect(res.status).toBe(503);
+
+    // CELO has no swap floor, so small CELO top-ups still work
+    res = await worker.fetch(makeRequest('GET', '/onramp/quote?naira=2000&asset=celo'), makeEnv(kv));
+    expect(res.status).toBe(200);
+
+    // No naira provider at all
+    await kv.put('onramp-watch:state', JSON.stringify({ health: 'down', maxUsd: null, rate: null, since: 2 }));
+    vi.stubGlobal('fetch', mockFetch({ rate: null }));
+    res = await worker.fetch(makeRequest('GET', '/onramp/quote?naira=2000&asset=celo'), makeEnv(kv));
+    expect(res.status).toBe(503);
+    expect(await res.text()).toMatch(/Adding CELO with naira is paused right now/);
   });
 
   it('Q4. Rejects junk input', async () => {

@@ -310,7 +310,7 @@ export function friendlyAddError(err: unknown): string {
   if (/connect your wallet/i.test(raw)) return 'Connect your wallet first.';
   // The server's own plain sentences when the swap service cannot deliver (it checks before anything is signed)
   const plain = (e?.message ?? '').trim();
-  if (/dollars are safe in your wallet|paused right now|the least you can add/i.test(plain)) return plain;
+  if (/dollars are safe in your wallet|paused right now|the least you can add|the most you can add/i.test(plain)) return plain;
   if (/has not shown up/i.test(raw)) return 'Your money has not shown up in your wallet yet. Please wait a minute and try again.';
   return 'Something went wrong. Nothing was taken and your money is safe. Please try again.';
 }

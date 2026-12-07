@@ -10,6 +10,7 @@
  */
 
 import { priceLooksWrong, readRelayWatch, watchRelay } from './relayWatch';
+import { onrampMaxNaira, readOnrampWatch, watchOnrampPrice } from './onrampWatch';
 import { explorerUrl } from './explorer';
 import { watchPayoutPrice, payoutHealth } from './payoutWatch';
 import { checkRelayQuote } from '@goodcash/core';
@@ -2020,10 +2021,30 @@ async function handleOnrampQuote(request: Request, env: Env): Promise<Response> 
   if (wallet && !/^0x[0-9a-fA-F]{40}$/.test(wallet)) return err('Invalid wallet address', 400);
 
   const unavailable = () => err('Adding G$ is not available right now. Please try again later.', 503);
+  const label = ONRAMP_ASSETS[asset].label;
+  const paused = () => err(`Adding ${label} with naira is paused right now. Please try again later. Nothing has been taken.`, 503);
+
+  // What the two partners can take right now (onrampWatch.ts, relayWatch.ts)
+  const [onrampWatch, relayWatch] = await Promise.all([readOnrampWatch(env.ORDER_STORE), readRelayWatch(env.ORDER_STORE)]);
+  const watch = relayWatch?.[asset] ?? null;
+  const maxNaira = onrampMaxNaira(onrampWatch);
+  /** The least naira the swap can take, at this naira rate (null when the swap has no floor) */
+  const swapFloor = (r: number) => (watch?.minUsd != null ? Math.ceil(((watch.minUsd + ONRAMP_FEE_RESERVE_USDT) * r) / 100) * 100 : null);
+  /** True when no amount fits both the naira partner's most and the swap's least */
+  const nothingFits = (r: number) => maxNaira !== null && (maxNaira < ONRAMP_MIN_NAIRA || (swapFloor(r) ?? 0) > maxNaira);
 
   // 1. What the partner charges for dollars on Base (naira per dollar)
   const rate = await fetchOnrampRate(naira, env);
-  if (rate === null) return unavailable();
+  if (rate === null) {
+    // No naira provider for this amount: say what does work, instead of a vague message
+    const r = onrampWatch?.rate ?? null;
+    if (onrampWatch?.health === 'down' || r === null || nothingFits(r)) return onrampWatch ? paused() : unavailable();
+    if (maxNaira !== null && naira > maxNaira) {
+      return json({ error: `For now, the most you can add is ₦${maxNaira.toLocaleString('en-US')}. Bigger amounts can't be added at the moment.`, maxNaira }, 400);
+    }
+    return unavailable();
+  }
+  if (nothingFits(rate)) return paused();
 
   // 2. Dollars that actually reach the customer's wallet after the partner fee
   const usdtDelivered = naira / rate - ONRAMP_FEE_RESERVE_USDT;
@@ -2063,9 +2084,6 @@ async function handleOnrampQuote(request: Request, env: Env): Promise<Response> 
   const gOut = Number(BigInt(out.amount)) / 1e18;
   const minOut = relay.details?.currencyOut?.minimumAmount ? Number(BigInt(relay.details.currencyOut.minimumAmount)) / 1e18 : gOut * 0.99;
   // Relay keeps quoting even when it cannot deliver (relayWatch.ts): refuse before the customer pays any naira
-  const watch = (await readRelayWatch(env.ORDER_STORE))?.[asset] ?? null;
-  const label = ONRAMP_ASSETS[asset].label;
-  const paused = () => err(`Adding ${label} with naira is paused right now. Please try again later. Nothing has been taken.`, 503);
   if (watch?.health === 'down') return paused();
   const tooSmall = watch?.minUsd != null && usdtDelivered < watch.minUsd;
   if (tooSmall || priceLooksWrong(gOut / usdtDelivered, watch?.refPerUsd ?? null)) {
@@ -2155,7 +2173,11 @@ async function handleCreateOnrampOrder(request: Request, env: Env): Promise<Resp
 
   // The most this order's conversion may ever use: what the order is expected to deliver (see /relay/quote)
   const orderRate = await fetchOnrampRate(input.naira, env);
-  if (orderRate === null) return err('Adding G$ is not available right now. Please try again later.', 503);
+  if (orderRate === null) {
+    return (await readOnrampWatch(env.ORDER_STORE))?.health === 'down'
+      ? err('Adding G$ with naira is paused right now. Please try again later. Nothing has been taken.', 503)
+      : err('Adding G$ is not available right now. Please try again later.', 503);
+  }
   const maxUsdc = onrampMaxUsdc(input.naira, orderRate);
 
   const reference = generateRef('goodcash-in');
@@ -3403,6 +3425,11 @@ export default {
       await watchPayoutPrice(env);
     } catch (e) {
       console.error('[payout-watch] failed:', e);
+    }
+    try {
+      await watchOnrampPrice(env);
+    } catch (e) {
+      console.error('[onramp-watch] failed:', e);
     }
     try {
       await watchRelay(env);
