@@ -108,7 +108,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
   const idStoreArg = idStore === undefined ? undefined : idStore;
   const saved = useRef(loadSaved(wallet));
   const [step, setStep] = useState<Step>(
-    saved.current ? (saved.current.swapRequestId ? 'working' : saved.current.sent ? 'waiting' : 'pay') : 'amount'
+    saved.current ? (saved.current.swapRequestId ? (saved.current.swapFailed ? 'swap' : 'working') : saved.current.sent ? 'waiting' : 'pay') : 'amount'
   );
   const [showBank, setShowBank] = useState(false);
   const [email, setEmail] = useState('');
@@ -334,6 +334,11 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
           return;
         }
         if (s === 'failure' || s === 'refund') {
+          // Remember that this swap is over, so reopening goes straight to "Get my G$" instead of replaying the old failure
+          if (saved.current && !saved.current.swapFailed) {
+            saved.current = { ...saved.current, swapFailed: true };
+            save(saved.current);
+          }
           setError('That did not go through. Your money is safe in your wallet. Please try again.');
           setStep('swap');
           return;

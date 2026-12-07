@@ -9,6 +9,8 @@ export interface SavedAddGs {
   order: OnrampOrder;
   wallet: string;
   swapRequestId?: string;
+  /** That swap failed or was refunded: the money is back in the wallet, ready for another try */
+  swapFailed?: boolean;
   /** The customer asked for emails (kept only so the box is not shown twice) */
   emailed?: boolean;
   /** The customer said they sent the transfer */
