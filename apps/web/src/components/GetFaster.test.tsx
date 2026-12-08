@@ -29,4 +29,17 @@ describe('Get G$ faster', () => {
     expect(JSON.parse(String(init.body))).toEqual({ id: 'goodbuild-streak', wallet: W });
     expect(screen.getByText(/You can always cash out without them/)).toBeInTheDocument();
   });
+
+  it('also shows to people who already have enough, without a countdown', () => {
+    render(<GetFasterModal balanceG={6959} minimumG={5060} standing="ready" campaigns={[C]} wallet={W} onClose={() => {}} />);
+    expect(screen.getByText('You have enough to cash out')).toBeInTheDocument();
+    expect(screen.queryByText(/more and you can cash out/)).not.toBeInTheDocument();
+    expect(screen.getByText('GoodBuild 28-Day Streak')).toBeInTheDocument();
+  });
+
+  it('shows no numbers until the real balance is known', () => {
+    render(<GetFasterModal balanceG={0} minimumG={5060} standing="unknown" campaigns={[C]} wallet={W} onClose={() => {}} />);
+    expect(screen.queryByText(/more and you can cash out/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/You have enough/)).not.toBeInTheDocument();
+  });
 });

@@ -23,13 +23,15 @@ export function useCampaigns(enabled: boolean): Campaign[] {
   return list;
 }
 
-export const GetFasterCard: React.FC<{ onOpen: () => void }> = ({ onOpen }) => (
+export const GetFasterCard: React.FC<{ onOpen: () => void; ready?: boolean }> = ({ onOpen, ready = false }) => (
   <section className="gc-faster" aria-label="Get G$ faster">
     <span className="gc-faster__t">
       <Icon name="flash" size={20} />
       Get G$ faster
     </span>
-    <p className="gc-faster__p">Our partners are running campaigns. Join one and you could cash out sooner.</p>
+    <p className="gc-faster__p">
+      {ready ? 'Our partners are running campaigns. Join one to earn more G$.' : 'Our partners are running campaigns. Join one and you could cash out sooner.'}
+    </p>
     <button type="button" className="gc-faster__b gc-hit" onClick={onOpen}>
       See ways
       <Icon name="arrowRight" size={16} />
@@ -48,6 +50,8 @@ const initials = (name: string) =>
 interface ModalProps {
   balanceG: number;
   minimumG: number;
+  /** Where the balance stands against the cash out minimum; 'unknown' until the real balance and price are read */
+  standing?: 'below' | 'ready' | 'unknown';
   campaigns: Campaign[];
   wallet: string;
   /** Opens the daily free G$ claim; the row shows only when given */
@@ -55,7 +59,7 @@ interface ModalProps {
   onClose: () => void;
 }
 
-export const GetFasterModal: React.FC<ModalProps> = ({ balanceG, minimumG, campaigns, wallet, onClaim, onClose }) => {
+export const GetFasterModal: React.FC<ModalProps> = ({ balanceG, minimumG, standing = 'below', campaigns, wallet, onClaim, onClose }) => {
   const [hidden] = useHiddenBalance();
   const toGo = Math.max(0, Math.ceil(minimumG - balanceG));
   const pct = Math.max(0, Math.min(100, Math.round((balanceG / minimumG) * 100)));
@@ -63,6 +67,12 @@ export const GetFasterModal: React.FC<ModalProps> = ({ balanceG, minimumG, campa
   return (
     <Modal label="Get G$ faster" title="Get G$ faster" onClose={onClose} z={65}>
       <div className="gc-ways">
+        {standing === 'ready' ? (
+          <section className="gc-card gc-ways__progress" aria-label="Where you stand">
+            <b>You have enough to cash out</b>
+            <span className="gc-sm">Partner campaigns are a way to earn more G$.</span>
+          </section>
+        ) : standing === 'below' && minimumG > 0 ? (
         <section className="gc-card gc-ways__progress" aria-label="How far to go">
           <b>{hidden ? `Cash out opens at ${fmt(minimumG)} G$` : `${fmt(toGo)} G$ more and you can cash out`}</b>
           {!hidden && (
@@ -72,6 +82,7 @@ export const GetFasterModal: React.FC<ModalProps> = ({ balanceG, minimumG, campa
             </>
           )}
         </section>
+        ) : null}
 
         {onClaim && (
           <>

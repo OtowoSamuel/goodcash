@@ -446,6 +446,18 @@ export function App({
   // Pick up where the customer left off after a reload (a wallet they connected, or their Magic email wallet)
   useEffect(() => {
     if (isDemoMode || initialWalletAddress) return;
+    // Nobody has connected a wallet on this device (or they signed out): nothing to pick up, so don't download the
+    // wallet libraries and the email-login service at start. On a slow phone that was about 900 KB before Welcome settled.
+    let hadWallet = false;
+    try {
+      hadWallet = !!safeStorage.getItem('goodcash_last_wallet') && safeStorage.getItem(SIGNED_OUT_KEY) !== '1';
+    } catch {
+      hadWallet = false;
+    }
+    if (!hadWallet) {
+      setRestoreDone(true);
+      return;
+    }
     let alive = true;
     restoreMagic()
       .then((acct) => acct ?? restoreWalletConnect(() => setWalletAddress(null)))
@@ -554,13 +566,16 @@ export function App({
     if (!isDemoMode && !walletAddress) setBalanceG(0);
   }, [isDemoMode, walletAddress]);
 
+  /** The wallet whose real balance has been read from Celo. Until then the balance is a placeholder (0), so nothing
+   *  that depends on "below / above the minimum" may show: the Get G$ faster card flashed and vanished on 8 Dec. */
+  const [balanceReadFor, setBalanceReadFor] = useState<string | null>(null);
   // Real G$ balance from Celo (production only; demo keeps its mock balance)
   useEffect(() => {
     if (isDemoMode || !walletAddress) return;
     let alive = true;
     const load = () =>
       fetchGBalance(walletAddress)
-        .then((b) => { if (alive) setBalanceG(Math.floor(b * 100) / 100); })
+        .then((b) => { if (alive) { setBalanceG(Math.floor(b * 100) / 100); setBalanceReadFor(walletAddress.toLowerCase()); } })
         .catch(() => {});
     load();
     const iv = setInterval(load, 30000);
@@ -592,8 +607,11 @@ export function App({
   };
   const celoShort = import.meta.env.DEV && devPreview.celo ? { needCelo: 0.2, haveCelo: 0, celoUsd: 0.13 } : networkFee && !networkFee.enough ? { needCelo: networkFee.needCelo, haveCelo: networkFee.haveCelo, celoUsd: networkFee.celoUsd } : null;
   const cashOutReady = getCashoutRate(balanceG, 123.48, liveNgnRate).minimumReached;
-  const showFaster = !!walletAddress && !isDemoMode && !cashOutReady && campaigns.length > 0;
-  const showReady = !!walletAddress && !isDemoMode && cashOutReady && !celoShort;
+  // Only once the real balance and the G$ price are both known: a placeholder balance of 0 must not count as "below"
+  const standingKnown = !!walletAddress && !isDemoMode && balanceReadFor === walletAddress.toLowerCase() && getMinimumCashOutG() > 0;
+  // Founder, 8 Dec 2026: partner campaigns show for everyone with a wallet, whatever the balance
+  const showFaster = !!walletAddress && !isDemoMode && campaigns.length > 0;
+  const showReady = standingKnown && cashOutReady && !celoShort;
   /** From Get G$ faster: close it and bring the free G$ card that is on screen into view */
   const claimFromFaster = () => {
     setFasterOpen(false);
@@ -1688,6 +1706,7 @@ export function App({
         <GetFasterModal
           balanceG={balanceG}
           minimumG={getMinimumCashOutG()}
+          standing={!standingKnown ? 'unknown' : cashOutReady ? 'ready' : 'below'}
           campaigns={campaigns}
           wallet={walletAddress}
           onClaim={claimCard ? claimFromFaster : undefined}
@@ -1848,7 +1867,7 @@ export function App({
             />
             <HomeLinks part="deskInvite" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} />
             <div className="gc-dhome__left">
-              {showFaster && <GetFasterCard onOpen={() => setFasterOpen(true)} />}
+              {showFaster && <GetFasterCard ready={standingKnown && cashOutReady} onOpen={() => setFasterOpen(true)} />}
               {claimCard}
               <HomeLinks part="deskLearn" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} />
             </div>
@@ -2317,7 +2336,7 @@ export function App({
               {strip}
               {inviteCard}
               {claimCard}
-              {showFaster && <GetFasterCard onOpen={() => setFasterOpen(true)} />}
+              {showFaster && <GetFasterCard ready={standingKnown && cashOutReady} onOpen={() => setFasterOpen(true)} />}
               <RecentActivity history={shownHistory} ngnPerUsdt={liveNgnRate} limit={3} title="Recent" onSeeAll={() => setMobileView('history')} />
               <HomeLinks language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} openMore={moreTick} />
 {/* About, Privacy and Terms are in the More sheet on phones (and in the footer on desktop) */}
