@@ -5,7 +5,7 @@ import type { Language } from '../lib/i18n';
 import { getTranslations } from '../lib/i18n';
 import { getNetQuote, type QuoteResult, MAX_PRICE_IMPACT_BPS } from '../lib/quote';
 import { LIVE_QUOTES, getLiveNetQuote } from '../lib/liveQuote';
-import { fetchPaycrestRate, getCashoutRate, formatNaira, getMinimumCashOutG, MIN_NET_USDT_REQUIRED } from '../lib/rate';
+import { fetchPaycrestRate, getCashoutRate, formatNaira, getMinimumCashOutG, MIN_NET_USDT_REQUIRED, gForNaira } from '../lib/rate';
 import { IS_DEMO_MODE } from '../lib/router';
 import type { BankDetailsState } from '../lib/useBankDetails';
 import { useBankAccountVerification } from '../lib/useOffRamp';
@@ -50,6 +50,9 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
 
   const [inputAmountG, setInputAmountG] = useState<string>(import.meta.env.PROD ? '' : '1,000');
   const [quickPercent, setQuickPercent] = useState<number | null>(null);
+  // Type the G$ you give (default) or the naira you want (board "Cash out: type G$ or naira", 8 Dec 2026)
+  const [mode, setMode] = useState<'g' | 'naira'>('g');
+  const [inputNaira, setInputNaira] = useState('');
   const [quote, setQuote] = useState<QuoteResult | null>(null);
   const [, setSecondsRemaining] = useState<number>(30);
   const [ngnPerUsdt, setNgnPerUsdt] = useState<number | null>(initialNgnRate);
@@ -162,7 +165,29 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
     return () => clearInterval(timer);
   }, []);
 
+  // Naira mode: the G$ comes from the same price formula that shows "You receive", so the two cards agree
+  const targetNaira = parseInt(inputNaira.replace(/[^0-9]/g, ''), 10) || 0;
+  const byNaira = mode === 'naira' ? gForNaira(targetNaira, ngnPerUsdt, balanceG) : null;
+  useEffect(() => {
+    if (mode !== 'naira') return;
+    setInputAmountG(byNaira ? byNaira.g.toLocaleString('en-US') : '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, targetNaira, ngnPerUsdt, balanceG]);
+  const switchMode = () => {
+    if (mode === 'g') {
+      const n = Number.isFinite(getCashoutRate(parseFloat(inputAmountG.replace(/,/g, '')) || 0, 123.48, ngnPerUsdt).netNaira)
+        ? Math.floor(getCashoutRate(parseFloat(inputAmountG.replace(/,/g, '')) || 0, 123.48, ngnPerUsdt).netNaira)
+        : 0;
+      setInputNaira(n > 0 ? n.toLocaleString('en-US') : '');
+      setMode('naira');
+    } else {
+      setMode('g');
+    }
+    setQuickPercent(null);
+  };
+
   const handleQuickPercent = (pct: number) => {
+    setMode('g');
     const calculated = Math.floor((balanceG * pct) / 100);
     setInputAmountG(calculated.toLocaleString('en-US'));
     setQuickPercent(pct);
@@ -189,13 +214,14 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
   const isAccountHolderValid = verificationStatus === 'verified' && Boolean(accountName);
   const isBankDetailsValid = isBankValid && isAccountNumberValid && isAccountHolderValid && confirmed;
   const slippageBps = 100; // the same fixed 1% as the phone; live cash outs use their own tighter limit
-  const canReview = isBankDetailsValid && quote !== null && (IS_DEMO_MODE || isValidAmount);
+  const shortOfNaira = mode === 'naira' && !!byNaira?.short;
+  const canReview = isBankDetailsValid && quote !== null && !shortOfNaira && (IS_DEMO_MODE || isValidAmount);
 
   return (
     <>
       <h1 className="gc-cash__title">Cash out</h1>
       {/* YOU GIVE Card */}
-      <div className="gc-card gc-cash__card">
+      <div className={`gc-card gc-cash__card${mode === 'g' ? ' gc-card--typing' : ''}`}>
         <div className="gc-row">
           <span className="gc-lab">{t.youGiveG}</span>
           <span className="gc-cash__note">You have {balanceG.toLocaleString()} G$</span>
@@ -205,6 +231,9 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
             type="text"
             inputMode="decimal"
             min="1"
+            aria-label="Amount in G$"
+            readOnly={mode === 'naira'}
+            onFocus={() => mode === 'naira' && switchMode()}
             value={inputAmountG}
             onChange={(e) => {
               const rawValue = e.target.value.replace(/[^0-9]/g, '');
@@ -243,10 +272,32 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
         )}
       </div>
 
+      <div className="gc-swapwrap">
+        <button type="button" className="gc-swapbtn gc-hit" onClick={switchMode} aria-label={mode === 'g' ? 'Type the amount in naira instead' : 'Type the amount in G$ instead'}>
+          <Icon name="swap" size={22} />
+        </button>
+      </div>
+
       {/* You receive (at today's rate) card */}
-      <div className="gc-card gc-cash__card">
+      <div className={`gc-card gc-cash__card${mode === 'naira' ? ' gc-card--typing' : ''}`}>
         <span className="gc-lab">{t.youReceiveAbout}</span>
         <div className="gc-row">
+          {mode === 'naira' ? (
+            <input
+              type="text"
+              inputMode="numeric"
+              aria-label="Amount in naira"
+              autoFocus
+              value={inputNaira ? `₦${inputNaira}` : ''}
+              onChange={(e) => {
+                const n = parseInt(e.target.value.replace(/[^0-9]/g, ''), 10) || 0;
+                setInputNaira(n > 0 ? n.toLocaleString('en-US') : '');
+              }}
+              placeholder="₦0"
+              className="gc-big relative z-10"
+              style={{ width: '100%', minWidth: 0, flex: 1, background: 'transparent', border: 'none', outline: 'none', padding: 0 }}
+            />
+          ) : (
           <div className="gc-big" role="status" aria-live="polite">
             {isCalculating ? (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, fontSize: 18 }}>
@@ -259,9 +310,15 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
               t.nairaUnavailable
             )}
           </div>
+          )}
           <span className="gc-pill gc-pill--mint">NGN</span>
         </div>
         <div className="gc-sm" style={{ marginTop: '2px' }}>{t.estimateFinalAmountNote}</div>
+        {shortOfNaira && (
+          <div className="gc-sm" role="alert" style={{ marginTop: 8, color: '#8a1c1c' }}>
+            That is more than your {balanceG.toLocaleString('en-US', { maximumFractionDigits: 1 })} G$ can give right now.
+          </div>
+        )}
         {payoutPaused ? (
           <div className="gc-sm" role="alert" style={{ marginTop: 8, padding: '10px 12px', borderRadius: 10, background: '#fff1bf', color: '#6b4e00' }}>
             {t.payoutPricePaused}{' '}

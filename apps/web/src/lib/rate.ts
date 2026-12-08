@@ -148,3 +148,24 @@ export function getBalanceProgressPercent(gAmount: number): number {
 export function formatNaira(naira: number): string {
   return '₦' + Math.round(naira).toLocaleString();
 }
+
+/**
+ * Cash out by naira: the smallest whole G$ whose net naira (after fees, at today's price) is at least `targetNaira`.
+ * Uses the same price formula that shows "You receive", so the two cards always agree. `capG` is the balance: when
+ * even the whole balance falls short, returns it with `short: true`. Null while there is no naira price.
+ */
+export function gForNaira(targetNaira: number, ngnPerUsdt: number | null | undefined, capG: number): { g: number; short: boolean } | null {
+  if (!ngnPerUsdt || !(targetNaira > 0) || !(capG > 0)) return null;
+  const nairaOf = (g: number) => getCashoutRate(g, 123.48, ngnPerUsdt).netNaira;
+  const top = Math.floor(capG);
+  if (!Number.isFinite(nairaOf(top))) return null;
+  if (nairaOf(top) < targetNaira) return { g: top, short: true };
+  let lo = 0;
+  let hi = top;
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (nairaOf(mid) >= targetNaira) hi = mid;
+    else lo = mid;
+  }
+  return { g: hi, short: false };
+}

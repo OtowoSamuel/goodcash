@@ -1,6 +1,7 @@
 import { nairaFromUsdt } from '../lib/units';
 import { getNetQuote } from '../lib/quote';
-import { getMinimumCashOutG } from '../lib/rate';
+import { getMinimumCashOutG, gForNaira } from '../lib/rate';
+import { Icon } from './Icon';
 import { IS_DEMO_MODE } from '../lib/router';
 import { StepBar, CASH_OUT_STEPS } from './StepBar';
 import React, { useEffect, useState } from 'react';
@@ -31,9 +32,25 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
   onRetryPrice,
 }) => {
   const [rawInput, setRawInput] = useState(import.meta.env.PROD ? '' : '1000');
+  // Type the G$ you give (default) or the naira you want (board "Cash out: type G$ or naira", 8 Dec 2026).
+  // The money always moves as G$: in naira mode the G$ is worked out from today's price.
+  const [mode, setMode] = useState<'g' | 'naira'>('g');
+  const [rawNaira, setRawNaira] = useState('');
+  /** A little more G$ when the live price gave less naira than typed (at most twice per amount) */
+  const [nudgeG, setNudgeG] = useState<number | null>(null);
+  const nudges = React.useRef(0);
 
   const maxG = Math.max(0, Math.floor(balanceG * 10) / 10);
-  const amountG = Math.min(parseFloat(rawInput || '0') || 0, maxG);
+  const targetNaira = parseFloat(rawNaira || '0') || 0;
+  const byNaira = mode === 'naira' ? gForNaira(targetNaira, ngnPerUsdt, maxG) : null;
+  useEffect(() => {
+    setNudgeG(null);
+    nudges.current = 0;
+  }, [targetNaira, mode]);
+  const amountG =
+    mode === 'naira'
+      ? Math.min(nudgeG ?? byNaira?.g ?? 0, maxG)
+      : Math.min(parseFloat(rawInput || '0') || 0, maxG);
 
   // Fixed prices in dev and tests; live on-chain prices in production (the same quote the desktop screen uses)
   const fixedUsdt = (() => {
@@ -72,7 +89,37 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
       ? Math.round(nairaFromUsdt(usdtEstimate, ngnPerUsdt))
       : null;
 
+  // The live price can differ a little from the quick estimate: never leave them with less naira than they typed
+  useEffect(() => {
+    if (mode !== 'naira' || !LIVE_QUOTES || nairaEstimate === null || targetNaira <= 0 || byNaira?.short) return;
+    if (nairaEstimate < targetNaira && nudges.current < 2 && amountG < maxG) {
+      nudges.current += 1;
+      setNudgeG(Math.min(maxG, Math.ceil((amountG * targetNaira) / nairaEstimate)));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nairaEstimate]);
+
+  const switchMode = () => {
+    if (mode === 'g') {
+      setRawNaira(nairaEstimate !== null && amountG > 0 ? String(nairaEstimate) : '');
+      setMode('naira');
+    } else {
+      setRawInput(amountG > 0 ? String(Math.ceil(amountG)) : '');
+      setMode('g');
+    }
+  };
+
   const handleKey = (key: string) => {
+    if (mode === 'naira') {
+      // Whole naira only
+      if (key === '.') return;
+      if (key === '⌫') {
+        setRawNaira((prev) => prev.slice(0, -1));
+        return;
+      }
+      setRawNaira((prev) => (prev === '0' ? key : (prev + key).slice(0, 9)));
+      return;
+    }
     if (key === '⌫') {
       setRawInput((prev) => (prev.length > 1 ? prev.slice(0, -1) : '0'));
       return;
@@ -90,11 +137,15 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
     });
   };
 
-  const handleMax = () => setRawInput(String(maxG));
+  const handleMax = () => {
+    setMode('g');
+    setRawInput(String(maxG));
+  };
 
   const minG = getMinimumCashOutG();
   const belowMinimum = !IS_DEMO_MODE && amountG > 0 && amountG < minG;
-  const canReview = amountG > 0 && amountG <= maxG && !belowMinimum && !payoutPaused;
+  const shortOfNaira = mode === 'naira' && !!byNaira?.short;
+  const canReview = amountG > 0 && amountG <= maxG && !belowMinimum && !payoutPaused && !shortOfNaira;
 
   return (
     <div className="gc--mobile-shell fixed inset-0 bg-[#f5f4fd] z-40 overflow-y-auto">
@@ -117,7 +168,7 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
       <StepBar steps={CASH_OUT_STEPS} at={0} />
 
       {/* YOU GIVE card */}
-      <div className="gc-card">
+      <div className={`gc-card${mode === 'g' ? ' gc-card--typing' : ''}`}>
         <div className="gc-row mb-2">
           <span className="gc-lab">
             You give
@@ -131,8 +182,8 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
           </button>
         </div>
         <div className="gc-row">
-          <span className="gc-big tabular-nums">
-            {amountG.toLocaleString('en-US', { maximumFractionDigits: 4 })}
+          <span className="gc-big tabular-nums" aria-label={mode === 'g' ? 'Amount in G$' : 'G$ you give'}>
+            {mode === 'naira' && targetNaira > 0 && !ngnPerUsdt ? '…' : amountG.toLocaleString('en-US', { maximumFractionDigits: 4 })}
           </span>
           <span className="gc-pill">
             G$
@@ -143,23 +194,22 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
         </div>
       </div>
 
-      <p
-        className="gc-sm"
-        role={belowMinimum ? 'alert' : undefined}
-        style={{ margin: '0 4px', textAlign: 'center', fontWeight: 800, color: belowMinimum ? '#b00020' : '#333' }}
-      >
-        {belowMinimum
-          ? `Minimum cash out is ${minG.toLocaleString()} G$. Enter a bit more to continue.`
-          : `Minimum cash out is ${minG.toLocaleString()} G$`}
-      </p>
+      <div className="gc-swapwrap">
+        <button type="button" className="gc-swapbtn gc-hit" onClick={switchMode} aria-label={mode === 'g' ? 'Type the amount in naira instead' : 'Type the amount in G$ instead'}>
+          <Icon name="swap" size={22} />
+        </button>
+      </div>
 
-      <div className="gc-card">
+
+      <div className={`gc-card${mode === 'naira' ? ' gc-card--typing' : ''}`}>
         <div className="gc-lab mb-1">
           You receive at today's rate
         </div>
         <div className="gc-row">
-          <span className="gc-big">
-            {pricing && !payoutPaused ? 'Working it out…' : nairaEstimate !== null ? `₦${nairaEstimate.toLocaleString()}` : '₦—'}
+          <span className="gc-big" aria-label={mode === 'naira' ? 'Amount in naira' : 'Naira you receive'}>
+            {mode === 'naira'
+              ? `₦${targetNaira.toLocaleString('en-US')}`
+              : pricing && !payoutPaused ? 'Working it out…' : nairaEstimate !== null ? `₦${nairaEstimate.toLocaleString()}` : '₦—'}
           </span>
           <span className="gc-pill gc-pill--mint">
             NGN
@@ -182,6 +232,18 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
         </div>
         )}
       </div>
+
+      <p
+        className="gc-sm"
+        role={belowMinimum || shortOfNaira ? 'alert' : undefined}
+        style={{ margin: '10px 4px 0', textAlign: 'center', fontWeight: 800, color: belowMinimum || shortOfNaira ? '#b00020' : '#333' }}
+      >
+        {shortOfNaira
+          ? `That is more than your ${maxG.toLocaleString('en-US', { maximumFractionDigits: 1 })} G$ can give right now.`
+          : belowMinimum
+          ? `Minimum cash out is ${minG.toLocaleString()} G$. Enter a bit more to continue.`
+          : `Minimum cash out is ${minG.toLocaleString()} G$`}
+      </p>
 
       {/* Number pad */}
       <div className="gc-keys mt-auto">

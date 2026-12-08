@@ -2480,3 +2480,10 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-fasterrow__pill { flex: none; display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 999px; background: #ebe8fe; color: #5b39a9; font-size: 13px; font-weight: 700; }
 /* Desktop Home cards use 22px corners, like Recent and the free G$ card there */
 .gc .gc-dhome .gc-fasterrow { border-radius: 22px; }
+
+/* Cash out: type G$ or naira (board 8 Dec 2026). The card being typed in has a purple outline; a round switch sits
+   between the two cards. */
+.gc .gc-card.gc-card--typing { border: 2px solid #7145d2 !important; }
+.gc .gc-swapwrap { position: relative; height: 14px; margin: -7px 0; z-index: 2; display: flex; justify-content: center; }
+.gc .gc-swapbtn { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 999px; background: #fff; border: 1px solid #d8d1fd; color: #5b39a9; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(52, 28, 120, 0.12); cursor: pointer; }
+.gc .gc-swapbtn:focus-visible { outline: 2px solid #7145d2; outline-offset: 2px; }
