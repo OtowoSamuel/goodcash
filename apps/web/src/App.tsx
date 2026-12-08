@@ -41,7 +41,7 @@ import { HistoryCard, getHistoryNaira, type SwapHistoryItem } from './components
 import type { BankDetailsState } from './lib/useBankDetails';
 import type { Language } from './lib/i18n';
 import { getTranslations } from './lib/i18n';
-import { fetchPaycrestRate, MIN_NET_USDT_REQUIRED, ORDERS_API_BASE, getMinimumCashOutG, formatNaira } from './lib/rate';
+import { fetchPaycrestRate, MIN_NET_USDT_REQUIRED, ORDERS_API_BASE, getMinimumCashOutG, formatNaira, getCashoutRate } from './lib/rate';
 import { getNetQuote, type QuoteResult } from './lib/quote';
 import { LIVE_QUOTES, getLiveNetQuote } from './lib/liveQuote';
 import { decodeCashOutEvent, emitAnalyticsEvent } from './lib/analytics';
@@ -52,6 +52,7 @@ import { connectGoodWallet, disconnectWalletConnect, restoreWalletConnect, WALLE
 import { disconnectOkx, restoreOkx } from './lib/okxWallet';
 import { MAGIC_ENABLED, finishMagicLogin, restoreMagic, disconnectMagic, type MagicLoginResult } from './lib/magicWallet';
 import { PendingPayoutCard } from './components/PendingPayoutCard';
+import { GetFasterCard, GetFasterModal, ReadyCard, useCampaigns } from './components/GetFaster';
 import { reportIssue } from './lib/diag';
 
 export const PENDING_PAYOUT_KEY = 'goodcash_pending_payout';
@@ -579,6 +580,9 @@ export function App({
   const afterClaimRef = useRef<(() => void) | null>(null);
   /** When the next free G$ opens, once today's is claimed (the phone's Claim button counts down to it) */
   const [claimNextAt, setClaimNextAt] = useState<number | null>(null);
+  /** Get G$ faster: partner campaigns, shown only while the balance is below the cash out minimum */
+  const campaigns = useCampaigns(!!walletAddress && !isDemoMode);
+  const [fasterOpen, setFasterOpen] = useState(false);
   /** Phone Home "Claim" button: bring the free G$ card into view and put focus on its button */
   const goToClaim = () => {
     const card = document.querySelector<HTMLElement>('.gc--mobile-shell [data-testid="claim-card"]');
@@ -587,6 +591,17 @@ export function App({
     card.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
   };
   const celoShort = import.meta.env.DEV && devPreview.celo ? { needCelo: 0.2, haveCelo: 0, celoUsd: 0.13 } : networkFee && !networkFee.enough ? { needCelo: networkFee.needCelo, haveCelo: networkFee.haveCelo, celoUsd: networkFee.celoUsd } : null;
+  const cashOutReady = getCashoutRate(balanceG, 123.48, liveNgnRate).minimumReached;
+  const showFaster = !!walletAddress && !isDemoMode && !cashOutReady && campaigns.length > 0;
+  const showReady = !!walletAddress && !isDemoMode && cashOutReady && !celoShort;
+  /** From Get G$ faster: close it and bring the free G$ card that is on screen into view */
+  const claimFromFaster = () => {
+    setFasterOpen(false);
+    const card = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="claim-card"]')).find((el) => el.offsetParent !== null);
+    if (!card) return;
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+  };
 
   const reviewing = !!pendingQuote || mobileView === 'review';
   useEffect(() => {
@@ -1669,6 +1684,16 @@ export function App({
           />
         </React.Suspense>
       )}
+      {fasterOpen && walletAddress && (
+        <GetFasterModal
+          balanceG={balanceG}
+          minimumG={getMinimumCashOutG()}
+          campaigns={campaigns}
+          wallet={walletAddress}
+          onClaim={claimCard ? claimFromFaster : undefined}
+          onClose={() => setFasterOpen(false)}
+        />
+      )}
       {walletSheetOpen && walletAddress && (
         <Modal
           label="Your wallet"
@@ -1823,6 +1848,7 @@ export function App({
             />
             <HomeLinks part="deskInvite" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} />
             <div className="gc-dhome__left">
+              {showFaster && <GetFasterCard onOpen={() => setFasterOpen(true)} />}
               {claimCard}
               <HomeLinks part="deskLearn" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} />
             </div>
@@ -2286,10 +2312,12 @@ export function App({
                 celoShort={celoShort}
                 onAddCelo={ADDG_ENABLED && !isDemoMode ? () => handleAddClick('celo') : undefined}
                 onSeeCosts={() => setCostsTick((n) => n + 1)}
+                afterBalance={showReady ? <ReadyCard onCashOut={() => setMobileView('cashout')} /> : undefined}
               />
               {strip}
               {inviteCard}
               {claimCard}
+              {showFaster && <GetFasterCard onOpen={() => setFasterOpen(true)} />}
               <RecentActivity history={shownHistory} ngnPerUsdt={liveNgnRate} limit={3} title="Recent" onSeeAll={() => setMobileView('history')} />
               <HomeLinks language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} openMore={moreTick} />
 {/* About, Privacy and Terms are in the More sheet on phones (and in the footer on desktop) */}

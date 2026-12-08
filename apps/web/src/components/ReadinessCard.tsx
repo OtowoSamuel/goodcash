@@ -47,6 +47,8 @@ interface ReadinessCardProps {
   onHistoryClick?: () => void;
   /** `phoneHero`: when the next free G$ opens (today's is claimed); the Claim button then shows the countdown */
   claimNextAt?: number | null;
+  /** `phoneHero`: shown between the balance and the round buttons (the "You have enough" card) */
+  afterBalance?: React.ReactNode;
 }
 
 function formatG(amount: number): string {
@@ -79,6 +81,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
   onClaimClick,
   onHistoryClick,
   claimNextAt = null,
+  afterBalance,
 }) => {
   const t = getTranslations('en');
   const rate = getCashoutRate(balanceG, dailyClaimG, ngnPerUsdt);
@@ -166,6 +169,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
           </div>
         </section>
 
+        {afterBalance}
         <nav className="gc-pactions" aria-label="Quick actions">
           <button type="button" className="gc-pact gc-hit" onClick={cashOutAction} disabled={needsCelo && !onAddCelo}>
             <span className="gc-pact__icon"><Icon name="cashOut" size={24} /></span>

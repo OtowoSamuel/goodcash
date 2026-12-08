@@ -29,7 +29,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Add G$ for a returning customer', () => {
-  it('shows the saved bank account and ID as a short summary, ready to continue; Change opens the full form', async () => {
+  it('shows the saved bank account and ID on one screen with one tick; Change opens the full form', async () => {
     const s = mapStore();
     await rememberId(WALLET, { idType: 'NIN', idNumber: '12345678901', birthDate: '1990-05-01', bank: { institution: 'GTBINGLA', accountIdentifier: '0123454821' } }, s);
     render(<AddGsModal wallet={WALLET} onClose={() => {}} onArrived={() => {}} idStore={s} />);
@@ -42,8 +42,10 @@ describe('Add G$ for a returning customer', () => {
     expect(summary).toHaveTextContent('GTBank •••• 4821');
     expect(summary).toHaveTextContent('NIN •••• 8901, born 1990');
     expect(summary).not.toHaveTextContent('12345678901');
-    // the saved account is the customer's own: nothing else to tick on this step
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled());
+    // One screen: one tick, then straight to the bank details
+    expect(screen.getByRole('button', { name: 'Get bank details to pay' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: /I will pay from this account, with my own money/ }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Get bank details to pay' })).toBeEnabled());
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Change' })[0]);
     expect(screen.getByLabelText('Account number')).toHaveValue('0123454821');

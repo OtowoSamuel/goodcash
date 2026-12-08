@@ -11,6 +11,7 @@
 
 import { priceLooksWrong, readRelayWatch, watchRelay } from './relayWatch';
 import { onrampMaxNaira, readOnrampWatch, watchOnrampPrice } from './onrampWatch';
+import { activeCampaigns, recordCampaignTap } from './campaigns';
 import { explorerUrl } from './explorer';
 import { watchPayoutPrice, payoutHealth } from './payoutWatch';
 import { checkRelayQuote } from '@goodcash/core';
@@ -3115,7 +3116,7 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   }
 
   // Read-only endpoints share a looser limit (many people sit behind one phone-network address)
-  if (m === 'GET' && (pathname === '/rates' || pathname === '/onramp/quote' || /^\/(institutions|orders|swaps\/0x)/i.test(pathname) || pathname === '/stats' || pathname === '/referral/me' || pathname === '/referral/stats' || pathname === '/vote/tank/status' || pathname === '/verified')) {
+  if (m === 'GET' && (pathname === '/rates' || pathname === '/onramp/quote' || /^\/(institutions|orders|swaps\/0x)/i.test(pathname) || pathname === '/stats' || pathname === '/referral/me' || pathname === '/referral/stats' || pathname === '/vote/tank/status' || pathname === '/verified' || pathname === '/campaigns')) {
     const limited = await checkRateLimit(request, env, 'read', 'read');
     if (limited) return limited;
   }
@@ -3123,6 +3124,17 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   // Requests that carry free text can't be huge
   if (m === 'POST' && (['/support', '/diag', '/notify', '/vote/register', '/vote/tank'].includes(pathname) || /^\/onramp\/orders\/[^/]+\/(notify|arrived)$/i.test(pathname))) {
     if (Number(request.headers.get('Content-Length') ?? '0') > 16_384) return err('Request too large', 413);
+  }
+
+  // Get G$ faster: the partner campaigns that are live now, and a count each time someone taps Open on one
+  if (m === 'GET' && pathname === '/campaigns') return json({ campaigns: activeCampaigns() }, 200, { 'Cache-Control': 'public, max-age=300' });
+  if (m === 'POST' && pathname === '/campaigns/tap') {
+    const limited = await checkRateLimit(request, env, 'ctap', 'strict');
+    if (limited) return limited;
+    if (Number(request.headers.get('Content-Length') ?? '0') > 2_048) return err('Request too large', 413);
+    const body = (await request.json().catch(() => null)) as { id?: unknown; wallet?: unknown } | null;
+    const ok = await recordCampaignTap(env.ORDER_STORE, String(body?.id ?? ''), String(body?.wallet ?? ''));
+    return ok ? new Response(null, { status: 204 }) : err('Unknown campaign or wallet', 400);
   }
 
   // POST /onramp/orders - start a naira order; GET /onramp/orders/:id - follow it

@@ -509,85 +509,166 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
   let footer: React.ReactNode;
 
   if (step === 'amount') {
+    // Approved board "Add G$: naira or G$ amount": the amount big in the middle, the other side of it in a pill that
+    // switches what you type, quick amounts, then Rate, Fee and Arrives in
+    const out = quote ? quote.amountOutMin ?? quote.gOutMin : 0;
+    const quick: Array<[string, string]> =
+      inputIn === 'naira'
+        ? [['₦2,000', '2,000'], ['₦5,000', '5,000'], ['₦10,000', '10,000']]
+        : asset === 'celo'
+          ? [['1 CELO', '1'], ['2 CELO', '2'], ['5 CELO', '5']]
+          : [['10,000 G$', '10,000'], ['25,000 G$', '25,000'], ['50,000 G$', '50,000']];
+    const perUnit = quote && out > 0 ? quote.naira / out : null;
+    const rateText = perUnit === null ? null : `1 ${what} = ₦${perUnit >= 10 ? Math.round(perUnit).toLocaleString('en-US') : perUnit.toLocaleString('en-US', { maximumFractionDigits: perUnit >= 1 ? 2 : 3 })}`;
+    const feeNaira = quote ? Math.round(quote.swapFeeUsd * quote.ngnPerUsd) : 0;
     body = (
       <>
         {notice && <div className="gc-note" role="status">{notice}</div>}
-        <Field label="What do you want to add?">
-          <div className="flex gap-2" role="group" aria-label="What do you want to add?">
-            {(['g', 'celo'] as const).map((a) => (
-              <button
-                key={a}
-                type="button"
-                aria-pressed={asset === a}
-                onClick={() => {
-                  if (a === asset) return;
-                  // Another asset has another price: never reuse the old rate or typed amount
-                  perNaira.current = null;
-                  setHaveRate(false);
-                  setTarget('');
-                  if (inputIn === 'asset') setNaira('');
-                  setQuote(null);
-                  setAsset(a);
-                }}
-                className={`gc-pill gc-hit ${asset === a ? 'gc-pill--on' : ''}`}
-              >
-                {a === 'g' ? 'G$' : 'CELO (for fees)'}
-              </button>
-            ))}
-          </div>
-        </Field>
+        <div className="flex gap-2" role="group" aria-label="What do you want to add?">
+          {(['g', 'celo'] as const).map((a) => (
+            <button
+              key={a}
+              type="button"
+              aria-pressed={asset === a}
+              onClick={() => {
+                if (a === asset) return;
+                // Another asset has another price: never reuse the old rate or typed amount
+                perNaira.current = null;
+                setHaveRate(false);
+                setTarget('');
+                if (inputIn === 'asset') setNaira('');
+                setQuote(null);
+                setAsset(a);
+              }}
+              className={`gc-pill gc-hit ${asset === a ? 'gc-pill--on' : ''}`}
+            >
+              {a === 'g' ? 'G$' : 'CELO (for fees)'}
+            </button>
+          ))}
+        </div>
         {asset === 'celo' && (
           <div className="gc-note">
             CELO pays the small network fee when you cash out your G$. A little goes a long way: a cash out usually costs under ₦30 in fees.
           </div>
         )}
-        {inputIn === 'naira' ? (
-          <Field label="How much naira do you want to add?">
-            <input className={INPUT} inputMode="numeric" placeholder="₦5,000" value={naira} onChange={(e) => setNaira(e.target.value.replace(/[^\d,]/g, ''))} aria-label="Amount in naira" />
-          </Field>
-        ) : (
-          <Field label={`How much ${what} do you want?`}>
-            <input
-              className={INPUT}
-              inputMode={asset === 'celo' ? 'decimal' : 'numeric'}
-              placeholder={asset === 'celo' ? '1.00' : '25,000'}
-              value={target}
-              onChange={(e) => setTarget(e.target.value.replace(asset === 'celo' ? /[^\d.]/g : /[^\d,]/g, ''))}
-              aria-label={`Amount in ${what}`}
-            />
-          </Field>
-        )}
-        <button type="button" className="gc-switch gc-hit" onClick={switchInput}>
-          <Icon name="swap" size={16} />
-          {inputIn === 'naira' ? `Type the amount in ${what} instead` : 'Type the amount in naira instead'}
-        </button>
+        <section className="gc-amt">
+          <span className="gc-amt__lab">{inputIn === 'naira' ? 'Naira you pay' : `${what} you want`}</span>
+          <span className="gc-amt__row">
+            {inputIn === 'naira' ? (
+              <input className="gc-amt__in" inputMode="numeric" placeholder="5,000" value={naira} onChange={(e) => setNaira(e.target.value.replace(/[^\d,]/g, ''))} aria-label="Amount in naira" size={Math.max(4, naira.length || 5)} />
+            ) : (
+              <input
+                className="gc-amt__in"
+                inputMode={asset === 'celo' ? 'decimal' : 'numeric'}
+                placeholder={asset === 'celo' ? '1.00' : '25,000'}
+                value={target}
+                onChange={(e) => setTarget(e.target.value.replace(asset === 'celo' ? /[^\d.]/g : /[^\d,]/g, ''))}
+                aria-label={`Amount in ${what}`}
+                size={Math.max(4, target.length || 5)}
+              />
+            )}
+            <span className="gc-amt__unit">{inputIn === 'naira' ? 'NGN' : what}</span>
+          </span>
+          <button type="button" className="gc-switch gc-amt__swap gc-hit" onClick={switchInput} aria-label={inputIn === 'naira' ? `Type the amount in ${what} instead` : 'Type the amount in naira instead'}>
+            {inputIn === 'naira'
+              ? quote ? `You'll receive ${formatAssetAmount(out, asset)}` : `Type in ${what} instead`
+              : quote ? `You pay ${formatNaira(quote.naira)}` : 'Type in naira instead'}
+            <Icon name="swap" size={18} />
+          </button>
+          <div className="gc-amt__chips" role="group" aria-label="Quick amounts">
+            {quick.map(([label, value]) => (
+              <button key={label} type="button" className="gc-amt__chip gc-hit" onClick={() => (inputIn === 'naira' ? setNaira(value) : setTarget(value))}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </section>
         {!quote && !quoteError && amount >= ONRAMP_MIN_NAIRA && (
           <div className="gc-note" role="status" aria-live="polite">
-            <div className="gc-lab">You'll receive</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span className="w-6 h-6 shrink-0 rounded-full border-4 border-[#e1ddfe] border-t-transparent animate-spin" aria-hidden="true" />
-              <b style={{ fontSize: 18 }}>Working out your {what}…</b>
+              <span className="w-5 h-5 shrink-0 rounded-full border-4 border-[#e1ddfe] border-t-transparent animate-spin" aria-hidden="true" />
+              <b>Working out your {what}…</b>
             </div>
-            <div className="gc-sm">for {formatNaira(amount)}. This only takes a moment.</div>
           </div>
         )}
         {quote && (
-          <div className="gc-note">
-            <div className="gc-lab">You'll receive</div>
-            <b style={{ fontSize: 24 }}>{formatAssetAmount(quote.amountOutMin ?? quote.gOutMin, asset)}</b>
-            <div className="gc-sm">
-              for {formatNaira(quote.naira)}. Never less than this amount, fees included.
-              {asset === 'celo' && ` That pays the network fee for roughly ${Math.max(1, Math.floor((quote.amountOutMin ?? quote.gOutMin) / 0.25))} cash outs.`}
+          <>
+            <div className="gc-card gc-cost" style={{ padding: '4px 16px' }}>
+              {rateText && <div className="gc-row"><span>Rate</span><b>{rateText}</b></div>}
+              <div className="gc-row"><span>Fee</span><b>{feeNaira > 0 ? `${formatNaira(feeNaira)}, included` : 'Included'}</b></div>
+              <div className="gc-row"><span>Arrives in</span><b>A few minutes</b></div>
             </div>
-          </div>
+            <div className="gc-sm" style={{ textAlign: 'center' }}>
+              {inputIn === 'asset' ? <><b>{formatAssetAmount(out, asset)}</b> for {formatNaira(quote.naira)}. Never less than this amount, fees included.</> : 'You never get less than this amount, fees included.'}
+              {asset === 'celo' && ` That pays the network fee for roughly ${Math.max(1, Math.floor(out / 0.25))} cash outs.`}
+            </div>
+          </>
         )}
         {amount > 0 && amount < ONRAMP_MIN_NAIRA && <div className="gc-note">The smallest amount you can add is {formatNaira(ONRAMP_MIN_NAIRA)}.</div>}
         {quoteError && <div className="gc-note">{quoteError}</div>}
-        <div className="gc-note">You pay by bank transfer, from your own bank account. Keep a little extra in that account, because your bank may charge its own transfer fee on top of the amount.</div>
-        {quote && <div className="gc-sm">The smallest amount you can add is {formatNaira(quote.minNaira)}.</div>}
+        <div className="gc-sm" style={{ textAlign: 'center' }}>You pay by bank transfer from your own account. Your bank may add its own small transfer fee.</div>
       </>
     );
     footer = primary('Continue', () => setStep('details'), !!quote);
+  } else if (step === 'details' && showSummary) {
+    // Approved board "Add G$: saved details": a returning customer checks the amount and their saved details on one
+    // screen, ticks one box and gets the bank details. The ID is shared only for this order, as the line under it says.
+    body = (
+      <>
+        <div className="gc-card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span className="gc-saved__lab" style={{ fontWeight: 600 }}>You pay</span>
+          <b style={{ fontSize: 30, letterSpacing: '-0.02em' }}>{formatNaira(amount)}</b>
+          {quote && <span className="gc-saved__lab">You'll receive {formatAssetAmount(quote.amountOutMin ?? quote.gOutMin, asset)}</span>}
+        </div>
+        <div className="gc-card gc-saved" data-testid="saved-details">
+          <div className="gc-saved__row">
+            <span className="gc-saved__ic"><Icon name="bank" size={20} /></span>
+            <span className="gc-saved__body">
+              <span className="gc-saved__lab">Paying from</span>
+              <b>{`${bank.selectedInstitution?.name?.trim() ?? 'Your bank'} •••• ${bank.accountIdentifier.slice(-4)}`}</b>
+              <span className="gc-saved__sub" role="status">
+                {bank.verificationStatus === 'verified' && bank.accountName ? bank.accountName : bank.verificationStatus === 'error' ? (bank.verificationError || 'Could not verify this account') : 'Checking your account…'}
+              </span>
+            </span>
+            <button type="button" className="gc-saved__change gc-hit" onClick={() => setEditDetails(true)}>Change</button>
+          </div>
+          <div className="gc-saved__row">
+            <span className="gc-saved__ic"><Icon name="shield" size={20} /></span>
+            <span className="gc-saved__body">
+              <span className="gc-saved__lab">Your details</span>
+              <b>{`${idType} •••• ${idNumber.slice(-4)}, born ${birthDate.slice(0, 4)}`}</b>
+              <span className="gc-saved__sub">Saved on this device only</span>
+            </span>
+            <button type="button" className="gc-saved__change gc-hit" onClick={() => setEditDetails(true)}>Change</button>
+          </div>
+        </div>
+        <label className="gc-sm" style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 14 }}>
+          <input
+            type="checkbox"
+            checked={agree && shareOk}
+            onChange={(e) => {
+              setAgree(e.target.checked);
+              setShareOk(e.target.checked);
+            }}
+            style={{ marginTop: 3 }}
+          />
+          <span>I will pay from this account, with my own money.</span>
+        </label>
+        <div className="gc-sm">
+          Your details are locked on this device and never leave it except to check who is paying for this order. GoodCash does not keep them.{' '}
+          <button type="button" className="gc-hit" onClick={() => void forgetRemembered()} style={{ padding: 0, background: 'none', border: 0, font: 'inherit', fontWeight: 700, color: 'var(--gc-pu-text, #5b39a9)', textDecoration: 'underline', cursor: 'pointer' }}>
+            Forget my details
+          </button>
+        </div>
+        {error && <div className="gc-note" style={{ background: '#ffe1e1' }}>{error}</div>}
+      </>
+    );
+    footer = (
+      <>
+        <button type="button" onClick={() => setStep('amount')} className="gc-btn gc-btn--white gc-hit" style={{ height: 46, width: 'auto', flex: '1 1 0' }}>Back</button>
+        <div style={{ flex: '2 1 0' }}>{primary('Get bank details to pay', () => void submitDetails(), confirmOk)}</div>
+      </>
+    );
   } else if (step === 'details') {
     title = 'Your details';
     body = (
