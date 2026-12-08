@@ -52,7 +52,7 @@ import { connectGoodWallet, disconnectWalletConnect, restoreWalletConnect, WALLE
 import { disconnectOkx, restoreOkx } from './lib/okxWallet';
 import { MAGIC_ENABLED, finishMagicLogin, restoreMagic, disconnectMagic, type MagicLoginResult } from './lib/magicWallet';
 import { PendingPayoutCard } from './components/PendingPayoutCard';
-import { GetFasterCard, GetFasterModal, ReadyCard, useCampaigns } from './components/GetFaster';
+import { GetFasterCard, GetFasterModal, useCampaigns } from './components/GetFaster';
 import { reportIssue } from './lib/diag';
 
 export const PENDING_PAYOUT_KEY = 'goodcash_pending_payout';
@@ -611,7 +611,6 @@ export function App({
   const standingKnown = !!walletAddress && !isDemoMode && balanceReadFor === walletAddress.toLowerCase() && getMinimumCashOutG() > 0;
   // Founder, 8 Dec 2026: partner campaigns show for everyone with a wallet, whatever the balance
   const showFaster = !!walletAddress && !isDemoMode && campaigns.length > 0;
-  const showReady = standingKnown && cashOutReady && !celoShort;
 
 
   const reviewing = !!pendingQuote || mobileView === 'review';
@@ -2323,7 +2322,6 @@ export function App({
                 celoShort={celoShort}
                 onAddCelo={ADDG_ENABLED && !isDemoMode ? () => handleAddClick('celo') : undefined}
                 onSeeCosts={() => setCostsTick((n) => n + 1)}
-                afterBalance={showReady ? <ReadyCard onCashOut={() => setMobileView('cashout')} /> : undefined}
               />
               {strip}
               {inviteCard}

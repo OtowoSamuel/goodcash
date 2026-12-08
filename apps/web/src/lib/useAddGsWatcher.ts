@@ -43,6 +43,15 @@ export function useAddGsWatcher({ wallet, popupOpen, onReady, onArrived, interva
       }
       if (popupOpen) return; // the pop-up is looking after it
       try {
+        // Finished on another device (or the server saw the G$ arrive): this device's saved step is out of date.
+        // 8 Dec 2026: a phone kept asking "Get my G$" for a top-up the laptop had already finished.
+        const server = await fetchOnrampStatus(s.order.orderId);
+        if (!alive) return;
+        if (server.arrived === true) {
+          saveAddGs(null);
+          setPhase(null);
+          return;
+        }
         if (s.swapRequestId) {
           const st = await fetchSwapStatus(s.swapRequestId);
           if (!alive) return;
@@ -59,8 +68,7 @@ export function useAddGsWatcher({ wallet, popupOpen, onReady, onArrived, interva
           }
           return;
         }
-        const o = await fetchOnrampStatus(s.order.orderId);
-        if (!alive) return;
+        const o = server;
         if (o.stage === 'done') {
           setPhase('ready');
           if (!s.readyNotified) {

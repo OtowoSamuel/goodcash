@@ -13,14 +13,14 @@ const ORDER = {
 };
 const REQ = '0x' + 'cd'.repeat(32);
 
-function mockApi(o: { stage?: string; swap?: string }) {
+function mockApi(o: { stage?: string; swap?: string; arrived?: boolean }) {
   const posts: string[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       const u = String(url);
       if (init?.method === 'POST') posts.push(u);
-      const body = u.includes('/relay/status') ? { status: o.swap ?? 'pending' } : { orderId: 'x', status: 's', stage: o.stage ?? 'waiting' };
+      const body = u.includes('/relay/status') ? { status: o.swap ?? 'pending' } : { orderId: 'x', status: 's', stage: o.stage ?? 'waiting', ...(o.arrived ? { arrived: true } : {}) };
       return new Response(JSON.stringify(body), { status: 200 });
     })
   );
@@ -61,6 +61,17 @@ describe('Add G$ watcher (works with the pop-up closed)', () => {
     const { result } = renderHook(() => useAddGsWatcher({ wallet: WALLET, popupOpen: false, onReady: vi.fn(), onArrived: vi.fn(), intervalMs: 20 }));
     await waitFor(() => expect(loadSavedAddGs(WALLET)).toBeNull());
     expect(result.current).toBeNull();
+  });
+
+  it('a top-up finished on another device is forgotten here, even after a refunded attempt on this device', async () => {
+    saveAddGs({ order: ORDER, wallet: WALLET, sent: true, swapRequestId: REQ, swapFailed: true });
+    mockApi({ stage: 'done', swap: 'refund', arrived: true });
+    const onReady = vi.fn();
+    const { result } = renderHook(() => useAddGsWatcher({ wallet: WALLET, popupOpen: false, onReady, onArrived: vi.fn(), intervalMs: 20 }));
+    await waitFor(() => expect(loadSavedAddGs(WALLET)).toBeNull());
+    await new Promise((r) => setTimeout(r, 60));
+    expect(result.current).toBeNull();
+    expect(onReady).not.toHaveBeenCalled();
   });
 
   it('when the swap finishes: clears the saved order, calls onArrived, and tells the server', async () => {

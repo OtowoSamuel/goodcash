@@ -117,14 +117,3 @@ export const GetFasterModal: React.FC<ModalProps> = ({ balanceG, minimumG, stand
     </Modal>
   );
 };
-
-/** Back with enough: the purple card is gone and Cash out is ready (board phone 3) */
-export const ReadyCard: React.FC<{ onCashOut: () => void }> = ({ onCashOut }) => (
-  <section className="gc-ready" aria-label="Ready to cash out">
-    <span className="gc-ready__t">
-      <Icon name="check" size={20} />
-      You have enough. Cash out now.
-    </span>
-    <button type="button" className="gc-ready__b gc-hit" onClick={onCashOut}>Cash out to your bank</button>
-  </section>
-);

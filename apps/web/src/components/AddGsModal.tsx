@@ -269,6 +269,29 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
     };
   }, [amount, step, wallet, asset]);
 
+  // A saved order may have been finished on another device: ask the server once when the pop-up opens on it, and
+  // start fresh if so, instead of asking for "Get my G$" again (8 Dec 2026, phone after the laptop finished it)
+  useEffect(() => {
+    const id = saved.current?.order.orderId;
+    if (!id) return;
+    let live = true;
+    fetchOnrampStatus(id)
+      .then((s) => {
+        if (!live || s.arrived !== true) return;
+        save(null);
+        saved.current = null;
+        setOrder(null);
+        setStage('waiting');
+        setStep('amount');
+        setNotice('Your last top-up is already finished. Your G$ is in your wallet.');
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Follow the naira payment
   useEffect(() => {
     if ((step !== 'pay' && step !== 'waiting') || !order) return;
