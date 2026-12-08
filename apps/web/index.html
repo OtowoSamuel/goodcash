@@ -8,13 +8,24 @@
     <meta name="theme-color" content="#bcaef9" />
     <meta name="description" content="Turn your G$ into naira, straight to your bank account. Your money stays in your own wallet until you cash out." />
     <title>GoodCash — Cash out G$ to naira</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- Manrope, the GoodCash font -->
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <!-- Manrope, the GoodCash font, served from goodcash.xyz (see styles.css). Preloaded so text never waits for it. -->
+    <link rel="preload" href="/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      /* Loading screen (approved board "Loading screen"): shows the moment the page opens, before the app's code runs.
+         React replaces it on its first render. No external files: it must never wait for anything. */
+      @keyframes gcpulse { 0%, 100% { opacity: .35 } 50% { opacity: 1 } }
+      .gc-boot { position: fixed; inset: 0; overflow: hidden; background: #bcaef9; color: #1c1434; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; font-family: Manrope, system-ui, -apple-system, 'Segoe UI', sans-serif; }
+      .gc-boot__name { font-size: 34px; font-weight: 800; letter-spacing: -0.03em; }
+      .gc-boot__dots { display: flex; gap: 8px; }
+      .gc-boot__dots span { width: 8px; height: 8px; border-radius: 999px; background: #5b39a9; animation: gcpulse 1.2s ease-in-out infinite; }
+      .gc-boot__dots span:nth-child(2) { animation-delay: .2s; }
+      .gc-boot__dots span:nth-child(3) { animation-delay: .4s; }
+      .gc-boot svg { position: absolute; left: 0; bottom: 0; width: 100%; }
+      @media (prefers-reduced-motion: reduce) { .gc-boot__dots span { animation: none; opacity: .7; } }
+    </style>
   </head>
   <body class="bg-[#f5f4fd] text-[#1c1434] selection:bg-[#7145d2] selection:text-white antialiased overflow-x-hidden min-h-screen">
-    <div id="root"></div>
+    <div id="root"><div class="gc-boot" role="status" aria-label="Loading GoodCash"><span class="gc-boot__name">GoodCash</span><span class="gc-boot__dots" aria-hidden="true"><span></span><span></span><span></span></span><svg height="200" viewBox="0 0 780 200" preserveAspectRatio="none" aria-hidden="true"><path fill="#9d82f0" d="M0 80 C80 30 150 20 195 50 S310 130 390 80 C470 30 540 20 585 50 S700 130 780 80 L780 200 L0 200 Z"/></svg><svg height="120" viewBox="0 0 780 200" preserveAspectRatio="none" aria-hidden="true"><path fill="#8463e8" d="M0 60 C65 40 130 30 195 45 S325 80 390 60 C455 40 520 30 585 45 S715 80 780 60 L780 200 L0 200 Z"/></svg></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

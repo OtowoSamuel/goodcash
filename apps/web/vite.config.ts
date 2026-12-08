@@ -59,7 +59,7 @@ export default defineConfig(({ mode }) => ({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         globIgnores: ['404.html'],
         // The About, Privacy and Terms pages are real pages, not part of the app shell
         navigateFallbackDenylist: [/^\/(about|privacy|terms|stats|referrals)\/?$/, /^\/\.well-known\//],
