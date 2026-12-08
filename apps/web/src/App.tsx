@@ -1867,7 +1867,7 @@ export function App({
             />
             <HomeLinks part="deskInvite" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} />
             <div className="gc-dhome__left">
-              {showFaster && <GetFasterCard ready={standingKnown && cashOutReady} onOpen={() => setFasterOpen(true)} />}
+              {showFaster && <GetFasterCard onOpen={() => setFasterOpen(true)} />}
               {claimCard}
               <HomeLinks part="deskLearn" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} />
             </div>
@@ -2336,7 +2336,7 @@ export function App({
               {strip}
               {inviteCard}
               {claimCard}
-              {showFaster && <GetFasterCard ready={standingKnown && cashOutReady} onOpen={() => setFasterOpen(true)} />}
+              {showFaster && <GetFasterCard onOpen={() => setFasterOpen(true)} />}
               <RecentActivity history={shownHistory} ngnPerUsdt={liveNgnRate} limit={3} title="Recent" onSeeAll={() => setMobileView('history')} />
               <HomeLinks language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} openMore={moreTick} />
 {/* About, Privacy and Terms are in the More sheet on phones (and in the footer on desktop) */}

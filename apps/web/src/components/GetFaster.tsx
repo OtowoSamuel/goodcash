@@ -23,20 +23,17 @@ export function useCampaigns(enabled: boolean): Campaign[] {
   return list;
 }
 
-export const GetFasterCard: React.FC<{ onOpen: () => void; ready?: boolean }> = ({ onOpen, ready = false }) => (
-  <section className="gc-faster" aria-label="Get G$ faster">
-    <span className="gc-faster__t">
-      <Icon name="flash" size={20} />
-      Get G$ faster
+/** Home card (board "Get G$ faster card", option B, 8 Dec 2026): one calm white row like the app's other cards, so it
+ *  never competes with Cash out. The whole row opens the screen; the small lavender pill only labels the action. */
+export const GetFasterCard: React.FC<{ onOpen: () => void }> = ({ onOpen }) => (
+  <button type="button" className="gc-fasterrow gc-hit" onClick={onOpen}>
+    <span className="gc-fasterrow__ic"><Icon name="flash" size={18} /></span>
+    <span className="gc-fasterrow__t">
+      <b>Get G$ faster</b>
+      <span>Earn more G$ with our partners</span>
     </span>
-    <p className="gc-faster__p">
-      {ready ? 'Our partners are running campaigns. Join one to earn more G$.' : 'Our partners are running campaigns. Join one and you could cash out sooner.'}
-    </p>
-    <button type="button" className="gc-faster__b gc-hit" onClick={onOpen}>
-      See ways
-      <Icon name="arrowRight" size={16} />
-    </button>
-  </section>
+    <span className="gc-fasterrow__pill" aria-hidden="true">See ways</span>
+  </button>
 );
 
 const initials = (name: string) =>
