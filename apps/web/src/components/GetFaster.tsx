@@ -6,8 +6,8 @@ import { useHiddenBalance } from '../lib/hiddenBalance';
 
 /**
  * Get G$ faster (approved board "Get G$ faster: partner campaigns", 8 Dec 2026). While someone's balance is below the
- * cash out minimum, a purple card on Home opens a screen with GoodCash's own daily claim and each partner's live
- * campaign. It goes away once they have enough, and doing a campaign is never needed to cash out.
+ * Home card opens a screen with each partner's live campaign (the daily free G$ is already on Home, so it is not
+ * repeated here). Doing a campaign is never needed to cash out.
  */
 
 export function useCampaigns(enabled: boolean): Campaign[] {
@@ -51,12 +51,10 @@ interface ModalProps {
   standing?: 'below' | 'ready' | 'unknown';
   campaigns: Campaign[];
   wallet: string;
-  /** Opens the daily free G$ claim; the row shows only when given */
-  onClaim?: () => void;
   onClose: () => void;
 }
 
-export const GetFasterModal: React.FC<ModalProps> = ({ balanceG, minimumG, standing = 'below', campaigns, wallet, onClaim, onClose }) => {
+export const GetFasterModal: React.FC<ModalProps> = ({ balanceG, minimumG, standing = 'below', campaigns, wallet, onClose }) => {
   const [hidden] = useHiddenBalance();
   const toGo = Math.max(0, Math.ceil(minimumG - balanceG));
   const pct = Math.max(0, Math.min(100, Math.round((balanceG / minimumG) * 100)));
@@ -80,19 +78,6 @@ export const GetFasterModal: React.FC<ModalProps> = ({ balanceG, minimumG, stand
           )}
         </section>
         ) : null}
-
-        {onClaim && (
-          <>
-            <p className="gc-ways__sec">From GoodCash</p>
-            <section className="gc-ways__claim" aria-label="Daily free G$">
-              <span className="gc-ways__claimbody">
-                <span className="gc-ways__ic"><Icon name="gift" size={18} /></span>
-                <b>Claim free G$ every day</b>
-              </span>
-              <button type="button" className="gc-ways__claimb gc-hit" onClick={onClaim}>Claim</button>
-            </section>
-          </>
-        )}
 
         <p className="gc-ways__sec">From our partners</p>
         {campaigns.map((c) => (

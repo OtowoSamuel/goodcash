@@ -10,15 +10,14 @@ const W = '0xEDb1b4d54a2DcAf42EAb09ABFdDB0C88a0852325';
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Get G$ faster', () => {
-  it('shows how far to go, the daily claim and the partner campaign, and counts a tap on Open', () => {
+  it('shows how far to go and the partner campaign (no repeat of the daily claim), and counts a tap on Open', () => {
     const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
     vi.stubGlobal('fetch', fetchMock);
-    const onClaim = vi.fn();
-    render(<GetFasterModal balanceG={1850} minimumG={6000} campaigns={[C]} wallet={W} onClaim={onClaim} onClose={() => {}} />);
+    render(<GetFasterModal balanceG={1850} minimumG={6000} campaigns={[C]} wallet={W} onClose={() => {}} />);
     expect(screen.getByText('4,150 G$ more and you can cash out')).toBeInTheDocument();
     expect(screen.getByText('You have 1,850 G$ of the 6,000 G$ needed')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Claim' }));
-    expect(onClaim).toHaveBeenCalled();
+    // The daily free G$ is on Home already, so the pop-up does not repeat it
+    expect(screen.queryByText('Claim free G$ every day')).not.toBeInTheDocument();
     expect(screen.getByText('GoodBuild 28-Day Streak')).toBeInTheDocument();
     const open = screen.getByRole('link', { name: /open goodbuild/i });
     expect(open).toHaveAttribute('href', 'https://goodbuildit.xyz/home/daily');

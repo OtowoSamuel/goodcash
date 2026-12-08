@@ -2452,10 +2452,6 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-ways__bar { height: 10px; border-radius: 999px; background: #ebe8fe; overflow: hidden; }
 .gc .gc-ways__bar span { display: block; height: 100%; border-radius: 999px; background: #7145d2; }
 .gc .gc-ways__sec { margin: 4px 2px 0; font-size: 13px; font-weight: 700; color: var(--gc-muted, #5c5670); }
-.gc .gc-ways__claim { display: flex; align-items: stretch; overflow: hidden; border: 1px solid #d8d1fd; border-radius: 10px; background: #fff; }
-.gc .gc-ways__claimbody { flex-grow: 1; display: flex; align-items: center; gap: 12px; padding: 12px 14px; font-size: 14px; }
-.gc .gc-ways__ic { width: 36px; height: 36px; flex: none; border-radius: 999px; background: #ebe8fe; color: #7145d2; display: flex; align-items: center; justify-content: center; }
-.gc .gc-ways__claimb { flex: 0 0 30%; border: 0; background: #7145d2; color: #fff; font: 600 15px Manrope, sans-serif; cursor: pointer; }
 .gc .gc-pc { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px !important; }
 .gc .gc-pc__h { display: flex; align-items: center; gap: 10px; }
 .gc .gc-pc__logo { width: 36px; height: 36px; flex: none; border-radius: 10px; background: #ebe8fe; object-fit: contain; }
@@ -2472,12 +2468,12 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-pc__note { font-size: 12px; color: var(--gc-muted, #5c5670); }
 .gc .gc-pc__open { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px; background: #7145d2; color: #fff !important; font: 700 14px Manrope, sans-serif; text-decoration: none; }
 .gc .gc-ways__fine { margin: 2px 4px 0; font-size: 12px; line-height: 1.45; color: var(--gc-muted, #5c5670); }
-.gc .gc-ready { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 14px; background: #d9f9e8; }
+.gc .gc-ready { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 20px; background: #d9f9e8; }
 .gc .gc-ready__t { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; color: #0b6b3f; }
 .gc .gc-ready__b { min-height: 46px; border: 0; border-radius: 999px; background: #7145d2; color: #fff; font: 700 15px Manrope, sans-serif; cursor: pointer; }
 
 /* Get G$ faster card, option B (8 Dec 2026): a white row like Recent and the claim card */
-.gc .gc-fasterrow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px; border: 1px solid #ebe8fe; border-radius: 12px; background: #fff; color: var(--gc-ink, #1c1434); font-family: Manrope, sans-serif; text-align: left; cursor: pointer; box-sizing: border-box; }
+.gc .gc-fasterrow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px; border: 1px solid #ebe8fe; border-radius: 20px; background: #fff; color: var(--gc-ink, #1c1434); font-family: Manrope, sans-serif; text-align: left; cursor: pointer; box-sizing: border-box; }
 .gc .gc-fasterrow:hover { border-color: #d8d1fd; }
 .gc .gc-fasterrow:focus-visible { outline: 2px solid #7145d2; outline-offset: 2px; }
 .gc .gc-fasterrow__ic { width: 36px; height: 36px; flex: none; border-radius: 999px; background: #ebe8fe; color: #7145d2; display: flex; align-items: center; justify-content: center; }
@@ -2485,3 +2481,5 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-fasterrow__t b { font-size: 15px; font-weight: 700; }
 .gc .gc-fasterrow__t span { font-size: 13px; color: var(--gc-muted, #5c5670); }
 .gc .gc-fasterrow__pill { flex: none; display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 999px; background: #ebe8fe; color: #5b39a9; font-size: 13px; font-weight: 700; }
+/* Desktop Home cards use 22px corners, like Recent and the free G$ card there */
+.gc .gc-dhome .gc-fasterrow { border-radius: 22px; }

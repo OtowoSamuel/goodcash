@@ -612,14 +612,7 @@ export function App({
   // Founder, 8 Dec 2026: partner campaigns show for everyone with a wallet, whatever the balance
   const showFaster = !!walletAddress && !isDemoMode && campaigns.length > 0;
   const showReady = standingKnown && cashOutReady && !celoShort;
-  /** From Get G$ faster: close it and bring the free G$ card that is on screen into view */
-  const claimFromFaster = () => {
-    setFasterOpen(false);
-    const card = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="claim-card"]')).find((el) => el.offsetParent !== null);
-    if (!card) return;
-    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    card.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
-  };
+
 
   const reviewing = !!pendingQuote || mobileView === 'review';
   useEffect(() => {
@@ -1709,7 +1702,6 @@ export function App({
           standing={!standingKnown ? 'unknown' : cashOutReady ? 'ready' : 'below'}
           campaigns={campaigns}
           wallet={walletAddress}
-          onClaim={claimCard ? claimFromFaster : undefined}
           onClose={() => setFasterOpen(false)}
         />
       )}
