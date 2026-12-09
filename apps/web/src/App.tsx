@@ -662,7 +662,10 @@ export function App({
         setVerifyGateOpen(true);
       }}
       onClaimed={() => {
-        void fetchGBalance(walletAddress).then((b) => setBalanceG(Math.floor(b * 100) / 100)).catch(() => undefined);
+        // Read the balance now, and again shortly after in case the first read came before the claim reached the node
+        const refresh = () => void fetchGBalance(walletAddress).then((b) => setBalanceG(Math.floor(b * 100) / 100)).catch(() => undefined);
+        refresh();
+        setTimeout(refresh, 4000);
         // Right after a claim, someone who has not voted for GoodCash yet may be asked to support it
         afterClaimRef.current?.();
       }}

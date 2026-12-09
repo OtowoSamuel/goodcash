@@ -92,4 +92,32 @@ describe('ClaimCard tells Home whether it is on screen', () => {
     rerender(<ClaimCard wallet={W} verified="verified" onVerify={() => undefined} deps={deps()} onShownChange={shown} />);
     await waitFor(() => expect(shown).toHaveBeenLastCalledWith(true));
   });
+
+  it('says claimed as soon as the chain shows it, even while the wallet has not answered yet', async () => {
+    let ready = 120.87;
+    const d = deps({
+      readClaim: vi.fn(async () => ({ readyG: ready, nextAt: ready ? 0 : Date.now() + 5 * 3600_000 })),
+      sendClaim: vi.fn(() => new Promise<`0x${string}`>(() => undefined)), // the wallet never hands back
+    });
+    const onClaimed = vi.fn();
+    render(<ClaimCard wallet={W} verified="verified" onVerify={() => undefined} onClaimed={onClaimed} deps={d} watchEveryMs={20} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Claim' }));
+    expect(await screen.findByText('Confirm the claim in your wallet')).toBeInTheDocument();
+    ready = 0; // the claim lands
+    expect(await screen.findByText('+120.87 G$')).toBeInTheDocument();
+    expect(await screen.findByText(/Claimed\. Next free G\$/)).toBeInTheDocument();
+    expect(onClaimed).toHaveBeenCalledWith(120.87);
+  });
+
+  it('a slow confirmation that times out after the claim landed still shows claimed, not an error', async () => {
+    let ready = 120.87;
+    const d = deps({
+      readClaim: vi.fn(async () => ({ readyG: ready, nextAt: ready ? 0 : Date.now() + 5 * 3600_000 })),
+      confirmClaim: vi.fn(async () => { ready = 0; throw new Error('Timed out while waiting for transaction'); }),
+    });
+    render(<ClaimCard wallet={W} verified="verified" onVerify={() => undefined} deps={d} watchEveryMs={5000} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Claim' }));
+    expect(await screen.findByText(/Claimed\. Next free G\$/)).toBeInTheDocument();
+    expect(screen.queryByText(/did not go through/)).toBeNull();
+  });
 });

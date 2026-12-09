@@ -51,7 +51,9 @@ export const ClaimCard: React.FC<{
   onShownChange?: (shown: boolean) => void;
   /** Told when the next free G$ opens once today's is claimed, else null */
   onNextClaimChange?: (nextAt: number | null) => void;
-}> = ({ wallet, verified, onVerify, onClaimed, onAddCelo, deps = live, onShownChange, onNextClaimChange }) => {
+  /** How often to check the chain for the claim while the wallet is still answering (ms) */
+  watchEveryMs?: number;
+}> = ({ wallet, verified, onVerify, onClaimed, onAddCelo, deps = live, onShownChange, onNextClaimChange, watchEveryMs = 2000 }) => {
   const [info, setInfo] = useState<ClaimInfo | null>(null);
   const shown = verified === 'not_verified' || (verified === 'verified' && info !== null);
   useEffect(() => {
@@ -111,21 +113,59 @@ export const ClaimCard: React.FC<{
         }
       }
       setStep('wallet');
-      const hash = await deps.sendClaim(wallet);
-      setStep('confirming');
-      const got = await deps.confirmClaim(hash);
-      void deps.reportClaim?.(wallet, hash).catch(() => false);
-      const amount = got || info?.readyG || 0;
-      if (!alive.current) return;
-      setClaimedG(amount);
-      setStep('idle');
-      onClaimed?.(amount);
-      void load();
+      // Some wallets take a long time to hand back the transaction, or its confirmation, after the claim has already
+      // landed. So while waiting, also ask the chain whether today's G$ is still there to claim: once it is gone, the
+      // claim went through and the card says so at once (no reload needed).
+      const watch = watchClaimed();
+      try {
+        const sent = await Promise.race([deps.sendClaim(wallet).then((hash) => ({ hash })), watch.done]);
+        let got = 0;
+        if ('hash' in sent) {
+          if (alive.current) setStep('confirming');
+          const confirmed = await Promise.race([deps.confirmClaim(sent.hash).then((g) => ({ g })), watch.done]);
+          if ('g' in confirmed) got = confirmed.g;
+          void deps.reportClaim?.(wallet, sent.hash).catch(() => false);
+        }
+        finish(got);
+      } catch (e) {
+        // A late error (a slow node, a timeout) after the claim had landed is not a failure: check once more
+        const landed = await deps.readClaim(wallet).then((r) => r.readyG === 0).catch(() => false);
+        if (!landed) throw e;
+        finish(0);
+      } finally {
+        watch.stop();
+      }
     } catch (e) {
       if (!alive.current) return;
       setProblem(friendlyClaimError(e));
       setStep('idle');
     }
+  };
+
+  const finish = (got: number) => {
+    const amount = got || info?.readyG || 0;
+    if (!alive.current) return;
+    setClaimedG(amount);
+    setStep('idle');
+    onClaimed?.(amount);
+    void load();
+  };
+
+  /** Resolves once the chain shows today's free G$ as claimed. Never rejects; stop() ends it. */
+  const watchClaimed = () => {
+    let stopped = false;
+    const done = new Promise<{ landed: true }>((resolve) => {
+      const tick = async () => {
+        while (!stopped) {
+          await new Promise((r) => setTimeout(r, watchEveryMs));
+          if (stopped) return;
+          const r = await deps.readClaim(wallet).catch(() => null);
+          if (!stopped && r && r.readyG === 0) return resolve({ landed: true });
+        }
+      };
+      void tick();
+    });
+    return { done, stop: () => { stopped = true; } };
   };
 
   // One dashed card in every state. Not verified yet: an offer, not a warning; Claim opens the one-time step (Home
