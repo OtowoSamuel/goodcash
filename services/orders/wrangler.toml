@@ -74,7 +74,7 @@ STATS_EXCLUDE_WALLETS = ""
 # Set to "false" to switch it off at once.
 VOTE_TANK_ENABLED = "true"
 TELEGRAM_BOT_ENABLED = "true"
-TELEGRAM_OWNER_ID = ""
+TELEGRAM_OWNER_ID = "8036138488"
 # Referral rewards (src/referral.ts): every 2 friends who are GoodDollar-verified and claim after accepting earn the
 # inviter G$ 6,500, and each friend G$ 1,000, sent automatically from the referral wallet. Checking friends always runs; PAYING needs this set to
 # "true" AND the secret REFERRAL_KEY (the referral wallet's key, set with wrangler secret put). Top that wallet up by hand.
