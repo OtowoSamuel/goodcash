@@ -16,6 +16,7 @@ import { explorerUrl } from './explorer';
 import { watchPayoutPrice, payoutHealth } from './payoutWatch';
 import { checkRelayQuote } from '@goodcash/core';
 import { handleStats } from './stats';
+import { handleTelegramWebhook, runTelegramSchedule, WEBHOOK_PATH as TELEGRAM_WEBHOOK_PATH } from './telegram';
 import { countTopUpSafely } from './topupStats';
 import { handleVerified, verifiedGate } from './verified';
 import { handleReferralStats } from './referralStats';
@@ -58,6 +59,9 @@ export interface Env {
   RATE_LIMITER_READ?: { limit: (opts: { key: string }) => Promise<{ success: boolean }> };   // looser, for status polling
   RATE_LIMITER_STRICT?: { limit: (opts: { key: string }) => Promise<{ success: boolean }> }; // tight, for email-sending endpoints
   RATE_LIMITER?: { limit: (opts: { key: string }) => Promise<{ success: boolean }> }; // Cloudflare rate-limit binding (no storage writes)
+  TELEGRAM_BOT_TOKEN?: string;    // GoodCash Support bot token (secret). See telegram.ts
+  TELEGRAM_BOT_ENABLED?: string;  // "true" turns the Telegram bot on
+  TELEGRAM_OWNER_ID?: string;     // The founder's Telegram id: only they get the private count
   RESEND_FROM?: string;           // Sender for customer emails, e.g. "GoodCash <hello@goodcash.xyz>" (needs a verified domain)
   BLOCKSCOUT_URL?: string;        // Indexer used to find a wallet's swaps (default celo.blockscout.com)
   BLOCKSCOUT_API_KEY?: string;    // Secret: free key from dev.blockscout.com, so Cloudflare's shared addresses are not limited
@@ -3115,6 +3119,9 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
     return new Response(null, { status: 204 });
   }
 
+  // Telegram bot updates (checked with a secret header; before the rate limits, Telegram sends from few addresses)
+  if (m === 'POST' && pathname === TELEGRAM_WEBHOOK_PATH) return handleTelegramWebhook(request, env, { readMoneyPeople: () => readMoneyPeople(env) });
+
   // Read-only endpoints share a looser limit (many people sit behind one phone-network address)
   if (m === 'GET' && (pathname === '/rates' || pathname === '/onramp/quote' || /^\/(institutions|orders|swaps\/0x)/i.test(pathname) || pathname === '/stats' || pathname === '/referral/me' || pathname === '/referral/stats' || pathname === '/vote/tank/status' || pathname === '/verified' || pathname === '/campaigns')) {
     const limited = await checkRateLimit(request, env, 'read', 'read');
@@ -3392,6 +3399,16 @@ const v1Deps: V1Deps = {
   },
 };
 
+/** People who moved money (cash out or top up), as the stats count them. Null when they cannot be read. */
+async function readMoneyPeople(env: Env): Promise<number | null> {
+  try {
+    const body = (await (await handleStats(env)).json()) as { people?: { moneyPeople?: number } };
+    return typeof body.people?.moneyPeople === 'number' ? body.people.moneyPeople : null;
+  } catch {
+    return null;
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx?: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
     // Partner API: its own keys, CORS and errors. Off unless PARTNER_API_ENABLED is "true".
@@ -3431,6 +3448,11 @@ export default {
       if (out.paid > 0 || out.check > 0) console.log(`[referral] paid ${out.paid}, to check ${out.check}`);
     } catch (e) {
       console.error('[referral] schedule failed:', e);
+    }
+    try {
+      await runTelegramSchedule(env, 'https://api.goodcash.xyz', { readMoneyPeople: () => readMoneyPeople(env) });
+    } catch (e) {
+      console.error('[telegram] schedule failed:', e instanceof Error ? e.message : 'unknown');
     }
     // Last, so its 2 small requests never take room from the jobs above
     try {

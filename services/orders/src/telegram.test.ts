@@ -1,0 +1,178 @@
+import { describe, expect, it, vi } from 'vitest';
+import { countText, decide, handleTelegramWebhook, looksLikeQuestion, runTelegramSchedule, TEXT, topicOf, webhookSecret, type Cooldowns, type TgUpdate } from './telegram';
+
+const TOKEN = '123:test-token-made-up';
+const OWNER = '555';
+
+function kv() {
+  const m = new Map<string, string>();
+  return {
+    m,
+    ns: {
+      get: async (k: string) => m.get(k) ?? null,
+      put: async (k: string, v: string) => void m.set(k, v),
+      delete: async (k: string) => void m.delete(k),
+    } as unknown as KVNamespace,
+  };
+}
+const free: Cooldowns = { take: async () => true };
+const busy: Cooldowns = { take: async () => false };
+
+const group = (text: string, extra: Partial<NonNullable<TgUpdate['message']>> = {}): TgUpdate => ({
+  update_id: 1,
+  message: { message_id: 9, chat: { id: -100, type: 'supergroup', title: 'GoodCash' }, from: { id: 7, first_name: 'Ada' }, text, ...extra },
+});
+const dm = (text: string, from = 7): TgUpdate => ({ update_id: 1, message: { message_id: 3, chat: { id: from, type: 'private' }, from: { id: from, first_name: 'Ada' }, text } });
+
+describe('what the bot understands', () => {
+  it('finds the topic, most specific first', () => {
+    expect(topicOf('how do I cash out to my bank')).toBe('cashout');
+    expect(topicOf('my naira has not arrived since morning')).toBe('naira');
+    expect(topicOf('it says I need CELO')).toBe('celo');
+    expect(topicOf('what is the minimum?')).toBe('minimum');
+    expect(topicOf('how do I claim')).toBe('claim');
+    expect(topicOf('can I top up with naira')).toBe('topup');
+    expect(topicOf('someone asked for my seed phrase')).toBe('safety');
+    expect(topicOf('good morning everyone')).toBeNull();
+  });
+
+  it('only treats real questions as questions in groups', () => {
+    expect(looksLikeQuestion('How do I cash out')).toBe(true);
+    expect(looksLikeQuestion('cash out not working?')).toBe(true);
+    expect(looksLikeQuestion('abeg how I go take claim')).toBe(true);
+    expect(looksLikeQuestion('I just did my cash out, it landed')).toBe(false);
+  });
+});
+
+describe('decide', () => {
+  it('answers a question in the group as a reply', async () => {
+    const out = await decide(group('How do I cash out my G$?'), {}, free);
+    expect(out).toEqual([{ kind: 'send', chatId: -100, text: TEXT.cashout, replyTo: 9 }]);
+  });
+
+  it('stays quiet in the group on chat that is not a question, or not about GoodCash', async () => {
+    expect(await decide(group('I just did my cash out, it landed fast'), {}, free)).toEqual([]);
+    expect(await decide(group('how was your weekend?'), {}, free)).toEqual([]);
+  });
+
+  it('does not repeat the same answer in a group within the cooldown', async () => {
+    expect(await decide(group('How do I cash out?'), {}, busy)).toEqual([]);
+  });
+
+  it('welcomes new people by name, skipping bots, at most once per cooldown', async () => {
+    const joined = group('', { text: undefined, new_chat_members: [{ id: 1, first_name: 'Tolu' }, { id: 2, first_name: 'Spam', is_bot: true }, { id: 3, first_name: 'Musa' }] });
+    const out = await decide(joined, {}, free);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ kind: 'send', chatId: -100 });
+    expect((out[0] as { text: string }).text).toContain('Welcome to GoodCash, Tolu, Musa');
+    expect(await decide(joined, {}, busy)).toEqual([]);
+  });
+
+  it('answers commands, with or without the bot name', async () => {
+    expect(await decide(group('/celo@GoodCashSupportBot'), {}, free)).toEqual([{ kind: 'send', chatId: -100, text: TEXT.celo, replyTo: 9 }]);
+    expect(await decide(dm('/start'), {}, free)).toEqual([{ kind: 'send', chatId: 7, text: TEXT.help, replyTo: undefined }]);
+  });
+
+  it('in a private chat answers anything, with the help list when it does not know', async () => {
+    expect(await decide(dm('minimum'), {}, free)).toEqual([{ kind: 'send', chatId: 7, text: TEXT.minimum }]);
+    expect(await decide(dm('hello'), {}, free)).toEqual([{ kind: 'send', chatId: 7, text: TEXT.help }]);
+  });
+
+  it('gives the count only to the founder, only in private', async () => {
+    expect(await decide(dm('/count', 555), { TELEGRAM_OWNER_ID: OWNER }, free)).toEqual([{ kind: 'count', chatId: 555 }]);
+    expect(await decide(dm('/count', 7), { TELEGRAM_OWNER_ID: OWNER }, free)).toEqual([]);
+    expect(await decide(group('/count', { from: { id: 555 } }), { TELEGRAM_OWNER_ID: OWNER }, free)).toEqual([]);
+    expect(await decide(dm('/count', 555), {}, free)).toEqual([]);
+  });
+
+  it('tells anyone their id in private, never in a group', async () => {
+    expect(await decide(dm('/myid', 42), {}, free)).toEqual([{ kind: 'send', chatId: 42, text: 'Your Telegram id is 42' }]);
+    expect(await decide(group('/myid'), {}, free)).toEqual([]);
+  });
+});
+
+describe('messages follow the copy rules', () => {
+  it('no dashes, no "about" on money, no amounts', () => {
+    const all = [...Object.values(TEXT).filter((t): t is string => typeof t === 'string'), TEXT.welcome('Ada')].join('\n');
+    expect(all).not.toMatch(/[–—]| - /);
+    expect(all).not.toMatch(/\babout\b/i);
+    expect(all).not.toMatch(/₦\s?\d|\d+\s?G\$/);
+    expect(all.toLowerCase()).not.toContain('minipay');
+  });
+});
+
+describe('webhook', () => {
+  const env = (store: KVNamespace) => ({ TELEGRAM_BOT_TOKEN: TOKEN, TELEGRAM_BOT_ENABLED: 'true', TELEGRAM_OWNER_ID: OWNER, ORDER_STORE: store });
+  const post = async (body: unknown, secret?: string) =>
+    new Request('https://api.goodcash.xyz/telegram/webhook', { method: 'POST', headers: secret ? { 'X-Telegram-Bot-Api-Secret-Token': secret } : {}, body: JSON.stringify(body) });
+
+  it('refuses updates without the secret header, and is off unless switched on', async () => {
+    const { ns } = kv();
+    const fetchFn = vi.fn();
+    expect((await handleTelegramWebhook(await post(dm('/help')), env(ns), { fetchFn, readMoneyPeople: async () => 1 })).status).toBe(403);
+    expect((await handleTelegramWebhook(await post(dm('/help'), 'wrong'), env(ns), { fetchFn, readMoneyPeople: async () => 1 })).status).toBe(403);
+    expect((await handleTelegramWebhook(await post(dm('/help'), await webhookSecret(TOKEN)), { ...env(ns), TELEGRAM_BOT_ENABLED: 'false' }, { fetchFn, readMoneyPeople: async () => 1 })).status).toBe(404);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it('replies through Telegram and remembers the group', async () => {
+    const { ns, m } = kv();
+    const fetchFn = vi.fn(async () => new Response(JSON.stringify({ ok: true })));
+    const res = await handleTelegramWebhook(await post(group('how do I claim?'), await webhookSecret(TOKEN)), env(ns), { fetchFn, readMoneyPeople: async () => 1 });
+    expect(res.status).toBe(200);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(`https://api.telegram.org/bot${TOKEN}/sendMessage`);
+    expect(JSON.parse(init.body as string)).toMatchObject({ chat_id: -100, text: TEXT.claim, reply_parameters: { message_id: 9 } });
+    expect(m.has('tg:chat:-100')).toBe(true);
+  });
+});
+
+describe('schedule', () => {
+  const env = (store: KVNamespace) => ({ TELEGRAM_BOT_TOKEN: TOKEN, TELEGRAM_BOT_ENABLED: 'true', TELEGRAM_OWNER_ID: OWNER, ORDER_STORE: store });
+  const ok = () => vi.fn(async () => new Response(JSON.stringify({ ok: true })));
+
+  it('sets the webhook and commands once', async () => {
+    const { ns } = kv();
+    const fetchFn = ok();
+    const morning = Date.UTC(2026, 11, 10, 8); // 9:00 Lagos: no count yet
+    await runTelegramSchedule(env(ns), 'https://api.goodcash.xyz', { fetchFn, readMoneyPeople: async () => 90, now: () => morning });
+    const methods = fetchFn.mock.calls.map((c) => (c as unknown as [string])[0].split('/').pop());
+    expect(methods).toEqual(['setWebhook', 'setMyCommands']);
+    const hook = JSON.parse((fetchFn.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
+    expect(hook).toMatchObject({ url: 'https://api.goodcash.xyz/telegram/webhook', secret_token: await webhookSecret(TOKEN) });
+    await runTelegramSchedule(env(ns), 'https://api.goodcash.xyz', { fetchFn, readMoneyPeople: async () => 90, now: () => morning });
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends the founder one count each evening, with the change since the last one', async () => {
+    const { ns } = kv();
+    const fetchFn = ok();
+    const evening = (day: number) => Date.UTC(2026, 11, day, 19, 30); // 20:30 Lagos
+    await runTelegramSchedule(env(ns), 'https://x', { fetchFn, readMoneyPeople: async () => 90, now: () => evening(10) });
+    await runTelegramSchedule(env(ns), 'https://x', { fetchFn, readMoneyPeople: async () => 91, now: () => evening(10) });
+    await runTelegramSchedule(env(ns), 'https://x', { fetchFn, readMoneyPeople: async () => 101, now: () => evening(11) });
+    const counts = fetchFn.mock.calls
+      .map((c) => c as unknown as [string, RequestInit])
+      .filter(([u]) => u.endsWith('/sendMessage'))
+      .map(([, i]) => JSON.parse(i.body as string));
+    expect(counts).toHaveLength(2);
+    expect(counts.every((c) => c.chat_id === 555)).toBe(true);
+    expect(counts[0].text).toContain('moved money (cash out or top up): 90');
+    expect(counts[1].text).toContain('New since 10 December evening: 11');
+  });
+
+  it('does nothing when switched off', async () => {
+    const { ns } = kv();
+    const fetchFn = ok();
+    await runTelegramSchedule({ ...env(ns), TELEGRAM_BOT_ENABLED: '' }, 'https://x', { fetchFn, readMoneyPeople: async () => 1 });
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+});
+
+describe('count text', () => {
+  it('says how many to go, and when the goal is reached', () => {
+    expect(countText(82, null)).toContain('68 to go');
+    expect(countText(150, null)).toContain('Reached');
+  });
+});
