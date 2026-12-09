@@ -85,20 +85,20 @@ export function liveDeps(env: TankEnv): TankDeps | null {
   };
 }
 
-const celoToWei = (v: string | undefined, fallback: string): bigint => {
+export const celoToWei = (v: string | undefined, fallback: string): bigint => {
   const n = Number(v ?? fallback);
   return BigInt(Math.round((Number.isFinite(n) && n > 0 ? n : Number(fallback)) * 1e6)) * (WEI / 1_000_000n);
 };
-const toCelo = (wei: bigint) => Number(wei / 10n ** 12n) / 1e6;
+export const toCelo = (wei: bigint) => Number(wei / 10n ** 12n) / 1e6;
 
-async function balanceOf(deps: TankDeps, address: string): Promise<bigint> {
+export async function balanceOf(deps: TankDeps, address: string): Promise<bigint> {
   const r = await deps.rpc('eth_getBalance', [address, 'latest']);
   if (typeof r !== 'string' || !/^0x[0-9a-fA-F]+$/.test(r)) throw new Error('bad balance');
   return BigInt(r);
 }
 
 /** The verified person behind a wallet: their main wallet, or null when the wallet is not verified. Throws when unreadable. */
-async function personOf(deps: TankDeps, wallet: string): Promise<string | null> {
+export async function personOf(deps: TankDeps, wallet: string): Promise<string | null> {
   const r = await deps.rpc('eth_call', [{ to: GOODDOLLAR_IDENTITY, data: `${GET_WHITELISTED_ROOT}${'0'.repeat(24)}${wallet.slice(2).toLowerCase()}` }, 'latest']);
   if (typeof r !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(r)) throw new Error('bad identity answer');
   const root = `0x${r.slice(-40).toLowerCase()}`;

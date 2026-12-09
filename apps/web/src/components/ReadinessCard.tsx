@@ -30,6 +30,8 @@ interface ReadinessCardProps {
    * instead of looking ready and failing later.
    */
   celoShort?: { needCelo: number; haveCelo: number; celoUsd: number | null } | null;
+  /** Cash Out Week: GoodCash pays the network fee. When set and CELO is short, Cash out opens this instead of Add CELO */
+  onFreeFee?: () => void;
   /** Opens adding CELO with naira */
   onAddCelo?: () => void;
   /** Opens "What it costs" */
@@ -74,6 +76,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
   history = [],
   onLastCashOutClick,
   celoShort = null,
+  onFreeFee,
   onAddCelo,
   onSeeCosts,
   variant = 'phone',
@@ -116,8 +119,12 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
   const claimWaiting = !!claimNextAt && claimNextAt > now;
 
   const statusKind = needsCelo ? 'warn' : minimumReached ? 'ok' : 'wait';
+  const freeFee = needsCelo && !!onFreeFee;
+  const celoText = freeFee
+    ? 'Almost there. No CELO for the network fee? GoodCash pays it for your cash out.'
+    : `Almost there. You need a small CELO fee${feeNaira ? ` (₦${feeNaira.toLocaleString('en-US')} at today's rate)` : ''}.`;
   const statusText = needsCelo
-    ? `Almost there. You need a small CELO fee${feeNaira ? ` (₦${feeNaira.toLocaleString('en-US')} at today's rate)` : ''}.`
+    ? celoText
     : minimumReached
       ? t.readyToCashOutShort
       : hidden
@@ -129,7 +136,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
   if (variant === 'phoneHero') {
     const [whole, frac] = formatG(balanceG).split('.');
     // Below the minimum, Cash out explains itself here instead of leading to a screen that cannot finish
-    const cashOutAction = needsCelo ? onAddCelo : minimumReached ? onCashOutClick : () => setExplainOpen(true);
+    const cashOutAction = freeFee ? onFreeFee : needsCelo ? onAddCelo : minimumReached ? onCashOutClick : () => setExplainOpen(true);
     return (
       <>
         <section className="gc-phero" aria-label={t.yourBalance}>
@@ -171,9 +178,9 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
 
         {afterBalance}
         <nav className="gc-pactions" aria-label="Quick actions">
-          <button type="button" className="gc-pact gc-hit" onClick={cashOutAction} disabled={needsCelo && !onAddCelo}>
+          <button type="button" className="gc-pact gc-hit" onClick={cashOutAction} disabled={needsCelo && !freeFee && !onAddCelo}>
             <span className="gc-pact__icon"><Icon name="cashOut" size={24} /></span>
-            <span>{needsCelo ? 'Add CELO' : t.cashOut}</span>
+            <span>{needsCelo && !freeFee ? 'Add CELO' : t.cashOut}</span>
           </button>
           {onAddClick && (
             <button type="button" className="gc-pact gc-hit" onClick={onAddClick}>
@@ -287,9 +294,14 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
           <span className={`gc-status__dot gc-status__dot--${statusKind}`} aria-hidden="true" />
           <span>{statusText}</span>
         </div>
-        {needsCelo && <div className="gc-help gc-dbal__help">Smallest top-up is ₦1,000. What's left stays in your wallet for next time.</div>}
+        {needsCelo && !freeFee && <div className="gc-help gc-dbal__help">Smallest top-up is ₦1,000. What's left stays in your wallet for next time.</div>}
         <div className="gc-dbal__actions">
-          {needsCelo ? (
+          {freeFee ? (
+            <button type="button" onClick={onFreeFee} className="gc-btn gc-hit gc-dbal__main">
+              <Icon name="cashOut" size={20} />
+              {t.cashOut}
+            </button>
+          ) : needsCelo ? (
             <button type="button" onClick={onAddCelo} disabled={!onAddCelo} className={`gc-btn gc-hit gc-dbal__main${onAddCelo ? '' : ' gc-btn--dis'}`}>
               <Icon name="plus" size={20} />
               Add CELO to cash out
@@ -337,7 +349,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
           <span className={`gc-status__dot gc-status__dot--${needsCelo ? 'warn' : minimumReached ? 'ok' : 'wait'}`} aria-hidden="true" />
           <span>
             {needsCelo
-              ? `Almost there. You need a small CELO fee${feeNaira ? ` (₦${feeNaira.toLocaleString('en-US')} at today's rate)` : ''}.`
+              ? celoText
               : minimumReached
                 ? t.readyToCashOutShort
                 : t.gToGo.replace('{n}', Math.ceil(gToGo).toLocaleString())}
@@ -365,7 +377,11 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
       )}
 
       {/* ── Main button ─────────────────────────────────────────────── */}
-      {needsCelo ? (
+      {freeFee ? (
+        <button type="button" onClick={onFreeFee} className="gc-btn gc-hit w-full">
+          {t.cashOut}
+        </button>
+      ) : needsCelo ? (
         <>
           <button type="button" onClick={onAddCelo} disabled={!onAddCelo} className={`gc-btn gc-hit w-full${onAddCelo ? '' : ' gc-btn--dis'}`}>
             Add CELO to cash out

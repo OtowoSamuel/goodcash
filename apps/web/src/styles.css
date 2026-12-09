@@ -2487,3 +2487,28 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-swapwrap { position: relative; height: 14px; margin: -7px 0; z-index: 2; display: flex; justify-content: center; }
 .gc .gc-swapbtn { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 999px; background: #fff; border: 1px solid #d8d1fd; color: #5b39a9; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(52, 28, 120, 0.12); cursor: pointer; }
 .gc .gc-swapbtn:focus-visible { outline: 2px solid #7145d2; outline-offset: 2px; }
+
+/* Cash Out Week (board CashOutWeek): the free network fee pop-up and the first cash out bonus row */
+.gc .gc-week__ic { width: 52px; height: 52px; border-radius: 999px; background: #ebe8fe; color: #5b39a9; display: flex; align-items: center; justify-content: center; }
+.gc .gc-week__ic--ok { background: #d9f9e8; color: #0b6b3f; }
+.gc .gc-week__p { margin: 0; font-size: 15px; line-height: 1.45; color: #3a3450; }
+.gc .gc-week__rows { margin-top: 12px; border: 1px solid #ebe8fe; border-radius: 18px; padding: 4px 14px; }
+.gc .gc-week__rows > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; font-size: 14px; border-bottom: 1px solid #f1eefe; }
+.gc .gc-week__rows > div:last-child { border-bottom: 0; }
+.gc .gc-week__rows span { color: #5c5670; }
+.gc .gc-week__rows b { font-weight: 700; text-align: right; }
+.gc .gc-week__problem { margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: #fff1bf; color: #6b4e00; font-size: 14px; line-height: 1.4; }
+.gc .gc-week__fine { margin: 12px 0 0; font-size: 12px; color: #5c5670; text-align: center; }
+.gc .gc-week__foot { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.gc .gc-week__ghost { background: #fff; color: #5b39a9; border: 1px solid #d8d1fd; }
+.gc .gc-week__addcelo { display: block; margin: 10px auto 0; background: none; border: 0; font: inherit; font-size: 13px; font-weight: 700; color: #5b39a9; cursor: pointer; }
+.gc .gc-bonusrow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px; border: 1px solid #ebe8fe; border-radius: 20px; background: #fff; color: var(--gc-ink, #1c1434); box-sizing: border-box; }
+.gc .gc-dhome .gc-bonusrow { border-radius: 22px; }
+.gc .gc-bonusrow__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gc .gc-bonusrow__text b { font-size: 15px; font-weight: 700; }
+.gc .gc-bonusrow__text span { font-size: 13px; color: #5c5670; line-height: 1.35; }
+.gc .gc-bonusrow__tag { margin-left: auto; flex: none; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; }
+.gc .gc-bonusrow__tag--wait { background: #fff1bf; color: #6b4e00; }
+.gc .gc-bonusrow__tag--paid { background: #d9f9e8; color: #0b6b3f; }
+.gc .gc-week__foot .gc-btn { height: 56px; min-height: 56px; flex: none; }
+.gc .gc-week__foot .gc-week__ghost { height: 50px; min-height: 50px; }

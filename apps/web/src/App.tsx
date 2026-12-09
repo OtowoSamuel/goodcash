@@ -19,6 +19,9 @@ import { ReadinessCard } from './components/ReadinessCard';
 import { StatusStrip, pickNotice, type StatusNotice } from './components/StatusStrip';
 import { HomeLinks } from './components/HomeLinks';
 import { ClaimCard } from './components/ClaimCard';
+import { BonusRow, FreeFeeModal } from './components/CashOutWeek';
+import { askCashOutFee, cashOutWeekLive } from './lib/cashOutWeek';
+import { waitForFee } from './lib/vote';
 import { InviteAcceptCard } from './components/InviteAcceptCard';
 const AddGsModal = React.lazy(() => import('./components/AddGsModal'));
 /** Naira -> G$ is parked (it needs the customer's BVN/NIN). Only builds that set VITE_ADDG_ENABLED=true show it. */
@@ -585,6 +588,9 @@ export function App({
   // The network fee is paid in CELO. Check it while a cash out is being reviewed, so the customer is told
   // before they press Confirm, not by a failed swap.
   const [networkFee, setNetworkFee] = useState<NetworkFeeInfo | null>(null);
+  /** Cash Out Week: the "We pay your network fee" pop-up, and a tick that re-reads the fee and the bonus row */
+  const [freeFeeOpen, setFreeFeeOpen] = useState(false);
+  const [feeTick, setFeeTick] = useState(0);
   /** Bumped by "See breakdown" on the balance card to open "What it costs" */
   const [costsTick, setCostsTick] = useState(0);
   /** Bumped by the help button on the phone Home to open the "More" sheet */
@@ -606,6 +612,7 @@ export function App({
     card.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
   };
   const celoShort = import.meta.env.DEV && devPreview.celo ? { needCelo: 0.2, haveCelo: 0, celoUsd: 0.13 } : networkFee && !networkFee.enough ? { needCelo: networkFee.needCelo, haveCelo: networkFee.haveCelo, celoUsd: networkFee.celoUsd } : null;
+  const freeFeeOn = !!walletAddress && !isDemoMode && cashOutWeekLive();
   const cashOutReady = getCashoutRate(balanceG, 123.48, liveNgnRate).minimumReached;
   // Only once the real balance and the G$ price are both known: a placeholder balance of 0 must not count as "below"
   const standingKnown = !!walletAddress && !isDemoMode && balanceReadFor === walletAddress.toLowerCase() && getMinimumCashOutG() > 0;
@@ -629,7 +636,7 @@ export function App({
       alive = false;
       if (iv) clearInterval(iv);
     };
-  }, [isDemoMode, walletAddress, oneTapPaused, reviewing]);
+  }, [isDemoMode, walletAddress, oneTapPaused, reviewing, feeTick]);
   const [addOpen, setAddOpen] = useState(false);
   const realVerified = useVerified(walletAddress && !isDemoMode ? walletAddress : null);
   const verified = import.meta.env.DEV && devPreview.verify ? ({ ...realVerified, status: devPreview.verify } as typeof realVerified) : realVerified;
@@ -1697,6 +1704,23 @@ export function App({
           />
         </React.Suspense>
       )}
+      {freeFeeOpen && walletAddress && (
+        <FreeFeeModal
+          wallet={walletAddress}
+          deps={{ ask: (w) => askCashOutFee(w), waitForCelo: () => waitForFee(walletAddress, networkFee?.needCelo ?? 0.5) }}
+          onCashOut={() => {
+            setFreeFeeOpen(false);
+            setFeeTick((n) => n + 1);
+            setCurrentTab('cashout');
+            setMobileView('cashout');
+          }}
+          onAddCelo={ADDG_ENABLED ? () => { setFreeFeeOpen(false); handleAddClick('celo'); } : undefined}
+          onClose={() => {
+            setFreeFeeOpen(false);
+            setFeeTick((n) => n + 1);
+          }}
+        />
+      )}
       {fasterOpen && walletAddress && (
         <GetFasterModal
           balanceG={balanceG}
@@ -1856,11 +1880,13 @@ export function App({
               isStale={balanceIsStale}
               ngnPerUsdt={liveNgnRate}
               celoShort={celoShort}
+              onFreeFee={freeFeeOn ? () => setFreeFeeOpen(true) : undefined}
               onAddCelo={ADDG_ENABLED && !isDemoMode ? () => handleAddClick('celo') : undefined}
               onSeeCosts={() => setCostsTick((n) => n + 1)}
             />
             <HomeLinks part="deskInvite" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} />
             <div className="gc-dhome__left">
+              {walletAddress && !isDemoMode && <BonusRow wallet={walletAddress} refreshKey={feeTick} />}
               {showFaster && <GetFasterCard onOpen={() => setFasterOpen(true)} />}
               {claimCard}
               <HomeLinks part="deskLearn" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} />
@@ -2323,9 +2349,11 @@ export function App({
                 isStale={balanceIsStale}
                 ngnPerUsdt={liveNgnRate}
                 celoShort={celoShort}
+                onFreeFee={freeFeeOn ? () => setFreeFeeOpen(true) : undefined}
                 onAddCelo={ADDG_ENABLED && !isDemoMode ? () => handleAddClick('celo') : undefined}
                 onSeeCosts={() => setCostsTick((n) => n + 1)}
               />
+              {walletAddress && !isDemoMode && <BonusRow wallet={walletAddress} refreshKey={feeTick} />}
               {strip}
               {inviteCard}
               {claimCard}

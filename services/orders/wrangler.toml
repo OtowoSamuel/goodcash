@@ -74,6 +74,16 @@ STATS_EXCLUDE_WALLETS = ""
 # Set to "false" to switch it off at once.
 VOTE_TANK_ENABLED = "true"
 TELEGRAM_BOT_ENABLED = "true"
+# Cash Out Week, 10 to 15 Dec 2026 (cashOutFee.ts and bonus.ts). Lagos is UTC+1.
+CASHOUT_FEE_ENABLED = "true"
+CASHOUT_FEE_UNTIL = "2026-12-15T22:59:59Z"
+CASHOUT_FEE_MIN_G = "5000"
+CASHOUT_FEE_DAILY_CAP = "80"
+BONUS_ENABLED = "true"
+BONUS_G = "1900"
+BONUS_START = "2026-12-09T16:30:00Z"
+BONUS_END = "2026-12-15T22:59:59Z"
+BONUS_MAX = "200"
 TELEGRAM_OWNER_ID = "8036138488"
 # Referral rewards (src/referral.ts): every 2 friends who are GoodDollar-verified and claim after accepting earn the
 # inviter G$ 6,500, and each friend G$ 1,000, sent automatically from the referral wallet. Checking friends always runs; PAYING needs this set to

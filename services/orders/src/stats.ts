@@ -132,7 +132,7 @@ export interface ScanState {
   v2: ExplorerLog[];
 }
 
-async function readScan(store: Pick<KVNamespace, 'get'>): Promise<ScanState | null> {
+export async function readScan(store: Pick<KVNamespace, 'get'>): Promise<ScanState | null> {
   try {
     const raw = await store.get(SCAN_KEY);
     if (!raw) return null;

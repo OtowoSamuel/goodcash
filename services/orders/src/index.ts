@@ -16,6 +16,8 @@ import { explorerUrl } from './explorer';
 import { watchPayoutPrice, payoutHealth } from './payoutWatch';
 import { checkRelayQuote } from '@goodcash/core';
 import { handleStats } from './stats';
+import { giveCashOutFee, cashOutFeeStatus, type CashOutFeeEnv } from './cashOutFee';
+import { bonusFor, payFirstCashOutBonus, type BonusEnv } from './bonus';
 import { handleTelegramWebhook, runTelegramSchedule, WEBHOOK_PATH as TELEGRAM_WEBHOOK_PATH } from './telegram';
 import { countTopUpSafely } from './topupStats';
 import { handleVerified, verifiedGate } from './verified';
@@ -59,6 +61,13 @@ export interface Env {
   RATE_LIMITER_READ?: { limit: (opts: { key: string }) => Promise<{ success: boolean }> };   // looser, for status polling
   RATE_LIMITER_STRICT?: { limit: (opts: { key: string }) => Promise<{ success: boolean }> }; // tight, for email-sending endpoints
   RATE_LIMITER?: { limit: (opts: { key: string }) => Promise<{ success: boolean }> }; // Cloudflare rate-limit binding (no storage writes)
+  CASHOUT_FEE_ENABLED?: string;   // Cash Out Week: "true" lets verified people ask for the cash out network fee (cashOutFee.ts)
+  CASHOUT_FEE_UNTIL?: string;
+  BONUS_ENABLED?: string;         // Cash Out Week: "true" pays the first cash out bonus (bonus.ts)
+  BONUS_G?: string;
+  BONUS_START?: string;
+  BONUS_END?: string;
+  BONUS_MAX?: string;
   TELEGRAM_BOT_TOKEN?: string;    // GoodCash Support bot token (secret). See telegram.ts
   TELEGRAM_BOT_ENABLED?: string;  // "true" turns the Telegram bot on
   TELEGRAM_OWNER_ID?: string;     // The founder's Telegram id: only they get the private count
@@ -3123,13 +3132,13 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   if (m === 'POST' && pathname === TELEGRAM_WEBHOOK_PATH) return handleTelegramWebhook(request, env, { readMoneyPeople: () => readMoneyPeople(env) });
 
   // Read-only endpoints share a looser limit (many people sit behind one phone-network address)
-  if (m === 'GET' && (pathname === '/rates' || pathname === '/onramp/quote' || /^\/(institutions|orders|swaps\/0x)/i.test(pathname) || pathname === '/stats' || pathname === '/referral/me' || pathname === '/referral/stats' || pathname === '/vote/tank/status' || pathname === '/verified' || pathname === '/campaigns')) {
+  if (m === 'GET' && (pathname === '/rates' || pathname === '/onramp/quote' || /^\/(institutions|orders|swaps\/0x)/i.test(pathname) || pathname === '/stats' || pathname === '/referral/me' || pathname === '/referral/stats' || pathname === '/vote/tank/status' || pathname === '/verified' || pathname === '/campaigns' || pathname === '/bonus/me')) {
     const limited = await checkRateLimit(request, env, 'read', 'read');
     if (limited) return limited;
   }
 
   // Requests that carry free text can't be huge
-  if (m === 'POST' && (['/support', '/diag', '/notify', '/vote/register', '/vote/tank'].includes(pathname) || /^\/onramp\/orders\/[^/]+\/(notify|arrived)$/i.test(pathname))) {
+  if (m === 'POST' && (['/support', '/diag', '/notify', '/vote/register', '/vote/tank', '/cashout/fee'].includes(pathname) || /^\/onramp\/orders\/[^/]+\/(notify|arrived)$/i.test(pathname))) {
     if (Number(request.headers.get('Content-Length') ?? '0') > 16_384) return err('Request too large', 413);
   }
 
@@ -3251,6 +3260,28 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
     if (!input) return err('Please try again.', 400);
     const result = await giveVoteFee(env as TankEnv, { ...input, kind: (body as { kind?: unknown })?.kind === 'claim' ? 'claim' : 'fee' });
     return json(result, tankStatus(result));
+  }
+
+  // Cash Out Week: GoodCash pays the network fee for a cash out (once per verified person)
+  if (m === 'POST' && pathname === '/cashout/fee') {
+    const limited = await checkRateLimit(request, env, 'cashout-fee', 'strict');
+    if (limited) return limited;
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return err('Invalid JSON body');
+    }
+    const input = parseRegisterBody(body);
+    if (!input) return err('Please try again.', 400);
+    const result = await giveCashOutFee(env as unknown as CashOutFeeEnv, input);
+    return json(result, cashOutFeeStatus(result));
+  }
+
+  // Cash Out Week: the first cash out bonus row on Home
+  if (m === 'GET' && pathname === '/bonus/me') {
+    const wallet = url.searchParams.get('wallet') ?? '';
+    return json(await bonusFor(env as unknown as BonusEnv, wallet).catch(() => ({ state: 'none', naira: 300, endsAt: null })), 200, { 'Cache-Control': 'no-store' });
   }
 
   if (m === 'POST' && pathname === '/relay/quote') return handleRelayQuote(request, env);
@@ -3448,6 +3479,12 @@ export default {
       if (out.paid > 0 || out.check > 0) console.log(`[referral] paid ${out.paid}, to check ${out.check}`);
     } catch (e) {
       console.error('[referral] schedule failed:', e);
+    }
+    try {
+      const out = await payFirstCashOutBonus(env as unknown as BonusEnv);
+      if (out.paid > 0) console.log(`[bonus] paid ${out.paid} first cash out bonuses`);
+    } catch (e) {
+      console.error('[bonus] schedule failed:', e instanceof Error ? e.message : 'unknown');
     }
     try {
       await runTelegramSchedule(env, 'https://api.goodcash.xyz', { readMoneyPeople: () => readMoneyPeople(env) });
