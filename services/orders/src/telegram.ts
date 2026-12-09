@@ -147,7 +147,7 @@ interface TgMessage { message_id: number; chat: TgChat; from?: TgUser; text?: st
 export interface TgUpdate { update_id: number; message?: TgMessage }
 
 export type Action =
-  | { kind: 'send'; chatId: number; text: string; replyTo?: number }
+  | { kind: 'send'; chatId: number; text: string; replyTo?: number; html?: boolean }
   | { kind: 'count'; chatId: number };
 
 export interface Cooldowns {
@@ -159,8 +159,15 @@ const COMMANDS: Record<string, Topic | 'help'> = {
   start: 'help', help: 'help', cashout: 'cashout', minimum: 'minimum', celo: 'celo', claim: 'claim', topup: 'topup', naira: 'naira', safety: 'safety',
 };
 
-function nameOf(u: TgUser): string {
-  return (u.first_name || u.username || 'friend').slice(0, 40);
+function escapeHtml(t: string): string {
+  return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** A tag that notifies the person: @username when they have one, otherwise their name as a mention link. */
+export function mentionOf(u: TgUser): string {
+  if (u.username && /^[A-Za-z0-9_]{4,32}$/.test(u.username)) return `@${u.username}`;
+  const name = escapeHtml((u.first_name || 'friend').slice(0, 40));
+  return `<a href="tg://user?id=${Math.trunc(u.id)}">${name}</a>`;
 }
 
 /** Decide what to say to one update. Never throws. */
@@ -174,7 +181,8 @@ export async function decide(update: TgUpdate, env: Pick<TelegramEnv, 'TELEGRAM_
   const joined = (msg.new_chat_members ?? []).filter((u) => !u.is_bot);
   if (joined.length > 0) {
     if (!(await cool.take(`welcome:${chatId}`, 120))) return [];
-    return [{ kind: 'send', chatId, text: TEXT.welcome(joined.map(nameOf).join(', ')) }];
+    // The welcome tags each person, so Telegram notifies them; it is the only message sent as HTML
+    return [{ kind: 'send', chatId, text: TEXT.welcome(joined.slice(0, 10).map(mentionOf).join(', ')), html: true }];
   }
 
   const text = (msg.text ?? '').trim();
@@ -218,11 +226,12 @@ async function call(token: string, method: string, body: unknown, fetchFn: Fetch
   return !!out?.ok;
 }
 
-export function sendMessage(token: string, chatId: number, text: string, replyTo: number | undefined, fetchFn: FetchFn = fetch) {
+export function sendMessage(token: string, chatId: number, text: string, replyTo: number | undefined, fetchFn: FetchFn = fetch, html = false) {
   return call(token, 'sendMessage', {
     chat_id: chatId,
     text,
     disable_web_page_preview: true,
+    ...(html ? { parse_mode: 'HTML' } : {}),
     ...(replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}),
   }, fetchFn);
 }
@@ -269,7 +278,7 @@ export async function handleTelegramWebhook(request: Request, env: TelegramEnv, 
     }
     const actions = await decide(update, env, kvCooldowns(env.ORDER_STORE));
     for (const a of actions) {
-      if (a.kind === 'send') await sendMessage(token, a.chatId, a.text, a.replyTo, deps.fetchFn);
+      if (a.kind === 'send') await sendMessage(token, a.chatId, a.text, a.replyTo, deps.fetchFn, a.html === true);
       else {
         const n = await deps.readMoneyPeople();
         await sendMessage(token, a.chatId, n === null ? 'The count is not available right now. Try again in a minute.' : countText(n, await lastReport(env.ORDER_STORE)), undefined, deps.fetchFn);

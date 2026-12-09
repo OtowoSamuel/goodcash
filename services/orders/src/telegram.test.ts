@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { countText, decide, handleTelegramWebhook, looksLikeQuestion, runTelegramSchedule, TEXT, topicOf, webhookSecret, type Cooldowns, type TgUpdate } from './telegram';
+import { countText, decide, mentionOf, handleTelegramWebhook, looksLikeQuestion, runTelegramSchedule, TEXT, topicOf, webhookSecret, type Cooldowns, type TgUpdate } from './telegram';
 
 const TOKEN = '123:test-token-made-up';
 const OWNER = '555';
@@ -64,7 +64,8 @@ describe('decide', () => {
     const out = await decide(joined, {}, free);
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({ kind: 'send', chatId: -100 });
-    expect((out[0] as { text: string }).text).toContain('Welcome to GoodCash, Tolu, Musa');
+    expect((out[0] as { text: string }).text).toContain('Welcome to GoodCash, <a href="tg://user?id=1">Tolu</a>, <a href="tg://user?id=3">Musa</a>');
+    expect(out[0]).toMatchObject({ html: true });
     expect(await decide(joined, {}, busy)).toEqual([]);
   });
 
@@ -174,5 +175,15 @@ describe('count text', () => {
   it('says how many to go, and when the goal is reached', () => {
     expect(countText(82, null)).toContain('68 to go');
     expect(countText(150, null)).toContain('Reached');
+  });
+});
+
+describe('tagging new members', () => {
+  it('uses @username when there is one, otherwise a mention link with the name made safe', () => {
+    expect(mentionOf({ id: 5, first_name: 'Ada', username: 'ada_ng' })).toBe('@ada_ng');
+    expect(mentionOf({ id: 6, first_name: '<b>Ola</b> & co' })).toBe('<a href="tg://user?id=6">&lt;b&gt;Ola&lt;/b&gt; &amp; co</a>');
+  });
+  it('the welcome text itself is safe to send as HTML', () => {
+    expect(TEXT.welcome('X')).not.toMatch(/[<>&]/);
   });
 });
