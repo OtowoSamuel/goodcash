@@ -84,7 +84,7 @@ beforeEach(() => {
       if (u.endsWith('/v2/sender/orders') && init?.method === 'POST') {
         partnerCalls++;
         return Response.json(
-          { status: 'success', data: { id: ORDER_ID, status: 'initiated', amount: '1', rate: '1500', providerAccount: { institution: 'Bank X', accountIdentifier: '9990001111', accountName: 'Pay Partner', amountToTransfer: '1.02', currency: 'USDT', receiveAddress: '0x3333333333333333333333333333333333333333', validUntil: '2026-12-08T22:00:00Z' } } },
+          { status: 'success', data: { id: ORDER_ID, status: 'initiated', amount: '1', rate: '1500', providerAccount: { institution: 'Bank X', accountIdentifier: '9990001111', accountName: 'Pay Partner', amountToTransfer: '1.02', currency: 'USDT', receiveAddress: '0x3333333333333333333333333333333333333333', validUntil: new Date(Date.now() + 30 * 60_000).toISOString() } } },
           { status: 201 },
         );
       }
