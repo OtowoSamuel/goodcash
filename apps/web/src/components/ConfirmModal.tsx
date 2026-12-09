@@ -25,6 +25,10 @@ interface ConfirmModalProps {
   hasConfirmedSwap?: boolean;
   /** The network fee and whether the wallet can pay it (null while unknown). */
   networkFee?: NetworkFeeInfo | null;
+  /** Cash Out Week: GoodCash pays the network fee (see MobileReviewView) */
+  onFreeFee?: () => void;
+  feeCovered?: boolean;
+  bonusOffer?: boolean;
 }
 
 export const ConfirmModal: React.FC<ConfirmModalProps> = ({
@@ -43,8 +47,12 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   hasConfirmedSwap = false,
   language,
   networkFee = null,
+  onFreeFee,
+  feeCovered = false,
+  bonusOffer = false,
 }) => {
   const feeShort = !!networkFee && !networkFee.enough;
+  const freeFee = feeShort && !!onFreeFee && !hasConfirmedSwap;
   const feeNaira = networkFee?.celoUsd && ngnPerUsdt ? Math.max(1, Math.ceil(networkFee.feeCelo * networkFee.celoUsd * ngnPerUsdt)) : null;
   const t = getTranslations(language);
   const [isSwapping, setIsSwapping] = useState(false);
@@ -86,11 +94,13 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   const confirmButton = (
     <button
       type="button"
-      disabled={isSwapping || hasConfirmedSwap || feeShort}
-      onClick={needsRefresh ? onRefresh : handleExecute}
-      className={`gc-btn gc-hit gc-review__go ${isSwapping || hasConfirmedSwap || feeShort ? 'gc-btn--dis' : ''}`}
+      disabled={isSwapping || hasConfirmedSwap || (feeShort && !freeFee)}
+      onClick={freeFee ? onFreeFee : needsRefresh ? onRefresh : handleExecute}
+      className={`gc-btn gc-hit gc-review__go ${isSwapping || hasConfirmedSwap || (feeShort && !freeFee) ? 'gc-btn--dis' : ''}`}
     >
-      {isSwapping
+      {freeFee
+        ? 'Get free network fee'
+        : isSwapping
         ? t.confirming || 'Confirming...'
         : hasConfirmedSwap
         ? t.swapAlreadyConfirmed || 'Swap confirmed'
@@ -143,7 +153,13 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           {networkFee && (
             <div className="gc-row">
               <span>Network fee (paid in CELO)</span>
-              <span>{feeNaira ? `₦${feeNaira.toLocaleString('en-US')}` : '—'}</span>
+              {feeCovered || freeFee ? <span className="gc-feefree">Free, GoodCash pays it</span> : <span>{feeNaira ? `₦${feeNaira.toLocaleString('en-US')}` : '—'}</span>}
+            </div>
+          )}
+          {bonusOffer && (
+            <div className="gc-row">
+              <span>First cash out bonus</span>
+              <span className="gc-feefree">+₦300 in G$</span>
             </div>
           )}
           <div className="gc-row gc-cash__total">
@@ -152,7 +168,10 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           </div>
         </div>
 
-        {feeShort && !hasConfirmedSwap && (
+        {freeFee && (
+          <div className="gc-note gc-note--week">No CELO for the network fee? GoodCash pays it this week. Sign once in your wallet, it is free.</div>
+        )}
+        {feeShort && !freeFee && !hasConfirmedSwap && (
           <div className="gc-note" style={{ background: '#fff1bf' }} role="alert">
             You can't send this yet. {networkFeeMessage(networkFee, ngnPerUsdt)}
           </div>

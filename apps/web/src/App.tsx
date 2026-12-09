@@ -19,7 +19,7 @@ import { ReadinessCard } from './components/ReadinessCard';
 import { StatusStrip, pickNotice, type StatusNotice } from './components/StatusStrip';
 import { HomeLinks } from './components/HomeLinks';
 import { ClaimCard } from './components/ClaimCard';
-import { BonusRow, FreeFeeModal } from './components/CashOutWeek';
+import { BonusRow, FreeFeeModal, useBonus } from './components/CashOutWeek';
 import { askCashOutFee, cashOutWeekLive } from './lib/cashOutWeek';
 import { waitForFee } from './lib/vote';
 import { InviteAcceptCard } from './components/InviteAcceptCard';
@@ -589,8 +589,10 @@ export function App({
   // before they press Confirm, not by a failed swap.
   const [networkFee, setNetworkFee] = useState<NetworkFeeInfo | null>(null);
   /** Cash Out Week: the "We pay your network fee" pop-up, and a tick that re-reads the fee and the bonus row */
-  const [freeFeeOpen, setFreeFeeOpen] = useState(false);
+  const [freeFeeOpen, setFreeFeeOpen] = useState<false | 'home' | 'review'>(false);
   const [feeTick, setFeeTick] = useState(0);
+  /** GoodCash has paid this person's network fee (this visit): Review shows the fee as Free */
+  const [feeCovered, setFeeCovered] = useState(false);
   /** Bumped by "See breakdown" on the balance card to open "What it costs" */
   const [costsTick, setCostsTick] = useState(0);
   /** Bumped by the help button on the phone Home to open the "More" sheet */
@@ -613,6 +615,7 @@ export function App({
   };
   const celoShort = import.meta.env.DEV && devPreview.celo ? { needCelo: 0.2, haveCelo: 0, celoUsd: 0.13 } : networkFee && !networkFee.enough ? { needCelo: networkFee.needCelo, haveCelo: networkFee.haveCelo, celoUsd: networkFee.celoUsd } : null;
   const freeFeeOn = !!walletAddress && !isDemoMode && cashOutWeekLive();
+  const bonusState = useBonus(walletAddress && !isDemoMode ? walletAddress : null, feeTick);
   const cashOutReady = getCashoutRate(balanceG, 123.48, liveNgnRate).minimumReached;
   // Only once the real balance and the G$ price are both known: a placeholder balance of 0 must not count as "below"
   const standingKnown = !!walletAddress && !isDemoMode && balanceReadFor === walletAddress.toLowerCase() && getMinimumCashOutG() > 0;
@@ -1708,11 +1711,16 @@ export function App({
         <FreeFeeModal
           wallet={walletAddress}
           deps={{ ask: (w) => askCashOutFee(w), waitForCelo: () => waitForFee(walletAddress, networkFee?.needCelo ?? 0.5) }}
+          continueLabel={freeFeeOpen === 'review' ? 'Back to Review' : 'Cash out now'}
+          onFeeIn={() => setFeeCovered(true)}
           onCashOut={() => {
+            const from = freeFeeOpen;
             setFreeFeeOpen(false);
             setFeeTick((n) => n + 1);
-            setCurrentTab('cashout');
-            setMobileView('cashout');
+            if (from === 'home') {
+              setCurrentTab('cashout');
+              setMobileView('cashout');
+            }
           }}
           onAddCelo={ADDG_ENABLED ? () => { setFreeFeeOpen(false); handleAddClick('celo'); } : undefined}
           onClose={() => {
@@ -1880,13 +1888,13 @@ export function App({
               isStale={balanceIsStale}
               ngnPerUsdt={liveNgnRate}
               celoShort={celoShort}
-              onFreeFee={freeFeeOn ? () => setFreeFeeOpen(true) : undefined}
+              onFreeFee={freeFeeOn ? () => setFreeFeeOpen('home') : undefined}
               onAddCelo={ADDG_ENABLED && !isDemoMode ? () => handleAddClick('celo') : undefined}
               onSeeCosts={() => setCostsTick((n) => n + 1)}
             />
             <HomeLinks part="deskInvite" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} />
             <div className="gc-dhome__left">
-              {walletAddress && !isDemoMode && <BonusRow wallet={walletAddress} refreshKey={feeTick} />}
+              <BonusRow state={bonusState} onCashOut={() => { setCurrentTab('cashout'); setMobileView('cashout'); }} />
               {showFaster && <GetFasterCard onOpen={() => setFasterOpen(true)} />}
               {claimCard}
               <HomeLinks part="deskLearn" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} />
@@ -2091,6 +2099,9 @@ export function App({
           errorMessage={swapError}
           hasConfirmedSwap={!!pendingSwapResult}
           networkFee={networkFee}
+          onFreeFee={freeFeeOn ? () => setFreeFeeOpen('review') : undefined}
+          feeCovered={feeCovered}
+          bonusOffer={bonusState === 'offer'}
         />
       )}
 
@@ -2184,6 +2195,9 @@ export function App({
             usdtMin={pendingQuote?.quote ? Number(computeOneTapMinOut(pendingQuote.quote)) / 1e6 : null}
             oneTap={ONE_TAP_ENABLED}
             networkFee={networkFee}
+            onFreeFee={freeFeeOn ? () => setFreeFeeOpen('review') : undefined}
+            feeCovered={feeCovered}
+            bonusOffer={bonusState === 'offer'}
             ngnPerUsd={pendingQuote?.ngnPerUsdt ?? liveNgnRate}
             onBack={() => setMobileView('cashout')}
             onConfirm={async () => {
@@ -2349,11 +2363,11 @@ export function App({
                 isStale={balanceIsStale}
                 ngnPerUsdt={liveNgnRate}
                 celoShort={celoShort}
-                onFreeFee={freeFeeOn ? () => setFreeFeeOpen(true) : undefined}
+                onFreeFee={freeFeeOn ? () => setFreeFeeOpen('home') : undefined}
                 onAddCelo={ADDG_ENABLED && !isDemoMode ? () => handleAddClick('celo') : undefined}
                 onSeeCosts={() => setCostsTick((n) => n + 1)}
               />
-              {walletAddress && !isDemoMode && <BonusRow wallet={walletAddress} refreshKey={feeTick} />}
+              <BonusRow state={bonusState} onCashOut={() => { setCurrentTab('cashout'); setMobileView('cashout'); }} />
               {strip}
               {inviteCard}
               {claimCard}

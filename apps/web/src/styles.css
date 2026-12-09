@@ -2512,3 +2512,8 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-bonusrow__tag--paid { background: #d9f9e8; color: #0b6b3f; }
 .gc .gc-week__foot .gc-btn { height: 56px; min-height: 56px; flex: none; }
 .gc .gc-week__foot .gc-week__ghost { height: 50px; min-height: 50px; }
+.gc .gc-bonusrow--btn { font-family: Manrope, sans-serif; text-align: left; cursor: pointer; }
+.gc .gc-bonusrow__tag--go { background: #7145d2; color: #fff; }
+.gc .gc-feefree { color: #0b6b3f; font-weight: 700; }
+.gc .gc-note--week { background: #ebe8fe; }
+.gc .gc-bonusrow__go { margin-left: auto; flex: none; color: #5b39a9; display: flex; }

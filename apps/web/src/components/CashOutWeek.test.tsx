@@ -37,19 +37,36 @@ describe('FreeFeeModal', () => {
 });
 
 describe('BonusRow', () => {
-  it('shows the offer, the processing and the paid rows, and nothing otherwise', async () => {
-    const { rerender } = render(<BonusRow wallet={W} load={async () => 'offer'} />);
-    expect(await screen.findByText('First cash out bonus')).toBeInTheDocument();
-    rerender(<BonusRow wallet={W} load={async () => 'pending'} />);
-    expect(await screen.findByText('Processing')).toBeInTheDocument();
-    rerender(<BonusRow wallet={W} load={async () => 'paid'} />);
-    expect(await screen.findByText('Paid')).toBeInTheDocument();
+  it('the offer says who qualifies and opens Cash out', () => {
+    const onCashOut = vi.fn();
+    render(<BonusRow state="offer" onCashOut={onCashOut} />);
+    expect(screen.getByText('₦300 bonus on your first cash out')).toBeInTheDocument();
+    expect(screen.getByText(/Before 15 Dec\. Once per verified person, paid in G\$ after your naira lands/)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('bonus-row'));
+    expect(onCashOut).toHaveBeenCalled();
   });
-  it('shows nothing when the server says none', async () => {
-    const load = vi.fn(async () => 'none' as const);
-    render(<BonusRow wallet={W} load={load} />);
-    await vi.waitFor(() => expect(load).toHaveBeenCalled());
-    expect(screen.queryByTestId('bonus-row')).toBeNull();
+  it('shows processing and paid, and nothing for none', () => {
+    const { rerender, container } = render(<BonusRow state="pending" />);
+    expect(screen.getByText('Processing')).toBeInTheDocument();
+    rerender(<BonusRow state="paid" />);
+    expect(screen.getByText('Paid')).toBeInTheDocument();
+    rerender(<BonusRow state="none" />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('after the fee arrives', () => {
+  it('carries on to Cash out by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onCashOut = vi.fn();
+    const onFeeIn = vi.fn();
+    render(<FreeFeeModal wallet={W} deps={{ ask: async () => 'sent', waitForCelo: async () => true }} onCashOut={onCashOut} onFeeIn={onFeeIn} onClose={() => undefined} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Get the network fee' }));
+    expect(await screen.findByText('Your network fee is in')).toBeInTheDocument();
+    expect(onFeeIn).toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1600);
+    expect(onCashOut).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 });
 

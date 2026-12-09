@@ -28,7 +28,7 @@ export interface FreeFeeDeps {
  * "We pay your network fee" (Cash Out Week, board CashOutWeek frames 2 and 3). One free signature, GoodCash sends a
  * little CELO to the customer's own wallet, then Cash out opens as normal.
  */
-export const FreeFeeModal: React.FC<{ wallet: string; deps: FreeFeeDeps; onCashOut: () => void; onAddCelo?: () => void; onClose: () => void }> = ({ wallet, deps, onCashOut, onAddCelo, onClose }) => {
+export const FreeFeeModal: React.FC<{ wallet: string; deps: FreeFeeDeps; onCashOut: () => void; onFeeIn?: () => void; onAddCelo?: () => void; onClose: () => void; continueLabel?: string }> = ({ wallet, deps, onCashOut, onFeeIn, onAddCelo, onClose, continueLabel = 'Cash out now' }) => {
   const [phase, setPhase] = useState<Phase>('ask');
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -58,12 +58,20 @@ export const FreeFeeModal: React.FC<{ wallet: string; deps: FreeFeeDeps; onCashO
   };
 
   const busy = phase === 'signing' || phase === 'sending';
+  // Once the fee is in, carry on to Cash out by itself (no extra tap); the button stays for anyone faster
+  useEffect(() => {
+    if (phase !== 'done') return;
+    onFeeIn?.();
+    const t = setTimeout(onCashOut, 1500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
 
   if (phase === 'done') {
     return (
       <Modal label="Your network fee is in" title="Your network fee is in" onClose={onClose} size="sm" z={70}
         icon={<span className="gc-week__ic gc-week__ic--ok"><Icon name="check" size={26} /></span>}
-        footer={<button type="button" className="gc-btn gc-hit w-full" onClick={onCashOut}>Cash out now</button>}>
+        footer={<button type="button" className="gc-btn gc-hit w-full" onClick={onCashOut}>{continueLabel}</button>}>
         <p className="gc-week__p">GoodCash sent the CELO to your wallet. You are ready to cash out.</p>
       </Modal>
     );
@@ -94,34 +102,49 @@ export const FreeFeeModal: React.FC<{ wallet: string; deps: FreeFeeDeps; onCashO
   );
 };
 
-const BONUS_TEXT: Record<Exclude<BonusState, 'none'>, { title: string; sub: string; tag?: { text: string; kind: 'wait' | 'paid' } }> = {
-  offer: { title: 'First cash out bonus', sub: 'Cash out before 15 December and get ₦300 extra in G$.' },
+const BONUS_TEXT: Record<Exclude<BonusState, 'none'>, { title: string; sub: string; tag?: { text: string; kind: 'go' | 'wait' | 'paid' } }> = {
+  offer: { title: '₦300 bonus on your first cash out', sub: 'Before 15 Dec. Once per verified person, paid in G$ after your naira lands.' },
   pending: { title: 'Your ₦300 bonus is on its way', sub: 'It lands in your wallet as G$ shortly after your naira.', tag: { text: 'Processing', kind: 'wait' } },
   paid: { title: 'Your ₦300 bonus is in your wallet', sub: 'Thank you for cashing out with GoodCash.', tag: { text: 'Paid', kind: 'paid' } },
 };
 
-/** The first cash out bonus row on Home (board CashOutWeek frames 1, 4 and 5). Shows nothing unless the server says so. */
-export const BonusRow: React.FC<{ wallet: string; refreshKey?: unknown; load?: (wallet: string) => Promise<BonusState> }> = ({ wallet, refreshKey, load = fetchBonus }) => {
+/** The bonus state for a wallet, read again every minute and whenever `refreshKey` changes. */
+export function useBonus(wallet: string | null, refreshKey?: unknown, load: (wallet: string) => Promise<BonusState> = fetchBonus): BonusState {
   const [state, setState] = useState<BonusState>('none');
   useEffect(() => {
+    if (!wallet) {
+      setState('none');
+      return;
+    }
     let alive = true;
-    void load(wallet).then((s) => alive && setState(s));
-    const iv = setInterval(() => void load(wallet).then((s) => alive && setState(s)), 60_000);
+    const read = () => void load(wallet).then((s) => alive && setState(s));
+    read();
+    const iv = setInterval(read, 60_000);
     return () => {
       alive = false;
       clearInterval(iv);
     };
   }, [wallet, refreshKey, load]);
+  return state;
+}
+
+/** The first cash out bonus row on Home (board CashOutWeek). The offer is a button that opens Cash out. */
+export const BonusRow: React.FC<{ state: BonusState; onCashOut?: () => void }> = ({ state, onCashOut }) => {
   if (state === 'none') return null;
   const t = BONUS_TEXT[state];
-  return (
-    <div className="gc-bonusrow" data-testid="bonus-row" role={state === 'offer' ? undefined : 'status'}>
+  const body = (
+    <>
       <span className="gc-saved__ic"><Icon name="gift" size={22} /></span>
-      <div className="gc-bonusrow__text">
+      <span className="gc-bonusrow__text">
         <b>{t.title}</b>
         <span>{t.sub}</span>
-      </div>
+      </span>
       {t.tag && <span className={`gc-bonusrow__tag gc-bonusrow__tag--${t.tag.kind}`}>{t.tag.text}</span>}
-    </div>
+      {state === 'offer' && onCashOut && <span className="gc-bonusrow__go" aria-hidden="true"><Icon name="arrowRight" size={20} /></span>}
+    </>
   );
+  if (state === 'offer' && onCashOut) {
+    return <button type="button" className="gc-bonusrow gc-bonusrow--btn gc-hit" data-testid="bonus-row" onClick={onCashOut}>{body}</button>;
+  }
+  return <div className="gc-bonusrow" data-testid="bonus-row" role="status">{body}</div>;
 };
