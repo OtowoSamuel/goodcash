@@ -14,18 +14,21 @@
 //    every 10 minutes per group, so it never floods the chat. Welcomes are at most one every 2 minutes per group.
 //  - nothing runs unless TELEGRAM_BOT_ENABLED is "true".
 
+import { DEFAULT_REMIND_MIN_G, isWallet, liveChain, REMIND_TEXT, runReminders, saveReminder, stopReminder, type RemindDeps } from './telegramRemind';
+
 export interface TelegramEnv {
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_BOT_ENABLED?: string;
   /** The founder's numeric Telegram id (they get it by sending /myid to the bot in a private chat) */
   TELEGRAM_OWNER_ID?: string;
   ORDER_STORE: KVNamespace;
+  CELO_RPC_URL?: string;
 }
 
 export const WEBHOOK_PATH = '/telegram/webhook';
 const API = 'https://api.telegram.org';
 /** Bump when the webhook address or commands change, so the schedule sets them again once */
-const SETUP_VERSION = '1';
+const SETUP_VERSION = '2';
 /** The goal and its date, for the founder's private count only */
 export const MONEY_GOAL = 150;
 export const GOAL_DATE = '15 December';
@@ -70,6 +73,7 @@ GoodCash will never ask for your secret words (seed phrase) or private key. Admi
 /topup Add G$ with naira
 /naira When your naira lands
 /safety Staying safe
+/remind Get a message when you can cash out
 
 Or just type your question.`,
 
@@ -148,7 +152,9 @@ export interface TgUpdate { update_id: number; message?: TgMessage }
 
 export type Action =
   | { kind: 'send'; chatId: number; text: string; replyTo?: number; html?: boolean }
-  | { kind: 'count'; chatId: number };
+  | { kind: 'count'; chatId: number }
+  | { kind: 'remind'; chatId: number; wallet: string }
+  | { kind: 'stop'; chatId: number };
 
 export interface Cooldowns {
   /** True when the key was free (and is now taken for ttlSeconds) */
@@ -192,6 +198,16 @@ export async function decide(update: TgUpdate, env: Pick<TelegramEnv, 'TELEGRAM_
   const cmd = /^\/([a-z]+)(@\w+)?\b/i.exec(text)?.[1]?.toLowerCase();
   if (cmd) {
     if (cmd === 'myid') return isPrivate && msg.from ? [{ kind: 'send', chatId, text: `Your Telegram id is ${msg.from.id}` }] : [];
+    if (cmd === 'remind') {
+      if (!isPrivate) return [{ kind: 'send', chatId, text: REMIND_TEXT.groupHow, replyTo: msg.message_id }];
+      const arg = text.split(/\s+/)[1] ?? '';
+      if (!arg) return [{ kind: 'send', chatId, text: REMIND_TEXT.how }];
+      if (!isWallet(arg)) return [{ kind: 'send', chatId, text: REMIND_TEXT.badWallet }];
+      return [{ kind: 'remind', chatId, wallet: arg.toLowerCase() }];
+    }
+    if (cmd === 'stop') return isPrivate ? [{ kind: 'stop', chatId }] : [];
+    // A tap on t.me/GoodCashSupportBot?start=remind arrives as "/start remind"
+    if (cmd === 'start' && isPrivate && /^\/start\s+remind\b/i.test(text)) return [{ kind: 'send', chatId, text: REMIND_TEXT.how }];
     if (cmd === 'count') {
       const owner = env.TELEGRAM_OWNER_ID && msg.from && String(msg.from.id) === env.TELEGRAM_OWNER_ID;
       return isPrivate && owner ? [{ kind: 'count', chatId }] : [];
@@ -258,6 +274,8 @@ export function countText(moneyPeople: number, since: { at: string; moneyPeople:
 
 export interface BotDeps {
   fetchFn?: FetchFn;
+  /** Chain reads for reminders (tests pass a stand-in) */
+  chain?: RemindDeps['chain'];
   /** People who moved money so far (from the stats) */
   readMoneyPeople: () => Promise<number | null>;
   now?: () => number;
@@ -279,7 +297,18 @@ export async function handleTelegramWebhook(request: Request, env: TelegramEnv, 
     const actions = await decide(update, env, kvCooldowns(env.ORDER_STORE));
     for (const a of actions) {
       if (a.kind === 'send') await sendMessage(token, a.chatId, a.text, a.replyTo, deps.fetchFn, a.html === true);
-      else {
+      else if (a.kind === 'remind') {
+        await saveReminder(env.ORDER_STORE, a.chatId, a.wallet);
+        const chain = deps.chain ?? liveChain(env.CELO_RPC_URL || 'https://forno.celo.org', deps.fetchFn as typeof fetch | undefined);
+        const st = (await chain([a.wallet]).catch(() => null))?.get(a.wallet);
+        const ready = !!st && st.g >= BigInt(DEFAULT_REMIND_MIN_G) * 10n ** 18n;
+        await sendMessage(token, a.chatId, ready ? REMIND_TEXT.okReady : REMIND_TEXT.ok, undefined, deps.fetchFn);
+        // Already told they can cash out, so the morning run does not say it again
+        if (ready) await env.ORDER_STORE.put(`tg:remind:${a.chatId}`, '1', { metadata: { w: a.wallet, m: 1 } });
+      } else if (a.kind === 'stop') {
+        await stopReminder(env.ORDER_STORE, a.chatId);
+        await sendMessage(token, a.chatId, REMIND_TEXT.stop, undefined, deps.fetchFn);
+      } else {
         const n = await deps.readMoneyPeople();
         await sendMessage(token, a.chatId, n === null ? 'The count is not available right now. Try again in a minute.' : countText(n, await lastReport(env.ORDER_STORE)), undefined, deps.fetchFn);
       }
@@ -328,9 +357,28 @@ export async function runTelegramSchedule(env: TelegramEnv, origin: string, deps
         { command: 'topup', description: 'Add G$ with naira' },
         { command: 'naira', description: 'When your naira lands' },
         { command: 'safety', description: 'Staying safe' },
+        { command: 'remind', description: 'Get a message when you can cash out' },
+        { command: 'stop', description: 'Stop reminders' },
       ],
     }, fetchFn);
     if (okHook && okCmds) await store.put(setupKey, String(Date.now()));
+  }
+
+  // Private reminders, once a day from 09:00 Lagos
+  try {
+    const r = await runReminders(store, {
+      chain: deps.chain ?? liveChain(env.CELO_RPC_URL || 'https://forno.celo.org', fetchFn as typeof fetch),
+      now: deps.now,
+      send: async (chatId, text) => {
+        const res = await fetchFn(`${API}/bot${token}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }) });
+        if (res.status === 403) return 'blocked';
+        const b = (await res.json().catch(() => null)) as { ok?: boolean } | null;
+        return b?.ok ? 'ok' : 'error';
+      },
+    });
+    if (r.checked > 0) console.log(`[telegram] reminders: ${r.cashOut} can cash out, ${r.nudged} claim nudges, ${r.removed} removed`);
+  } catch (e) {
+    console.error('[telegram] reminders failed:', e instanceof Error ? e.message : 'unknown');
   }
 
   const owner = Number(env.TELEGRAM_OWNER_ID);
