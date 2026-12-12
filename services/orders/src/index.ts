@@ -2074,7 +2074,7 @@ async function handleOnrampQuote(request: Request, env: Env): Promise<Response> 
   try {
     const res = await fetch('https://api.relay.link/quote/v2', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      headers: relayHeaders(env),
       body: JSON.stringify({
         user: from,
         recipient: from,
