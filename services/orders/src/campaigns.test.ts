@@ -25,6 +25,19 @@ describe('Get G$ faster campaigns', () => {
     expect(c?.url).toBe('https://goodbuildit.xyz/home/daily');
   });
 
+  it('GoodDrops campaigns open and close on Nigeria time', () => {
+    const ids = (iso: string) => activeCampaigns(Date.parse(iso)).map((c) => c.id).filter((id) => id.startsWith('gooddrops'));
+    // 12 Dec 2026, 13:00 Nigeria: race 1, referral, chest, content, feedback (hunt streak starts tomorrow)
+    expect(ids('2026-12-12T12:00:00Z')).toEqual(['gooddrops-referral-race', 'gooddrops-welcome-chest', 'gooddrops-points-race-1', 'gooddrops-content', 'gooddrops-feedback']);
+    // 19 Dec 11:59 pm Nigeria the feedback challenge is still on; at midnight it is gone
+    expect(ids('2026-12-19T22:59:00Z')).toContain('gooddrops-feedback');
+    expect(ids('2026-12-19T23:00:00Z')).not.toContain('gooddrops-feedback');
+    // Between the two races neither race shows
+    expect(ids('2026-12-23T12:00:00Z').filter((id) => id.includes('race-'))).toEqual([]);
+    // 4 Jan: only the welcome chest is left
+    expect(ids('2027-01-04T12:00:00Z')).toEqual(['gooddrops-welcome-chest']);
+  });
+
   it('counts taps per wallet, keeping the first tap', async () => {
     const kv = new MapKV();
     const w = '0xEDb1b4d54a2DcAf42EAb09ABFdDB0C88a0852325';
