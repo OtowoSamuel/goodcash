@@ -98,6 +98,11 @@ export async function restoreWalletConnect(onDisconnect?: () => void): Promise<s
   }
 }
 
+/** True when this provider is the WalletConnect session (GoodWallet or another app linked by WalletConnect). */
+export function isWalletConnectProvider(p: unknown): boolean {
+  return !!p && p === provider;
+}
+
 export async function disconnectWalletConnect(): Promise<void> {
   try {
     await provider?.disconnect();

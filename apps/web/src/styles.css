@@ -2549,3 +2549,30 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-copyrow__addr { flex: 1; min-width: 0; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; word-break: break-all; }
 .gc .gc-copybtn { flex: none; border: 0; background: #ede6ff; color: var(--gc-pu-text); font: inherit; font-size: 13px; font-weight: 800; border-radius: 999px; padding: 7px 13px; cursor: pointer; }
 .gc .gc-copybtn--done { background: #d9f9e8; color: #0b6b3f; }
+
+/* ── Opening your wallet (board docs/design/opening-wallet.html, 14 Dec 2026) ── */
+.gc .gc-open__sk { display: block; background: linear-gradient(90deg, #e3dcfb 0%, #f1edfe 50%, #e3dcfb 100%); background-size: 200% 100%; animation: gc-open-shine 1.4s linear infinite; }
+.gc .gc-open__sk--hero { background: linear-gradient(90deg, #bba7f5 0%, #d9ccfd 50%, #bba7f5 100%); background-size: 200% 100%; }
+@keyframes gc-open-shine { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.gc .gc-open__status { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; background: #fff; border-radius: 999px; padding: 8px 14px; font-size: 13.5px; font-weight: 700; color: var(--gc-pu-text); }
+.gc .gc-open__spin { width: 14px; height: 14px; border-radius: 999px; border: 2px solid #d8d1fd; border-top-color: var(--gc-pu); animation: gc-open-spin 0.8s linear infinite; }
+@keyframes gc-open-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .gc .gc-open__sk, .gc .gc-open__spin { animation: none; } }
+.gc .gc-open__lab { color: var(--gc-muted); font-size: 14px; font-weight: 600; }
+.gc .gc-open--phone { display: flex; flex-direction: column; }
+.gc .gc-open__hero { margin: -16px -16px 0; background: var(--gc-sky); padding: 16px 20px 40px; display: flex; flex-direction: column; gap: 10px; }
+.gc .gc-open__top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.gc .gc-open__wallet { background: #ede6ff; border-radius: 999px; padding: 8px 14px; font-weight: 700; font-size: 14px; color: var(--gc-ink); }
+.gc .gc-open__acts { display: flex; justify-content: space-around; padding: 20px 12px; }
+.gc .gc-open__act { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.gc .gc-open__card { margin: 0 14px; background: #fff; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.gc .gc-open--desk { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; flex: 1; min-width: 0; }
+.gc .gc-open--desk .gc-open__card { margin: 0; border-radius: 22px; }
+.gc .gc-open__col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.gc .gc-open__bal { position: relative; background: #cdb8ff; border-radius: 22px; padding: 28px; display: flex; flex-direction: column; gap: 12px; min-height: 254px; }
+.gc .gc-open__btn { position: absolute; right: 28px; bottom: 28px; }
+.gc .gc-open__learn { background: #ebe8fe; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 6px; }
+.gc .gc-open__learn span { color: var(--gc-muted); font-size: 14px; }
+.gc .gc-open__side { background: #ebe8fe; border-radius: 22px; padding: 28px; display: flex; flex-direction: column; gap: 12px; min-height: 254px; }
+.gc .gc-open__row { display: flex; align-items: center; gap: 12px; }
+.gc .gc-open__rowtext { flex: 1; display: flex; flex-direction: column; gap: 6px; }

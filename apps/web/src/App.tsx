@@ -16,6 +16,8 @@ import { getWalletLink, openWalletApp } from './lib/walletLink';
 import React, { useState, useEffect, useRef } from 'react';
 import { Navbar } from './components/Navbar';
 import { SendModal } from './components/SendModal';
+import { OpeningWallet } from './components/OpeningWallet';
+import { restoreInOrder, saveLastKind, RESTORE_TIMEOUT_MS } from './lib/walletRestore';
 import { CopyButton } from './components/CopyButton';
 import { ReadinessCard } from './components/ReadinessCard';
 import { StatusStrip, pickNotice, type StatusNotice } from './components/StatusStrip';
@@ -161,6 +163,17 @@ export function App({
   const [walletAddress, setWalletAddress] = useState<string | null>(initialWalletAddress);
   /** The automatic reconnect after a reload has finished (found a wallet or not) */
   const [restoreDone, setRestoreDone] = useState(false);
+  // A wallet saved here at start: Home waits for it with "Opening your wallet…" instead of showing Connect wallet
+  const [lastWalletAtStart] = useState<string | null>(() => {
+    try {
+      return safeStorage.getItem(SIGNED_OUT_KEY) !== '1' ? safeStorage.getItem('goodcash_last_wallet') : null;
+    } catch {
+      return null;
+    }
+  });
+  // When the placeholder appeared (null: not shown). It waits 0.3 s before showing, so a fast reopen never flickers,
+  // and once shown it stays at least 0.4 s.
+  const [openingShownAt, setOpeningShownAt] = useState<number | null>(null);
   const [swapError, setSwapError] = useState<string | null>(null);
   const [pendingSwapResult, setPendingSwapResult] = useState<{
     txHash: string;
@@ -464,19 +477,44 @@ export function App({
       return;
     }
     let alive = true;
-    restoreMagic()
-      .then((acct) => acct ?? restoreWalletConnect(() => setWalletAddress(null)))
-      .then((acct) => acct ?? restoreOkx())
+    // The wallet kind used last time is tried first; after RESTORE_TIMEOUT_MS the app stops waiting and shows Welcome
+    // (a wallet that still opens after that is let in).
+    const timer = window.setTimeout(() => {
+      if (!alive) return;
+      setWalletMessage("We couldn't open your wallet. Sign in again.");
+      setRestoreDone(true);
+    }, RESTORE_TIMEOUT_MS);
+    restoreInOrder(() => setWalletAddress(null))
       .then((acct) => {
-        if (alive && acct) setWalletAddress(acct);
+        if (alive && acct) {
+          setWalletMessage(null);
+          setWalletAddress(acct);
+        }
       })
       .catch(() => undefined)
       .finally(() => {
+        window.clearTimeout(timer);
         if (alive) setRestoreDone(true);
       });
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // "Opening your wallet…": appears after 0.3 s of waiting, then stays at least 0.4 s
+  const restoringSaved = !isDemoMode && !walletAddress && !restoreDone && !!lastWalletAtStart;
+  useEffect(() => {
+    if (restoringSaved) {
+      if (openingShownAt !== null) return;
+      const t = window.setTimeout(() => setOpeningShownAt(Date.now()), 300);
+      return () => window.clearTimeout(t);
+    }
+    if (openingShownAt === null) return;
+    const t = window.setTimeout(() => setOpeningShownAt(null), Math.max(0, openingShownAt + 400 - Date.now()));
+    return () => window.clearTimeout(t);
+  }, [restoringSaved, openingShownAt]);
 
   // Wallet connection is Magic's Wallet Kit panel (loaded on demand). It reports back through onMagicConnected.
   // Whether the one-tap router is paused right now (decides what the review screen promises)
@@ -1289,6 +1327,7 @@ export function App({
         ['goodcash_history', 'goodcash_active_tracker', PENDING_PAYOUT_KEY, 'goodcash_pending_swap', DISMISSED_KEY].forEach((k) => safeStorage.removeItem(k));
       }
       safeStorage.setItem('goodcash_last_wallet', now);
+      saveLastKind();
       safeStorage.removeItem(SIGNED_OUT_KEY);
     } catch {
       // optional convenience only
@@ -1648,6 +1687,7 @@ export function App({
   const shownHistory = walletAddress || isDemoMode ? history : [];
   // A wallet used here before gets a moment to reconnect by itself; if it does not, they see the Welcome
   const showWelcome = !walletAddress && !isDemoMode && (!hadWalletHere || restoreDone);
+  const opening = !showWelcome && !isDemoMode && (openingShownAt !== null || (!walletAddress && !restoreDone && !!lastWalletAtStart));
   const welcomeProps = {
     onGoodWallet: WALLETCONNECT_ENABLED && !isDemoMode ? () => void handleGoodWallet() : undefined,
     onWalletApp: () => void handleConnectWallet('wallet'),
@@ -1897,7 +1937,7 @@ export function App({
           setCurrentTab(tab);
           setTrackerData(null);
         }}
-        walletAddress={walletAddress}
+        walletAddress={walletAddress ?? (opening ? lastWalletAtStart : null)}
         onConnectWallet={handleConnectWallet}
         onDisconnectWallet={handleDisconnectWallet}
         onSend={walletAddress && activeProviderKind() === 'magic' ? () => setSendOpen(true) : undefined}
@@ -1908,6 +1948,11 @@ export function App({
       <main className="gc-main gc-main--rail">
         {showWelcome ? (
           <WelcomeScreen variant="desk" {...welcomeProps} />
+        ) : opening ? (
+          <>
+            <DesktopRail active="home" onSelect={() => undefined} />
+            {openingShownAt !== null ? <OpeningWallet variant="desk" address={lastWalletAtStart} /> : <div className="gc-open" />}
+          </>
         ) : (
         <>
         <DesktopRail
@@ -2378,6 +2423,8 @@ export function App({
           />
         ) : showWelcome ? (
           <WelcomeScreen variant="phone" {...welcomeProps} />
+        ) : opening ? (
+          openingShownAt !== null ? <OpeningWallet variant="phone" address={lastWalletAtStart} /> : <div className="gc-open" />
         ) : (
           <>
             {/* Phone Home: the balance on full-width purple sand (wallet and help at its top), then the round buttons */}

@@ -816,13 +816,17 @@ describe('Welcome for first-time visitors', () => {
     expect(screen.getAllByRole('button', { name: 'Sign in with email or passkey' }).length).toBeGreaterThanOrEqual(1);
   });
 
-  it('people who connected here before go straight to Home (their wallet reconnects by itself)', () => {
+  it('people who connected here before never see Welcome or Connect wallet while their wallet reopens', () => {
     storageMock.clear();
     sessionStorage.clear();
     storageMock.setItem('goodcash_last_wallet', '0x1111111111111111111111111111111111111111');
     render(<App walletAddress={null} />);
     expect(screen.queryAllByRole('heading', { name: /now naira/ })).toHaveLength(0);
-    expect(screen.getAllByText(/your balance/i)[0]).toBeInTheDocument();
+    expect(screen.queryAllByRole('button', { name: /^connect wallet$/i })).toHaveLength(0);
+    // the placeholder waits 0.3 s, so a fast reopen never flickers
+    expect(screen.queryByTestId('opening-wallet')).toBeNull();
+    // the wallet chip already shows the saved address
+    expect(screen.getAllByText('0x1111…1111')[0]).toBeInTheDocument();
   });
 
   it('a wallet used here before that does not reconnect gets the Welcome, and its history is not shown', async () => {

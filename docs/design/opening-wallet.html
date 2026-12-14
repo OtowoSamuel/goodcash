@@ -1,0 +1,125 @@
+<title>Opening your wallet</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
+<style>
+/* Board: phone Home while a saved wallet reconnects. Now (Connect wallet, 0 G$) vs New (a placeholder of Home). Tokens from styles.css. */
+:root { --page: #f5f4fd; --card: #fff; --ink: #1c1434; --muted: #5c5670; --pu: #7145d2; --pu-text: #5b39a9; --sand: #cdb8ff; --line: #ebe8fe; --board: #e9e6fb; --frame: #1c1434; --font: Manrope, system-ui, sans-serif; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --board: #1b1730; --frame: #000; color-scheme: dark } }
+:root[data-theme="dark"] { --board: #1b1730; --frame: #000; color-scheme: dark }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--board); font-family: var(--font); color: var(--ink); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 48px; }
+.wrap { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+.head { background: var(--card); border-radius: 20px; padding: 20px 22px; max-width: 780px; }
+.head h1 { margin: 0 0 6px; font-size: 24px; font-weight: 800; }
+.head p { margin: 0; color: var(--muted); line-height: 1.5; }
+.row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.col { display: flex; flex-direction: column; gap: 10px; width: 330px; max-width: 100%; }
+.tag { align-self: flex-start; font-size: 12px; font-weight: 800; padding: 5px 12px; border-radius: 999px; background: var(--card); color: var(--pu-text); }
+.tag--new { background: var(--pu); color: #fff; }
+.phone { background: var(--frame); border-radius: 34px; padding: 10px; }
+.screen { background: var(--page); border-radius: 26px; overflow: hidden; min-height: 600px; display: flex; flex-direction: column; color: #1c1434; }
+.hero { background: var(--sand); padding: 16px 16px 26px; display: flex; flex-direction: column; gap: 10px; }
+.toprow { display: flex; justify-content: space-between; align-items: center; }
+.connect { background: var(--pu); color: #fff; font-weight: 800; font-size: 14px; border-radius: 999px; padding: 8px 14px; }
+.bal small { color: var(--muted); font-size: 13px; font-weight: 600; display: block; }
+.n { font-size: 34px; font-weight: 800; }
+.acts { display: flex; justify-content: space-around; padding: 18px 10px; }
+.act { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
+.ai { width: 52px; height: 52px; border-radius: 50%; background: #fff; border: 1px solid var(--line); }
+.cardx { margin: 0 14px; background: #fff; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.sk { background: linear-gradient(90deg, #e3dcfb 0%, #f1edfe 50%, #e3dcfb 100%); background-size: 200% 100%; animation: shine 1.4s linear infinite; border-radius: 10px; }
+.hero .sk { background: linear-gradient(90deg, #bba7f5 0%, #d9ccfd 50%, #bba7f5 100%); background-size: 200% 100%; }
+@keyframes shine { from { background-position: 200% 0 } to { background-position: -200% 0 } }
+@media (prefers-reduced-motion: reduce) { .sk { animation: none } }
+.status { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; background: #fff; border-radius: 999px; padding: 8px 14px; font-size: 13.5px; font-weight: 700; color: var(--pu-text); }
+.dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #d8d1fd; border-top-color: var(--pu); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg) } }
+
+/* Laptop frame, layout from the live 1440px Home */
+.lap { background: var(--frame); border-radius: 22px; padding: 12px; width: 100%; max-width: 1000px; }
+.lapscreen { background: var(--page); border-radius: 12px; overflow: hidden; color: #1c1434; font-size: 13px; }
+.lnav { background: #fff; height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; border-bottom: 1px solid var(--line); }
+.lchip { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; font-weight: 700; }
+.lbody { display: grid; grid-template-columns: 120px 1fr 1fr; gap: 14px; padding: 18px 22px 26px; }
+.lrail { display: flex; flex-direction: column; gap: 14px; }
+.lrail span { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--muted); }
+.lrail i { width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 1px solid var(--line); display: block; }
+.lbal { background: var(--sand); border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 10px; min-height: 190px; position: relative; }
+.lside { background: #ebe8fe; border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 10px; min-height: 190px; }
+.lcard { background: #fff; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.llearn { background: #ebe8fe; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.ltiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.ltiles span { background: #fff; border-radius: 12px; padding: 12px 8px; font-weight: 600; font-size: 11.5px; }
+.lrow { display: flex; align-items: center; gap: 10px; }
+.notes { background: var(--card); border-radius: 20px; padding: 12px 14px; font-size: 14px; line-height: 1.5; }
+</style>
+<div class="wrap">
+  <div class="head">
+    <h1>Opening your wallet: no more Connect wallet flash (phone and laptop)</h1>
+    <p>When GoodCash opens with a saved wallet, it reconnects in the background (1 to 4 seconds). Now the screen shows Connect wallet and 0 G$, then jumps. New: a placeholder of Home with "Opening your wallet…", which turns into the real Home in place. If reconnecting fails, the Welcome screen shows, as today.</p>
+  </div>
+  <div class="row">
+    <div class="col">
+      <span class="tag">Now (1 to 4 seconds)</span>
+      <div class="phone"><div class="screen">
+        <div class="hero">
+          <div class="toprow"><span style="font-weight:800;font-size:18px">GoodCash</span><span class="connect">Connect wallet</span></div>
+          <div class="bal"><small>Your balance</small><span class="n">0 G$</span></div>
+        </div>
+        <div class="acts"><span class="act"><span class="ai"></span>Cash out</span><span class="act"><span class="ai"></span>Add G$</span><span class="act"><span class="ai"></span>History</span></div>
+      </div></div>
+      <div class="notes">Looks like you were signed out, then everything jumps in.</div>
+    </div>
+    <div class="col">
+      <span class="tag tag--new">New</span>
+      <div class="phone"><div class="screen">
+        <div class="hero">
+          <div class="toprow"><span style="background:#ede6ff;border-radius:999px;padding:7px 14px;font-weight:700;font-size:14px">0xa623…9D40</span><span class="sk" style="width:26px;height:26px;border-radius:50%"></span></div>
+          <div class="bal"><small>Your balance</small><span class="sk" style="display:block;width:170px;height:38px;margin-top:6px"></span><span class="sk" style="display:block;width:130px;height:14px;margin-top:8px"></span></div>
+          <span class="status"><span class="dot"></span>Opening your wallet…</span>
+        </div>
+        <div class="acts"><span class="act"><span class="ai sk"></span><span class="sk" style="width:54px;height:10px"></span></span><span class="act"><span class="ai sk"></span><span class="sk" style="width:54px;height:10px"></span></span><span class="act"><span class="ai sk"></span><span class="sk" style="width:54px;height:10px"></span></span><span class="act"><span class="ai sk"></span><span class="sk" style="width:54px;height:10px"></span></span></div>
+        <div class="cardx"><span class="sk" style="width:60%;height:16px"></span><span class="sk" style="width:85%;height:12px"></span></div>
+      </div></div>
+      <div class="notes">Same layout as Home, so nothing jumps. Their own wallet address shows at once, so they know it is their account. Never shows Connect wallet or 0 G$ while we are still checking.</div>
+    </div>
+  </div>
+
+  <h2 style="margin:8px 0 0;font-size:20px;font-weight:800">Laptop</h2>
+  <div class="row">
+    <div class="col" style="width:100%;max-width:1000px">
+      <span class="tag tag--new">New, laptop (same rules)</span>
+      <div class="lap"><div class="lapscreen">
+        <div class="lnav"><span style="font-weight:800;font-size:17px">GoodCash</span><span class="lchip"><span class="sk" style="width:20px;height:20px;border-radius:50%"></span>0xa623…9D40</span></div>
+        <div class="lbody">
+          <div class="lrail"><span style="color:var(--pu-text)"><i style="background:#ebe8fe"></i>Home</span><span><i></i>Cash out</span><span><i></i>History</span></div>
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div class="lbal">
+              <small style="color:var(--muted);font-weight:600">Your balance</small>
+              <span class="sk" style="width:200px;height:40px"></span>
+              <span class="sk" style="width:150px;height:22px;border-radius:999px"></span>
+              <span class="status"><span class="dot"></span>Opening your wallet…</span>
+              <span class="sk" style="position:absolute;right:18px;bottom:18px;width:110px;height:38px;border-radius:999px"></span>
+            </div>
+            <div class="llearn"><b style="font-size:14px">Learn about GoodCash</b><span style="color:var(--muted)">How it works, fees and safety</span><div class="ltiles"><span>How it works</span><span>What it costs</span><span>Stay safe</span><span>Vote for GoodCash</span></div></div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div class="lside"><span class="sk" style="width:34px;height:34px;border-radius:50%"></span><span class="sk" style="width:60%;height:16px;margin-top:40px"></span><span class="sk" style="width:80%;height:12px"></span><span class="sk" style="width:90px;height:34px;border-radius:999px"></span></div>
+            <div class="lcard"><b style="font-size:14px">Recent activity</b>
+              <div class="lrow"><span class="sk" style="width:30px;height:30px;border-radius:50%"></span><span style="flex:1;display:flex;flex-direction:column;gap:6px"><span class="sk" style="width:60%;height:12px"></span><span class="sk" style="width:40%;height:10px"></span></span><span class="sk" style="width:50px;height:12px"></span></div>
+              <div class="lrow"><span class="sk" style="width:30px;height:30px;border-radius:50%"></span><span style="flex:1;display:flex;flex-direction:column;gap:6px"><span class="sk" style="width:55%;height:12px"></span><span class="sk" style="width:35%;height:10px"></span></span><span class="sk" style="width:50px;height:12px"></span></div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="notes">The wallet chip at the top right shows the address at once. Only things that come from the wallet shimmer: the balance, the cash out button, the side card and recent activity. The menu and "Learn about GoodCash" need no data, so they show for real straight away.</div>
+    </div>
+  </div>
+  <div class="notes" style="max-width:780px">
+    <b>Rules from the research</b><br>
+    1. Show it only if reconnecting takes longer than 0.3 seconds, so a fast phone never sees a flicker. Once shown, keep it at least 0.4 seconds.<br>
+    2. Same layout as Home, soft colours, gentle shimmer that stops for people who turn off motion.<br>
+    3. After 8 seconds, stop waiting: show Welcome with "We couldn't open your wallet. Sign in again."<br>
+    4. No old balance shown. GoodCash deliberately doesn't keep it on the phone, so the money shown is always real.
+  </div>
+</div>

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GoodCash Demo Day 2</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
+<style>
+/* Demo Day 2 deck, 1920x1080 slides, Purple sand. Numbers from the GoodCash stats feed, 14 Dec 2026 16:09 UTC. */
+:root { --pu: #7145d2; --pu-text: #5b39a9; --sky: #bcaef9; --dune-b: #9d82f0; --dune-f: #8463e8; --lav: #ebe8fe; --page: #f5f4fd; --ink: #1c1434; --muted: #5c5670; --mi: #d9f9e8; --mi-ink: #0b6b3f; --ye: #fff1bf; --ye-ink: #6b4e00; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+@page { size: 1920px 1080px; margin: 0; }
+body { font-family: Manrope, system-ui, sans-serif; color: var(--ink); background: #ddd; }
+.slide { width: 1920px; height: 1080px; position: relative; overflow: hidden; background: var(--page); page-break-after: always; break-after: page; padding: 96px 120px; display: flex; flex-direction: column; gap: 40px; }
+.slide--sky { background: var(--sky); }
+.dunes { position: absolute; left: 0; right: 0; bottom: 0; height: 230px; }
+.dunes svg { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; }
+.top { display: flex; justify-content: space-between; align-items: center; position: absolute; top: 80px; left: 120px; right: 120px; z-index: 1; }
+.slide { justify-content: center; padding-top: 170px; }
+.mark { font-weight: 800; font-size: 40px; letter-spacing: -0.03em; }
+.pill { font-weight: 700; font-size: 24px; padding: 10px 24px; border-radius: 999px; background: #fff; color: var(--pu-text); }
+.pill--pu { background: var(--pu); color: #fff; }
+h1 { font-size: 112px; font-weight: 800; line-height: 1.02; letter-spacing: -0.03em; max-width: 1500px; }
+h2 { font-size: 72px; font-weight: 800; line-height: 1.04; letter-spacing: -0.03em; max-width: 1600px; }
+.lead { font-size: 38px; font-weight: 500; line-height: 1.4; color: var(--muted); max-width: 1400px; }
+.slide--sky .lead { color: var(--ink); }
+.z { position: relative; z-index: 1; }
+.grid { display: grid; gap: 28px; position: relative; z-index: 1; }
+.g2 { grid-template-columns: 1fr 1fr; }
+.g3 { grid-template-columns: repeat(3, 1fr); }
+.g4 { grid-template-columns: repeat(4, 1fr); }
+.card { background: #fff; border-radius: 28px; padding: 36px 40px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 20px 50px rgba(52, 28, 120, 0.10); }
+.big { font-size: 96px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--pu); font-variant-numeric: tabular-nums; }
+.big--ink { color: var(--ink); }
+.cap { font-size: 30px; font-weight: 600; line-height: 1.35; }
+.sm { font-size: 24px; font-weight: 500; color: var(--muted); line-height: 1.4; }
+.tag { align-self: flex-start; font-size: 22px; font-weight: 700; border-radius: 999px; padding: 6px 16px; background: var(--lav); color: var(--pu-text); }
+.tag--new { background: var(--mi); color: var(--mi-ink); }
+.loop { display: grid; grid-template-columns: repeat(5, 1fr); gap: 20px; align-items: stretch; position: relative; z-index: 1; }
+.step { background: #fff; border-radius: 28px; padding: 30px 28px; display: flex; flex-direction: column; gap: 12px; position: relative; }
+.step .n { width: 56px; height: 56px; border-radius: 50%; background: var(--pu); color: #fff; font-weight: 800; font-size: 28px; display: grid; place-items: center; }
+.step b { font-size: 36px; line-height: 1.15; }
+.step span { font-size: 27px; color: var(--muted); line-height: 1.4; }
+.step { padding: 40px 30px 48px; }
+.back { position: relative; z-index: 1; background: var(--pu); color: #fff; border-radius: 999px; padding: 18px 34px; font-size: 30px; font-weight: 700; align-self: flex-start; }
+.flow { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; position: relative; z-index: 1; }
+.node { background: #fff; border-radius: 22px; padding: 24px 28px; font-size: 30px; font-weight: 700; text-align: center; min-width: 210px; }
+.node small { display: block; font-size: 21px; font-weight: 500; color: var(--muted); margin-top: 6px; }
+.arrow { font-size: 44px; color: var(--pu); font-weight: 800; }
+.bar { display: flex; align-items: flex-end; gap: 26px; height: 230px; margin-top: 56px; }
+.bar div { flex: 1; background: var(--pu); border-radius: 16px 16px 0 0; position: relative; }
+.bar div span { position: absolute; top: -48px; left: 0; right: 0; text-align: center; font-weight: 800; font-size: 34px; color: var(--ink); }
+.bar div.soft { background: var(--sky); }
+.lbls { display: flex; gap: 26px; }
+.lbls span { flex: 1; text-align: center; font-size: 22px; color: var(--muted); font-weight: 600; }
+.note { position: relative; z-index: 1; background: var(--ye); color: var(--ye-ink); border-radius: 20px; padding: 20px 26px; font-size: 25px; font-weight: 600; line-height: 1.4; }
+.foot { position: absolute; left: 120px; right: 120px; bottom: 40px; font-size: 20px; color: var(--muted); z-index: 1; }
+.slide--sky .foot { color: #2a1d55; }
+#stat .big { font-size: 76px; white-space: nowrap; }
+.ship { list-style: none; display: flex; flex-direction: column; gap: 14px; }
+.ship li { font-size: 26px; line-height: 1.35; padding-left: 34px; position: relative; }
+.ship li::before { content: ""; position: absolute; left: 0; top: 11px; width: 14px; height: 14px; border-radius: 50%; background: var(--pu); }
+.url { background: var(--pu); color: #fff; font-weight: 700; font-size: 34px; border-radius: 999px; padding: 16px 36px; align-self: flex-start; position: relative; z-index: 1; }
+</style>
+</head>
+<body>
+
+<!-- 1. Title -->
+<section class="slide slide--sky" id="s1">
+  <div class="top"><span class="mark">GoodCash</span><span class="pill">Demo Day 2</span></div>
+  <div class="z" style="display:flex;flex-direction:column;gap:36px;margin-bottom:120px">
+    <h1>Free G$ every day.<br>Naira in your bank.</h1>
+    <p class="lead">Why people come back to GoodCash: they claim their G$ here, watch it grow, and cash it out to any Nigerian bank.</p>
+    <span class="url">goodcash.xyz</span>
+  </div>
+  <div class="dunes"><svg viewBox="0 0 780 200" preserveAspectRatio="none"><path d="M0 80 C80 30 150 20 195 50 S310 130 390 80 C470 30 540 20 585 50 S700 130 780 80 L780 200 L0 200 Z" fill="#9d82f0"/><path d="M0 60 C65 40 130 30 195 45 S325 80 390 60 C455 40 520 30 585 45 S715 80 780 60 L780 200 L0 200 Z" fill="#8463e8" transform="translate(0 40)"/></svg></div>
+</section>
+
+<!-- 2. Since DD1 -->
+<section class="slide" id="s2">
+  <div class="top"><span class="mark">GoodCash</span><span class="pill pill--pu">Since Demo Day 1</span></div>
+  <h2>More cash outs in 2 weeks than in all of November</h2>
+  <div class="grid g2">
+    <div class="card">
+      <span class="tag">The number that moved</span>
+      <span class="big">148</span>
+      <span class="cap">cash outs from 1 to 14 Dec.<br>All of November: 107.</span>
+      <span class="sm">$837 paid to Nigerian banks since Demo Day 1.</span>
+    </div>
+    <div class="card">
+      <span class="tag tag--new">What we shipped</span>
+      <ul class="ship">
+        <li><b>A complete redesign.</b> The new Purple sand look, live on the app, site and emails.</li>
+        <li><b>Cash Out Week.</b> We pay the first network fee and add a ₦300 bonus. An email when the naira is sent.</li>
+        <li><b>Send to another wallet,</b> for people who signed in with email.</li>
+        <li><b>GoodBuild partnership.</b> Their 28-day build streak, right in GoodCash.</li>
+        <li><b>GoodDrops partnership.</b> Their December campaigns in GoodCash, and a content competition we run together.</li>
+      </ul>
+    </div>
+  </div>
+  <span class="foot">GoodCash stats, 14 Dec 2026, 16:09 UTC. Cash outs counted on Celo.</span>
+</section>
+
+<!-- 3. The return loop -->
+<section class="slide" id="s3">
+  <div class="top"><span class="mark">GoodCash</span><span class="pill pill--pu">The return loop</span></div>
+  <h2>What brings a person back</h2>
+  <div class="loop">
+    <div class="step"><span class="n">1</span><b>Claim free G$</b><span>Every day, right on GoodCash Home. One tap.</span></div>
+    <div class="step"><span class="n">2</span><b>Watch it grow</b><span>"3,200 G$ more and you can cash out." A clear goal.</span></div>
+    <div class="step"><span class="n">3</span><b>Get there faster</b><span>Partner campaigns from GoodBuild and GoodDrops pay G$.</span></div>
+    <div class="step"><span class="n">4</span><b>Cash out</b><span>Naira in your bank in minutes. We pay the first network fee.</span></div>
+    <div class="step"><span class="n">5</span><b>Get told</b><span>An email when the naira is sent. Then back tomorrow to claim.</span></div>
+  </div>
+  <span class="back">↻ Every day: claim, grow, cash out, repeat</span>
+</section>
+
+<!-- 4. Where G$ moves -->
+<section class="slide slide--sky" id="s4">
+  <div class="top"><span class="mark">GoodCash</span><span class="pill">Where G$ moves</span></div>
+  <h2>From a daily claim to a Nigerian bank</h2>
+  <div class="flow">
+    <div class="node">GoodDollar<small>daily free G$</small></div><span class="arrow">→</span>
+    <div class="node">Your wallet<small>you hold it</small></div><span class="arrow">→</span>
+    <div class="node">GoodCash contract<small>one tap, on Celo</small></div><span class="arrow">→</span>
+    <div class="node">Dollars<small>G$ changed on chain</small></div><span class="arrow">→</span>
+    <div class="node">Your bank<small>naira in minutes</small></div>
+  </div>
+  <p class="lead">GoodCash never holds your money. 10% goes to the GoodDollar reserve, as it does for every G$ cash out, and GoodCash takes 1%.</p>
+  <div class="dunes"><svg viewBox="0 0 780 200" preserveAspectRatio="none"><path d="M0 80 C80 30 150 20 195 50 S310 130 390 80 C470 30 540 20 585 50 S700 130 780 80 L780 200 L0 200 Z" fill="#9d82f0"/><path d="M0 60 C65 40 130 30 195 45 S325 80 390 60 C455 40 520 30 585 45 S715 80 780 60 L780 200 L0 200 Z" fill="#8463e8" transform="translate(0 40)"/></svg></div>
+</section>
+
+<!-- 5. Retention -->
+<section class="slide" id="s5">
+  <div class="top"><span class="mark">GoodCash</span><span class="pill pill--pu">Retention</span></div>
+  <h2>People come back to cash out again</h2>
+  <div class="grid g2" style="align-items:stretch">
+    <div class="card">
+      <span class="tag">Came back</span>
+      <span class="big">41%</span>
+      <span class="cap">of wallets that cashed out came back and cashed out again.</span>
+      <span class="sm">46 of 112 wallets. 113 GoodDollar-verified people have moved money with GoodCash.</span>
+    </div>
+    <div class="card">
+      <span class="tag">Cash outs each week</span>
+      <div class="bar"><div style="height:97%"><span>75</span></div><div style="height:83%"><span>64</span></div><div style="height:100%"><span>77</span></div></div>
+      <div class="lbls"><span>Week of 23 Nov</span><span>30 Nov</span><span>7 Dec</span></div>
+      <span class="sm">Steady at 64 to 77 a week. 53 wallets cashed out in the last 7 days.</span>
+    </div>
+  </div>
+  <div class="note">Honest note: in-app claims fell from 956 to 145 a week after the referral rewards ran out on 8 Dec. Cash outs held steady.</div>
+</section>
+
+<!-- 6. Next move -->
+<section class="slide" id="s6">
+  <div class="top"><span class="mark">GoodCash</span><span class="pill pill--pu">Our next move</span></div>
+  <h2>Turn claimers into cash outs</h2>
+  <div class="grid g3">
+    <div class="card"><span class="tag">1</span><span class="cap"><b>"You can cash out now"</b> right on the claim card, the moment a person has enough.</span></div>
+    <div class="card"><span class="tag">2</span><span class="cap"><b>Reminders</b> on Telegram and email, so people come back for their daily G$.</span></div>
+    <div class="card"><span class="tag">3</span><span class="cap"><b>More partner campaigns</b>, starting with the GoodDrops December season.</span></div>
+  </div>
+  <p class="lead">Goal: 150 verified people moving money by 15 Dec, then double it in January.</p>
+</section>
+
+<!-- 7. Vote -->
+<section class="slide slide--sky" id="s7">
+  <div class="top"><span class="mark">GoodCash</span><span class="pill">Thank you</span></div>
+  <div class="z" style="display:flex;flex-direction:column;gap:36px;margin-bottom:120px">
+    <h1>Support GoodCash by voting</h1>
+    <p class="lead">Verified with GoodDollar? Add GoodCash to your ballot.</p>
+    <span class="url">gbvote.gooddollar.org</span>
+  </div>
+  <div class="dunes"><svg viewBox="0 0 780 200" preserveAspectRatio="none"><path d="M0 80 C80 30 150 20 195 50 S310 130 390 80 C470 30 540 20 585 50 S700 130 780 80 L780 200 L0 200 Z" fill="#9d82f0"/><path d="M0 60 C65 40 130 30 195 45 S325 80 390 60 C455 40 520 30 585 45 S715 80 780 60 L780 200 L0 200 Z" fill="#8463e8" transform="translate(0 40)"/></svg></div>
+</section>
+
+<!-- Stat card (rendered on its own at 1600x900) -->
+<section class="slide slide--sky" id="stat" style="gap:40px;padding-bottom:200px">
+  <div class="top"><span class="mark">GoodCash</span><span class="pill">Demo Day 2. Reason to return</span></div>
+  <h2 class="z" style="font-size:80px">People come back to cash out again</h2>
+  <div class="grid g4">
+    <div class="card"><span class="big">148</span><span class="cap">cash outs since Demo Day 1</span><span class="sm">All of November: 107</span></div>
+    <div class="card"><span class="big">41%</span><span class="cap">came back to cash out again</span><span class="sm">Wallets with 2+ cash outs</span></div>
+    <div class="card"><span class="big">64 to 77</span><span class="cap">cash outs every week</span><span class="sm">3 weeks in a row</span></div>
+    <div class="card"><span class="big">$1,868</span><span class="cap">paid to Nigerian banks</span><span class="sm">113 verified people</span></div>
+  </div>
+  <div class="card z" style="flex-direction:row;align-items:center;gap:24px;padding:28px 36px">
+    <span class="tag tag--new" style="align-self:center">Shipped</span>
+    <span class="cap">A complete redesign. Cash Out Week with a free first fee and ₦300 bonus. Send to another wallet. Partnerships with GoodBuild and GoodDrops.</span>
+  </div>
+  <div class="dunes" style="height:200px"><svg viewBox="0 0 780 200" preserveAspectRatio="none"><path d="M0 80 C80 30 150 20 195 50 S310 130 390 80 C470 30 540 20 585 50 S700 130 780 80 L780 200 L0 200 Z" fill="#9d82f0"/><path d="M0 60 C65 40 130 30 195 45 S325 80 390 60 C455 40 520 30 585 45 S715 80 780 60 L780 200 L0 200 Z" fill="#8463e8" transform="translate(0 40)"/></svg></div>
+</section>
+
+</body>
+</html>
