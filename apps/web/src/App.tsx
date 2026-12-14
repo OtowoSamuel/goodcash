@@ -1783,7 +1783,10 @@ export function App({
           celoUsd={networkFee?.celoUsd ?? null}
           onClose={() => setSendOpen(false)}
           onAddCelo={ADDG_ENABLED ? () => { setSendOpen(false); handleAddClick('celo'); } : undefined}
-          onSent={() => void fetchGBalance(walletAddress).then((b) => setBalanceG(Math.floor(b * 100) / 100)).catch(() => undefined)}
+          onSent={(sent) => {
+            upsertHistory({ id: `send-${sent.hash.slice(2, 14)}`, txHash: sent.hash, timestamp: Date.now(), amountInG: sent.amountG, amountOutUsdt: 0, route: 'Sent to another wallet', kind: 'send', sentTo: sent.to });
+            void fetchGBalance(walletAddress).then((b) => setBalanceG(Math.floor(b * 100) / 100)).catch(() => undefined);
+          }}
         />
       )}
 

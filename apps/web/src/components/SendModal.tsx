@@ -48,7 +48,7 @@ interface Props {
   celoUsd?: number | null;
   onClose: () => void;
   onAddCelo?: () => void;
-  onSent?: () => void;
+  onSent?: (sent: { hash: `0x${string}`; to: string; amountG: number }) => void;
   deps?: SendDeps;
 }
 
@@ -121,7 +121,7 @@ export const SendModal: React.FC<Props> = ({ wallet, balanceG, ngnPerUsd, celoUs
       await deps.confirm(h);
       saveRecent(wallet, { to: to.trim(), amountG, at: Date.now() });
       setStep('done');
-      onSent?.();
+      onSent?.({ hash: h, to: to.trim(), amountG });
     } catch (e) {
       reportIssue('send_failed', e, h ? { txHash: h } : {});
       setProblem(friendlySendError(e));

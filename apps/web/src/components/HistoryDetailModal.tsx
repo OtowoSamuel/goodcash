@@ -13,7 +13,8 @@ export interface HistoryDetailItem {
   amountInG: number;
   orderId?: string;
   bankReference?: string;
-  kind?: 'cashout' | 'onramp';
+  kind?: 'cashout' | 'onramp' | 'send';
+  sentTo?: string;
   asset?: 'g' | 'celo';
   nairaIn?: number;
   assetOut?: number;
@@ -97,7 +98,31 @@ const Dot: React.FC<{ state: 'done' | 'current' | 'wait'; label: string; sub: st
   </div>
 );
 
-export const HistoryDetailModal: React.FC<HistoryDetailModalProps> = ({ item, naira, savedStage, wallet, onClose }) => {
+/** A send to another wallet: done once it is on chain, so there is nothing to look up. */
+const SendDetail: React.FC<{ item: HistoryDetailItem; onClose: () => void }> = ({ item, onClose }) => (
+  <Modal label="Sent" title="Sent" onClose={onClose} z={60}>
+    <div className="gc-card">
+      <div className="gc-row"><span>You sent</span><b>{item.amountInG.toLocaleString('en-US')} G$</b></div>
+      {item.sentTo && (
+        <div style={{ marginTop: 8 }}>
+          <div className="gc-lab">To</div>
+          <div className="font-mono break-all" style={{ fontSize: 13, marginTop: 4 }}>{item.sentTo}</div>
+        </div>
+      )}
+      <div className="gc-row" style={{ marginTop: 8 }}><span>Date</span><b>{new Date(item.timestamp).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</b></div>
+    </div>
+    {item.txHash && (
+      <a className="gc-sm" href={`https://celo.blockscout.com/tx/${item.txHash}`} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>
+        See receipt ↗
+      </a>
+    )}
+  </Modal>
+);
+
+export const HistoryDetailModal: React.FC<HistoryDetailModalProps> = (props) =>
+  props.item.kind === 'send' ? <SendDetail item={props.item} onClose={props.onClose} /> : <TransferDetail {...props} />;
+
+const TransferDetail: React.FC<HistoryDetailModalProps> = ({ item, naira, savedStage, wallet, onClose }) => {
   const [supportOpen, setSupportOpen] = useState(false);
   const [live, setLive] = useState<OffRampStatus | null>(null);
   const [onrampStage, setOnrampStage] = useState<NonNullable<HistoryDetailItem['onrampStage']>>(item.onrampStage ?? 'waiting');

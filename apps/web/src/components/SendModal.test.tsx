@@ -132,3 +132,14 @@ describe('SendModal', () => {
     expect(screen.getByLabelText('To')).toHaveValue(TO);
   });
 });
+
+describe('Sends in History', () => {
+  it('shows a send as "Sent" with the amount and the wallet, never as a cash out', async () => {
+    const { getHistoryTitle, historyPill, getSavedHistoryStatus, hiddenHistoryTitle, getHistoryNaira } = await import('./HistoryCard');
+    const item = { id: 'send-1', txHash: '0xabc', timestamp: 1, amountInG: 5000, amountOutUsdt: 0, route: 'Sent to another wallet', kind: 'send' as const, sentTo: TO };
+    expect(getHistoryTitle(item)).toBe('5,000 G$ → 0x9f3c…e81A');
+    expect(historyPill(item, getSavedHistoryStatus(item))).toBe('Sent');
+    expect(hiddenHistoryTitle(item)).toMatch(/^Sent · /);
+    expect(getHistoryNaira(item, 1500)).toBeNull();
+  });
+});

@@ -3,7 +3,7 @@ import { Icon } from './Icon';
 import { HIDDEN_AMOUNT, useHiddenBalance } from '../lib/hiddenBalance';
 import {
   getHistoryNaira,
-  getHistoryStatusLabel,
+  historyPill,
   getLiveHistoryStatus,
   isListedInHistory,
   useLiveOrderStatuses,
@@ -52,8 +52,9 @@ export const RecentActivity: React.FC<RecentActivityProps> = ({ history, ngnPerU
             const status = getLiveHistoryStatus(item, item.orderId ? live[item.orderId] : undefined);
             const naira = getHistoryNaira(item, ngnPerUsdt);
             const isTopUp = item.kind === 'onramp';
-            const title = isTopUp ? `Added ${item.asset === 'celo' ? 'CELO' : 'G$'}` : 'Cash out to bank';
-            const label = getHistoryStatusLabel(status);
+            const isSend = item.kind === 'send';
+            const title = isSend ? 'Sent to a wallet' : isTopUp ? `Added ${item.asset === 'celo' ? 'CELO' : 'G$'}` : 'Cash out to bank';
+            const label = historyPill(item, status);
             // The icon says what it is (plus for added, arrow for a cash out); the circle's colour and the word say where it stands
             const icon = isTopUp ? 'plus' : 'cashOut';
             return (
@@ -68,8 +69,12 @@ export const RecentActivity: React.FC<RecentActivityProps> = ({ history, ngnPerU
                   </span>
                 </span>
                 <span className="gc-recent__end">
-                  <span className="gc-recent__amount">{hidden ? `₦${HIDDEN_AMOUNT}` : naira != null ? `₦${Math.round(naira).toLocaleString()}` : '—'}</span>
-                  {!isTopUp && item.amountInG > 0 && <span className="gc-recent__g">{hidden ? HIDDEN_AMOUNT : item.amountInG.toLocaleString()} G$</span>}
+                  {isSend ? (
+                    <span className="gc-recent__amount">{hidden ? HIDDEN_AMOUNT : item.amountInG.toLocaleString()} G$</span>
+                  ) : (
+                    <span className="gc-recent__amount">{hidden ? `₦${HIDDEN_AMOUNT}` : naira != null ? `₦${Math.round(naira).toLocaleString()}` : '—'}</span>
+                  )}
+                  {!isTopUp && !isSend && item.amountInG > 0 && <span className="gc-recent__g">{hidden ? HIDDEN_AMOUNT : item.amountInG.toLocaleString()} G$</span>}
                 </span>
               </li>
             );

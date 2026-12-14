@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { getHistoryNaira, getHistoryStatusLabel, getHistoryTitle, getSavedHistoryStatus, hiddenHistoryTitle, isListedInHistory, type SwapHistoryItem } from './HistoryCard';
+import { getHistoryNaira, getHistoryTitle, getSavedHistoryStatus, hiddenHistoryTitle, historyPill, isListedInHistory, type SwapHistoryItem } from './HistoryCard';
 import { formatNaira } from '../lib/rate';
 import { HIDDEN_AMOUNT, useHiddenBalance } from '../lib/hiddenBalance';
 import { MobileBottomNav, type MobileTab } from './MobileBottomNav';
@@ -86,7 +86,7 @@ export const MobileHistoryView: React.FC<MobileHistoryViewProps> = ({ history, o
           visible.map((item) => {
             const status = getSavedHistoryStatus(item);
             const paid = status === 'paid';
-            const onramp = item.kind === 'onramp';
+            const onramp = item.kind === 'onramp' || item.kind === 'send';
             return (
               <div
                 key={item.id}
@@ -108,7 +108,7 @@ export const MobileHistoryView: React.FC<MobileHistoryViewProps> = ({ history, o
                     {hidden ? hiddenHistoryTitle(item) : getHistoryTitle(item, ngnPerUsdt)}
                   </div>
                   <span className={`gc-pill ${paid ? 'gc-pill--mint' : status === 'onItsWay' ? 'gc-pill--yellow' : ''}`} style={{ whiteSpace: 'nowrap', flex: 'none' }}>
-                    {getHistoryStatusLabel(status)}
+                    {historyPill(item, status)}
                   </span>
                 </div>
                 <div className="gc-sm" style={{ color: '#444', marginTop: 4 }}>
