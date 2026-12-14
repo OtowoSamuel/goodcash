@@ -4,6 +4,7 @@ import { GOODCASH_FEE_PERCENT, nairaFromUsdt } from '../lib/units';
 import { friendlyPayError, hasInjectedWallet, PLACEHOLDER_DEPOSIT_ADDRESS } from '../lib/router';
 import { getWalletLink, openWalletApp } from '../lib/walletLink';
 import { reportIssue } from '../lib/diag';
+import { maskEmail } from '../lib/magicWallet';
 import { ORDERS_API_BASE } from '../lib/rate';
 import { SupportModal } from './SupportModal';
 import React, { useState, useEffect, useRef } from 'react';
@@ -79,6 +80,8 @@ export interface CashOutTrackerProps {
   /** The payment window closed (or the order can't be paid): leave so a fresh payout can be offered. */
   onOrderClosed?: () => void;
   onSettled?: (info: { orderId: string; nairaAmount: number | null }) => void;
+  /** Email wallets: the email they signed in with. They get the "naira sent" email without typing it. */
+  autoEmail?: string | null;
   language?: Language;
 }
 
@@ -129,6 +132,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
   startedAt = null,
   onOrderClosed,
   onSettled,
+  autoEmail = null,
   language,
 }) => {
   const {
@@ -449,8 +453,11 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
   });
   const [notifyState, setNotifyState] = useState<'idle' | 'sending' | 'done' | 'error'>('idle');
 
-  const handleNotify = async () => {
-    const email = notifyEmail.trim();
+  // Email wallets: signed up with the email they signed in with, unless they choose another one
+  const [useOtherEmail, setUseOtherEmail] = useState(false);
+  const autoOn = !!autoEmail && !useOtherEmail;
+  const handleNotify = async (typed?: string) => {
+    const email = (typed ?? notifyEmail).trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
       setNotifyState('error');
       return;
@@ -514,7 +521,22 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
 
   const emailPrompt = (
     <div className="gc-card gc-trk__email">
-      {notifyState === 'done' ? (
+      {autoOn && notifyState !== 'error' ? (
+        <span>
+          {notifyState === 'done' ? <>We&apos;ll email you at <b>{maskEmail(autoEmail!)}</b> when it&apos;s sent.</> : 'Setting up your email…'}{' '}
+          <button
+            type="button"
+            className="gc-linkbtn gc-hit"
+            onClick={() => {
+              setUseOtherEmail(true);
+              setNotifyEmail('');
+              setNotifyState('idle');
+            }}
+          >
+            Use another email
+          </button>
+        </span>
+      ) : notifyState === 'done' ? (
         <span><b>We'll email you</b> the moment your naira is sent. You can close the app.</span>
       ) : (
         <>
@@ -530,7 +552,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
               placeholder="you@example.com"
               className="gc-field"
             />
-            <button type="button" onClick={handleNotify} disabled={notifyState === 'sending'} className="gc-btn gc-btn--white gc-hit">
+            <button type="button" onClick={() => void handleNotify()} disabled={notifyState === 'sending'} className="gc-btn gc-btn--white gc-hit">
               {notifyState === 'sending' ? 'Saving…' : 'Email me'}
             </button>
           </div>
@@ -599,6 +621,13 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
       // closed the share sheet, or copying is not allowed here
     }
   };
+
+  // Sign the email wallet up once the bank payout has started (a real order exists by then)
+  useEffect(() => {
+    if (!autoOn || notifyState !== 'idle' || currentStep !== 3 || activeFailure) return;
+    void handleNotify(autoEmail!);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoOn, notifyState, currentStep, activeFailure]);
 
   return (
     <div className="gc-tracker gc-trk animate-fade-in" aria-live="polite">

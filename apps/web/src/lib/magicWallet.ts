@@ -196,6 +196,26 @@ export async function restoreWith(magic: MagicLike): Promise<string | null> {
   return null;
 }
 
+/** The email a Magic email wallet signed in with, or null (a passkey or wallet-app login has none). Never throws. */
+export async function magicEmail(): Promise<string | null> {
+  if (!MAGIC_ENABLED) return null;
+  try {
+    const magic = await getMagic();
+    if (!(await magic.user.isLoggedIn())) return null;
+    const email = (await magic.user.getInfo()) as { email?: unknown } | null;
+    const e = typeof email?.email === 'string' ? email.email.trim() : '';
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) ? e : null;
+  } catch {
+    return null;
+  }
+}
+
+/** "s•••@gmail.com": enough to recognise, not the whole address on screen. */
+export function maskEmail(email: string): string {
+  const [name, domain] = email.split('@');
+  return `${name.slice(0, 1)}•••@${domain}`;
+}
+
 export async function disconnectMagic(): Promise<void> {
   try {
     if (MAGIC_ENABLED) await (await getMagic()).user.logout();

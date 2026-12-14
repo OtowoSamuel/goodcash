@@ -55,7 +55,7 @@ import { findOneTapPayment, findRecentCashOut, fetchWalletHistoryFull, createPay
 import { mergeServerHistory, isHiddenSwap } from './lib/historySync';
 import { connectGoodWallet, disconnectWalletConnect, restoreWalletConnect, WALLETCONNECT_ENABLED } from './lib/walletConnect';
 import { disconnectOkx, restoreOkx } from './lib/okxWallet';
-import { MAGIC_ENABLED, finishMagicLogin, restoreMagic, disconnectMagic, type MagicLoginResult } from './lib/magicWallet';
+import { MAGIC_ENABLED, finishMagicLogin, restoreMagic, disconnectMagic, magicEmail, type MagicLoginResult } from './lib/magicWallet';
 import { PendingPayoutCard } from './components/PendingPayoutCard';
 import { GetFasterCard, GetFasterModal, useCampaigns } from './components/GetFaster';
 import { reportIssue } from './lib/diag';
@@ -838,6 +838,17 @@ export function App({
   const [walletSheetOpen, setWalletSheetOpen] = useState(false);
   // Send G$ to another wallet: only email wallets, which have no wallet app of their own to send from
   const [sendOpen, setSendOpen] = useState(false);
+  // Email wallets: the email they signed in with, so a cash out emails them without typing it
+  const [signInEmail, setSignInEmail] = useState<string | null>(null);
+  useEffect(() => {
+    setSignInEmail(null);
+    if (!walletAddress || activeProviderKind() !== 'magic') return;
+    let live = true;
+    void magicEmail().then((e) => live && setSignInEmail(e));
+    return () => {
+      live = false;
+    };
+  }, [walletAddress]);
   const handleDisconnectWallet = () => {
     // Sign out of Magic (closes a Magic email wallet or a connected wallet); a browser wallet is also asked to forget this site
     void disconnectMagic();
@@ -1939,6 +1950,7 @@ export function App({
             <>
               {trackerData && !pendingQuote ? (
                 <CashOutTracker
+                  autoEmail={signInEmail}
                   txHash={trackerData.txHash}
                   usdtReceived={trackerData.usdtReceived}
                   amountGSwapped={trackerData.amountGSwapped}
@@ -2274,6 +2286,7 @@ export function App({
                 ← Back to home
               </button>
               <CashOutTracker
+                autoEmail={signInEmail}
                 txHash={trackerData.txHash}
                 usdtReceived={trackerData.usdtReceived}
                 amountGSwapped={trackerData.amountGSwapped}
