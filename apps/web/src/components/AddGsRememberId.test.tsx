@@ -41,9 +41,9 @@ describe('Add G$: remember my details on this device', () => {
     const box = screen.getByRole('checkbox', { name: /remember my bank account, date of birth and bvn on this device/i });
     expect(box).not.toBeChecked();
     const note = screen.getByTestId('remember-id').textContent ?? '';
-    expect(note).toContain('Saved only on this device');
-    expect(note).toContain('GoodCash never gets a copy');
-    expect(note).toMatch(/other people use/);
+    expect(note).toContain('Saved and locked on this phone only');
+    expect(note).toContain('We never get a copy');
+    expect(note).toMatch(/shared phone/);
     expect(note).not.toMatch(/partner|KYC|token|encrypt/i);
   });
 

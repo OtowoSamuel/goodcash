@@ -236,14 +236,13 @@ export function celoText(v: number): string {
 /** Plain words for a wallet that cannot pay the network fee. */
 export function networkFeeMessage(info: NetworkFeeInfo | null, ngnPerUsd?: number | null): string {
   if (!info) {
-    return "Your wallet doesn't have enough CELO to pay the network fee. Top up a little CELO, then try again. Your G$ has not been touched.";
+    return 'Not enough CELO for the network fee. Add a little and try again. Your G$ is untouched.';
   }
   const short = Math.max(0, info.needCelo - info.haveCelo);
   const naira = info.celoUsd && ngnPerUsd ? Math.max(1, Math.ceil(short * info.celoUsd * ngnPerUsd)) : null;
   return (
-    `Top up first: sending needs about ${celoText(info.needCelo)} CELO in your wallet for the network fee, and you have ${celoText(info.haveCelo)} CELO. ` +
-    `Add at least ${celoText(short)} CELO${naira ? ` (₦${naira.toLocaleString('en-US')})` : ''}, then try again. ` +
-    'The fee is paid in CELO, not G$. Your G$ has not been touched.'
+    `You need ${celoText(info.needCelo)} CELO for the network fee and have ${celoText(info.haveCelo)}. ` +
+    `Add ${celoText(short)} CELO${naira ? ` (₦${naira.toLocaleString('en-US')})` : ''} first.`
   );
 }
 
@@ -265,11 +264,11 @@ export function friendlySwapError(err: unknown): string {
   // Our server's own plain message (for example "That's more G$ than your wallet holds."). It is only ever given before the wallet is asked.
   if (e?.name === 'OrderRequestError' && e.message) return e.message;
   if (/SWAP_UNCERTAIN/.test(raw)) {
-    return "We couldn't confirm your cash out. It may still have gone through, so please check History before trying again. That way you don't send it twice.";
+    return "We couldn't confirm your cash out. Check History before you try again, so you don't send twice.";
   }
   if (/NEEDS_NETWORK_FEE/.test(raw)) return networkFeeMessage((err as { info?: NetworkFeeInfo })?.info ?? null);
   if (/SwapPendingError/.test(raw)) {
-    return "Your cash out was sent and is still being confirmed. Please don't send it again. It will show in History, and we'll help you finish your payout.";
+    return "Your cash out was sent and is being confirmed. Don't send it again. It will show in History.";
   }
   if (/^\s*Minimum cash out/i.test(e?.message ?? '')) return (e?.message as string).trim();
   if (/PRICE_MOVED|InsufficientOutput|MinOutBelowPayAmount/.test(raw)) {
@@ -284,12 +283,12 @@ export function friendlySwapError(err: unknown): string {
     return 'You cancelled the request in your wallet. Nothing was sent.';
   }
   if (/EnforcedPause|0xd93c0665|paused/i.test(raw)) {
-    return 'Cash out is paused right now. Nothing was sent. Please try again later.';
+    return 'Cash out is paused. Nothing was sent. Try again later.';
   }
   if (/insufficient funds|gas required exceeds/i.test(raw)) {
     return networkFeeMessage(null);
   }
-  if (/approval transaction failed/i.test(raw)) return "Your wallet's first confirmation didn't go through. Your G$ was not taken. Please try again.";
+  if (/approval transaction failed/i.test(raw)) return "That didn't go through. Your G$ was not taken. Try again.";
   if (/reverted on Celo|execution reverted|reverted/i.test(raw)) {
     return "Your cash out didn't go through. Your G$ was not taken. Please refresh the price and try again.";
   }
@@ -356,7 +355,7 @@ export async function executeRouterSwap(args: ExecuteSwapArgs): Promise<SwapExec
 
   // The three-step flow has no live router: never send anything without one
   if (!routerAddress) {
-    throw new Error('Cash out is paused right now. Nothing was sent. Please try again later.');
+    throw new Error('Cash out is paused. Nothing was sent. Try again later.');
   }
 
   // Real flow requires an Ethereum provider (e.g. MetaMask, Valora)
@@ -396,7 +395,7 @@ export async function executeRouterSwap(args: ExecuteSwapArgs): Promise<SwapExec
     .readContract({ address: routerAddress, abi: ROUTER_STATE_ABI, functionName: 'paused' })
     .catch(() => false);
   if (isPaused === true) {
-    throw new Error('Cash out is paused right now. Nothing was sent. Please try again later.');
+    throw new Error('Cash out is paused. Nothing was sent. Try again later.');
   }
 
   // 1. Check and set G$ allowance
@@ -626,7 +625,7 @@ export async function executeOneTapCashOut(args: {
   const isPaused = await publicClient
     .readContract({ address: routerAddress, abi: ROUTER_V2_STATE_ABI, functionName: 'paused' })
     .catch(() => false);
-  if (isPaused === true) throw new Error('Cash out is paused right now. Nothing was sent. Please try again later.');
+  if (isPaused === true) throw new Error('Cash out is paused. Nothing was sent. Try again later.');
 
   const amountInWei = gToWei(amountG);
   const route = ROUTE_NUMBER_BY_QUOTE_ROUTE[quote.route];
@@ -817,7 +816,7 @@ export function friendlyConnectError(err: unknown): string {
     return 'The wallet connection was cancelled. Tap Connect wallet to try again.';
   }
   if (code === -32002 || /already pending|already processing|request of type/i.test(raw)) {
-    return 'Your wallet already has a request waiting. Open your wallet, approve or reject it, then tap Connect wallet again.';
+    return 'Your wallet has a request waiting. Open it, approve or reject, then try again.';
   }
   if (/locked|unlock/i.test(raw)) return 'Your wallet is locked. Unlock it, then tap Connect wallet again.';
   if (/No Celo wallet|no wallet/i.test(raw)) {
@@ -993,7 +992,7 @@ export function friendlyPayError(err: unknown): string {
     return "Your payment was sent and is being confirmed. Please don't pay again. We'll update this page.";
   }
   if (/ORDER_ALREADY_PAID/.test(raw)) {
-    return "We've already received a payment for this payout. We're finishing it now, so you don't need to pay again.";
+    return "We already have your payment. Don't pay again.";
   }
   if (/ORDER_EXPIRED/.test(raw)) {
     return 'This payment window has closed and nothing was sent. Go back to Home to start a fresh one.';
@@ -1008,5 +1007,5 @@ export function friendlyPayError(err: unknown): string {
     return 'Not enough CELO in your wallet to pay the network fee.';
   }
   if (/No Celo wallet/i.test(raw)) return 'No wallet found. Connect your wallet and try again.';
-  return "We couldn't send the payment from your wallet. Open your wallet app, clear any request that is still waiting, then come back and tap Pay now again. If the payment already went through, this page will update by itself.";
+  return "Payment didn't send. Open your wallet, clear any waiting request, then tap Pay now again.";
 }

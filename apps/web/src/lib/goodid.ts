@@ -128,7 +128,7 @@ export function takeVerifyReturn(wallet: string, deps: { href?: string; storage?
 export function verifyStartError(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e);
   if (msg === 'NO_WALLET') return 'Connect your wallet first, then try again.';
-  if (msg === 'WRONG_ACCOUNT') return 'Your wallet switched to a different account. Switch back to the account you signed in with, then try again.';
+  if (msg === 'WRONG_ACCOUNT') return 'Your wallet has a different account open. Switch to the one GoodCash shows.';
   if (/reject|denied|cancel/i.test(msg)) return 'You cancelled in your wallet. Tap Verify with GoodDollar to try again.';
   return 'We could not start verification. Please try again.';
 }

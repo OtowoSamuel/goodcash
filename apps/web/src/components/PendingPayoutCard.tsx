@@ -67,8 +67,8 @@ export const PendingPayoutCard: React.FC<PendingPayoutCardProps> = ({
       </div>
 
       <p className="mt-3 text-sm font-bold text-[#1c1434]">
-        Your G$ was changed to dollars, and they are safe in your wallet. The payment to your bank has not started
-        yet. Enter your bank details again to finish. They are used for this payment only and are never stored.
+        Your money is safe in your wallet, but your bank hasn&apos;t been paid yet. Enter your bank details again to
+        finish. We don&apos;t keep them.
       </p>
 
       <div className="mt-4 rounded-2xl border-2 border-[#e1ddfe] bg-white p-4">
@@ -144,7 +144,7 @@ export const PendingPayoutCard: React.FC<PendingPayoutCardProps> = ({
       {onCancel && (
         <button
           onClick={() => {
-            if (window.confirm('This clears the reminder. Your money stays safe in your wallet, and you can finish this payment later with the transaction number. Continue?')) onCancel();
+            if (window.confirm('This clears the reminder. Your money stays in your wallet. Continue?')) onCancel();
           }}
           type="button"
           className="text-sm font-bold text-gray-600 hover:text-[#1c1434] underline block mx-auto mt-4 text-center cursor-pointer"

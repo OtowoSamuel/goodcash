@@ -164,7 +164,7 @@ export const SupportModal: React.FC<SupportModalProps> = ({ context, defaultTopi
                 <div className="gc-row" key={k}><span>{k}</span><span className="font-mono" style={{ fontSize: 12 }}>{v}</span></div>
               ))}
               <p className="gc-sm" style={{ margin: '6px 0 0', fontSize: 11, color: '#444' }}>
-                Your bank details are never sent. These details let us find your cash out and check it on the blockchain.
+                We never send your bank details. This helps us find your cash out.
               </p>
             </div>
           </details>
@@ -172,7 +172,7 @@ export const SupportModal: React.FC<SupportModalProps> = ({ context, defaultTopi
           {problem && <div className="gc-note" role="alert" style={{ background: '#ffe1e1' }}>{problem}</div>}
           {unreachable && (
             <div className="gc-sm" role="status" style={{ textAlign: 'center' }}>
-              We couldn't reach support just now. Your message wasn't lost: tap Send again in a minute.
+              Couldn't reach support. Your message is kept. Tap Send again in a minute.
             </div>
           )}
     </Modal>

@@ -43,8 +43,8 @@ describe('CashOutTracker - Step 7 requirements', () => {
   it('shows step 3 (Paying to your bank) content when on step 3', () => {
     render(<CashOutTracker {...baseProps} initialStep={3} />);
 
-    expect(screen.getByText(/We haven't seen your payment yet/i)).toBeInTheDocument();
-    expect(screen.getByText(/a few minutes, sometimes up to 20/i)).toBeInTheDocument();
+    expect(screen.getByText(/Waiting for your payment/i)).toBeInTheDocument();
+    expect(screen.getByText(/Banks can take up to 20 minutes/i)).toBeInTheDocument();
   });
 
   it('shows step 4 (Done) content when completed', () => {

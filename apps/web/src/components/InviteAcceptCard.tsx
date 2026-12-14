@@ -30,8 +30,8 @@ export const InviteAcceptCard: React.FC<{
       if (out === 'joined' || out === 'already') {
         setNote(
           WELCOME_G > 0
-            ? `Invite accepted. Verify with GoodDollar and claim your free G$ in GoodCash, and you get G$ ${WELCOME_G.toLocaleString('en-US')}. Your friend gets a reward too. Support GoodCash by voting for us under More. It's free.`
-            : "Invite accepted. Verify with GoodDollar and claim your free G$ in GoodCash, and your friend gets a reward. Support GoodCash by voting for us under More. It's free.",
+            ? `Invite accepted. Verify and claim free G$ to get ${WELCOME_G.toLocaleString('en-US')} G$. Your friend gets a reward too.`
+            : 'Invite accepted. Verify and claim free G$, and your friend gets a reward.',
         );
       } else if (out === 'not_new') {
         setNote('This invite is for people new to GoodCash. You can still use everything in GoodCash as normal.');

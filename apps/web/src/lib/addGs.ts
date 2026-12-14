@@ -301,7 +301,7 @@ export function friendlyAddError(err: unknown): string {
     return 'You cancelled in your wallet. Nothing was taken. Tap to try again.';
   }
   if (/insufficient funds|gas required exceeds|not enough/i.test(raw)) {
-    return 'Your wallet needs a small top-up to cover the network fee. Add a little more and try again. Your money is safe.';
+    return 'Not enough for the network fee. Add a little more and try again.';
   }
   if (/chain|network|switch/i.test(raw)) {
     return 'Your wallet did not approve this step. Please tap Approve when it asks, then try again. Nothing was taken.';

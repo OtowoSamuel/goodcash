@@ -571,7 +571,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
         </div>
         {asset === 'celo' && (
           <div className="gc-note">
-            CELO pays the small network fee when you cash out your G$. A little goes a long way: a cash out usually costs under ₦30 in fees.
+            CELO pays the network fee when you cash out. A little lasts a long time.
           </div>
         )}
         <section className="gc-amt">
@@ -629,7 +629,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
         )}
         {amount > 0 && amount < ONRAMP_MIN_NAIRA && <div className="gc-note">The smallest amount you can add is {formatNaira(ONRAMP_MIN_NAIRA)}.</div>}
         {quoteError && <div className="gc-note">{quoteError}</div>}
-        <div className="gc-sm" style={{ textAlign: 'center' }}>You pay by bank transfer from your own account. Your bank may add its own small transfer fee.</div>
+        <div className="gc-sm" style={{ textAlign: 'center' }}>Pay by transfer from your own account. Your bank may charge a small fee.</div>
       </>
     );
     footer = primary('Continue', () => setStep('details'), !!quote);
@@ -678,7 +678,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
           <span>I will pay from this account, with my own money.</span>
         </label>
         <div className="gc-sm">
-          Your details are locked on this device and never leave it except to check who is paying for this order. GoodCash does not keep them.{' '}
+          Used only to check who is paying. GoodCash doesn&apos;t keep them.{' '}
           <button type="button" className="gc-hit" onClick={() => void forgetRemembered()} style={{ padding: 0, background: 'none', border: 0, font: 'inherit', fontWeight: 700, color: 'var(--gc-pu-text, #5b39a9)', textDecoration: 'underline', cursor: 'pointer' }}>
             Forget my details
           </button>
@@ -696,7 +696,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
     title = 'Your details';
     body = (
       <>
-        <div className="gc-note">By law, the company that takes your naira must know who is paying. You will check everything on the next screen before anything is sent.</div>
+        <div className="gc-note">By law we must know who is paying. You&apos;ll check everything before anything is sent.</div>
         {showSummary ? (
           <div className="gc-card gc-saved" data-testid="saved-details">
             <div className="gc-saved__row">
@@ -789,7 +789,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
               <span>Remember my bank account, date of birth and {idType} on this device</span>
             </label>
             <div className="gc-sm" style={{ marginTop: 6 }}>
-              Saved only on this device, for this wallet, and locked so only GoodCash on this device can use it. GoodCash never gets a copy. Remove it any time with Forget my details. Don't tick this on a device other people use.
+              Saved and locked on this phone only. We never get a copy. Don't tick this on a shared phone.
             </div>
           </div>
         )}
@@ -827,7 +827,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
         </label>
         <label className="gc-sm" style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
           <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ marginTop: 3 }} />
-          <span>I will pay from the account above, with my own money. A payment from any other account is sent back.</span>
+          <span>I&apos;ll pay from this account with my own money. Payments from other accounts are sent back.</span>
         </label>
         {error && <div className="gc-note" style={{ background: '#ffe1e1' }}>{error}</div>}
       </>
@@ -842,9 +842,9 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
     title = stage === 'expired' ? 'Time ran out' : 'Payment returned';
     body =
       stage === 'expired' ? (
-        <div className="gc-note" style={{ background: '#ffe1e1' }}>This order ran out of time before your payment arrived. If you sent money, it will be returned to your account. You can start again.</div>
+        <div className="gc-note" style={{ background: '#ffe1e1' }}>Time ran out before your payment arrived. Any money you sent comes back. You can start again.</div>
       ) : (
-        <div className="gc-note" style={{ background: '#fff1bf' }}>Your payment is being returned to your account. This happens when it came from a different account than the one you gave, or a different amount was sent.</div>
+        <div className="gc-note" style={{ background: '#fff1bf' }}>Your payment is being returned. It came from another account, or the amount was different.</div>
       );
     footer = primary('Start again', () => { save(null); saved.current = null; setOrder(null); setStage('waiting'); setStep('amount'); }, true);
   } else if (step === 'pay' && order) {
@@ -898,7 +898,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
         ) : (
           <div className="gc-note">
             <b>Waiting for your bank transfer.</b>
-            <div className="gc-sm">This page updates by itself as soon as it arrives, usually within a few minutes. Please don't send it twice.</div>
+            <div className="gc-sm">This page updates when it arrives, usually in a few minutes. Don't send twice.</div>
           </div>
         )}
         {stage === 'waiting' && (
@@ -907,7 +907,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
           </button>
         )}
         <div className="gc-note" style={{ background: '#fff1bf' }}>
-          <b>Please keep GoodCash open in this tab.</b> Don't close the tab or the browser. This page moves to the next step by itself when your money arrives, and you will see a message here.
+          <b>Please keep GoodCash open in this tab.</b> Keep this page open. It moves on by itself when your money arrives.
         </div>
         {stage !== 'review' && emailBox}
         {stage === 'waiting' && showBank && (
@@ -931,7 +931,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
             It is waiting for you. <b>Tap "Get my {what}" below to receive your {what} in your wallet.</b> Your {what} is only added after you tap.
           </div>
         </div>
-        <div className="gc-note">Your wallet will ask you to approve once. It costs you nothing. Please keep this tab open until it is done.</div>
+        <div className="gc-note">Approve once in your wallet (free). Keep this page open until it&apos;s done.</div>
         {error && <div className="gc-note" style={{ background: '#ffe1e1' }}>{error}</div>}
       </>
     );

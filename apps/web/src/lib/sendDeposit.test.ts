@@ -61,7 +61,7 @@ describe('re-checks the order right before paying', () => {
       })
     ).rejects.toThrow(/ORDER_EXPIRED/);
     expect(request).not.toHaveBeenCalled();
-    expect(friendlyPayError(new Error('ORDER_ALREADY_PAID'))).toMatch(/already received/i);
+    expect(friendlyPayError(new Error('ORDER_ALREADY_PAID'))).toMatch(/already have your payment/i);
     vi.unstubAllGlobals();
   });
 });

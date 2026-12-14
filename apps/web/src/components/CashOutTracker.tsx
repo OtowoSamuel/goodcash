@@ -23,7 +23,7 @@ import {
 function payoutStageText(status?: string): string {
   switch (status) {
     case 'initiated':
-      return "We haven't seen your payment yet. It can take a minute or two to show up after you send it.";
+      return 'Waiting for your payment. It can take a minute or two to show.';
     case 'deposited':
     case 'pending':
       return 'We have your payment. Your bank payout is being arranged.';
@@ -640,7 +640,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
           {currentStep === 3 && !activeFailure && (
             <>
               <div className="gc-trk__note">
-                Banks can take a few minutes, sometimes up to 20. We show it here, on Home and in History when it is sent, and email you if you asked. You can leave this page.
+                Banks can take up to 20 minutes. You can leave this page. It shows in History when paid.
               </div>
               <div className="gc-trk__actions">
                 <button type="button" onClick={() => void checkNow()} disabled={refreshing} className="gc-btn gc-hit">
@@ -663,7 +663,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
         <div className={failureCard} style={{ background: '#fff1bf' }}>
           <div className="gc-lab" style={{ display: 'flex', alignItems: 'center', gap: 6 }}><WarnIcon /> payment window expired</div>
           <p className="gc-sm" style={{ margin: '6px 0' }}>
-            The payment window closed before the payment arrived. Nothing was taken. Please do not send anything to the old address.
+            Time ran out before your payment arrived. Nothing was taken. Don't send to the old address.
           </p>
           {/^[0-9a-f-]{36}$/i.test(orderId) && <div className="gc-note" style={{ marginBottom: 10 }}>Order ID: <b>{orderId}</b></div>}
           <div className="flex flex-col gap-2">
@@ -691,7 +691,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
         <div className={failureCard} style={{ background: '#fff1bf' }}>
           <div className="gc-lab" style={{ display: 'flex', alignItems: 'center', gap: 6 }}><ClockIcon /> Payment sent but naira not received after {delayedTimeoutMinutes} minutes</div>
           <p className="gc-sm" style={{ margin: '6px 0' }}>
-            Your payment is safe and was received. The bank payout is taking longer than usual. It normally takes a few minutes, but it can take up to about 20 minutes. If it is still not there soon, tap Contact support and we will look into it straight away.
+            We have your payment. Your bank is slower than usual (up to 20 minutes). Still nothing? Tap Contact support.
           </p>
           {/^[0-9a-f-]{36}$/i.test(orderId) && <div className="gc-note" style={{ marginBottom: 10 }}>Order ID: <b>{orderId}</b></div>}
           <div className="flex flex-col gap-2">
@@ -713,7 +713,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
         <div className="gc-card gc-trk__pay">
           {userSent && !paymentConfirmed && (
             <div className="gc-note" role="status" style={{ background: '#fff1bf' }}>
-              <b>Checking for your payment…</b> If you already sent it, you don't need to do anything. It can take a minute or two to show up here.
+              <b>Checking for your payment…</b> Already sent it? Just wait a minute or two.
             </div>
           )}
           {onSendDeposit && (

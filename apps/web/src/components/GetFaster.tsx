@@ -112,7 +112,7 @@ export const GetFasterModal: React.FC<ModalProps> = ({ balanceG, minimumG, stand
           </section>
         ))}
 
-        <p className="gc-ways__fine">Partners run and pay for their own campaigns. You can always cash out without them.</p>
+        <p className="gc-ways__fine">Partners run these. You never need them to cash out.</p>
       </div>
     </Modal>
   );

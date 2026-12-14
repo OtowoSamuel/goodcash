@@ -108,7 +108,7 @@ export async function disconnectWalletConnect(): Promise<void> {
 }
 
 export const GOODWALLET_NO_LINK =
-  "We couldn't reach WalletConnect from this internet connection, so GoodWallet could not open. Try mobile data or another Wi-Fi, then try again.";
+  "GoodWallet couldn't open on this connection. Try mobile data or another Wi-Fi.";
 
 /** Connect GoodWallet in one tap. MUST be called straight from the tap (it opens GoodWallet's tab before anything
  *  else, which browsers only allow inside a tap). The tab is sent to GoodWallet's WalletConnect screen with our

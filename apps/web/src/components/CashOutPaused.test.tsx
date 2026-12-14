@@ -22,15 +22,15 @@ describe('Cash out paused when the naira price is missing', () => {
 
     render(<CashOutCard balanceG={50000} onInitiateCashOut={() => {}} language="en" ngnPerUsdt={null} />);
 
-    const notice = await screen.findByText(/Your G\$ is safe in your wallet/);
+    const notice = await screen.findByText(/Your G\$ is safe/);
     expect(notice).toHaveAttribute('role', 'alert');
-    expect(notice).toHaveTextContent(/Cash out is paused for now/);
+    expect(notice).toHaveTextContent(/Cash out is paused until/);
     const review = screen.getByRole('button', { name: 'Cash out is paused for now' });
     expect(review).toBeDisabled();
 
     priceBack = true;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(screen.queryByText(/Your G\$ is safe in your wallet/)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(/Your G\$ is safe/)).not.toBeInTheDocument());
     // Back to the normal button (it still needs bank details)
     expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
   });
@@ -42,7 +42,7 @@ describe('Phone cash out when the naira price is missing', () => {
   it('says cash out is paused, shows no naira amount, and blocks Review', () => {
     const retry = vi.fn();
     render(<MobileCashOut balanceG={50000} ngnPerUsdt={null} payoutPaused onRetryPrice={retry} onClose={() => {}} onReview={() => {}} />);
-    expect(screen.getByText(/Your G\$ is safe in your wallet/)).toHaveAttribute('role', 'alert');
+    expect(screen.getByText(/Your G\$ is safe/)).toHaveAttribute('role', 'alert');
     expect(screen.getByText('₦—')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cash out is paused for now' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));

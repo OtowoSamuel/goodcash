@@ -60,7 +60,7 @@ describe('ClaimCard', () => {
     const d = deps({ needsClaimGas: vi.fn(async () => true), askClaimGas: vi.fn(async () => 'refused' as const) });
     render(<ClaimCard wallet={W} verified="verified" onVerify={() => undefined} onAddCelo={onAddCelo} deps={d} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Claim' }));
-    expect(await screen.findByText(/needs a little CELO/)).toBeInTheDocument();
+    expect(await screen.findByText(/need a little CELO to claim/)).toBeInTheDocument();
     expect(d.sendClaim).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Add a little CELO' }));
     expect(onAddCelo).toHaveBeenCalled();

@@ -436,7 +436,7 @@ export async function sendVote(wallet: string, totals: VoteTotals, gas: bigint, 
 export function friendlyVoteError(err: unknown): string {
   const e = err as { name?: string; message?: string; shortMessage?: string; code?: number; cause?: { code?: number; name?: string } } | null;
   const raw = `${e?.name ?? ''} ${e?.cause?.name ?? ''} ${e?.shortMessage ?? ''} ${e?.message ?? ''}`;
-  if (e?.message === 'WRONG_ACCOUNT') return 'Your wallet is using a different account. Switch it back to the account shown in GoodCash, then try again.';
+  if (e?.message === 'WRONG_ACCOUNT') return 'Your wallet has a different account open. Switch to the one GoodCash shows.';
   if (e?.message === 'COUNCIL_CHANGED') return 'Voting is paused while we check a change to the voting contract. Nothing was sent.';
   if (e?.message === 'NO_WALLET') return 'Your wallet is not connected. Reconnect it, then try again.';
   if (e?.code === 4001 || e?.cause?.code === 4001 || /user rejected|user denied|rejected the request|cancel/i.test(raw)) return 'You cancelled in your wallet. Nothing was sent. Tap to try again.';

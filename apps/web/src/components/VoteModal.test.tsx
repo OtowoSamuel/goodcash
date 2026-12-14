@@ -135,7 +135,7 @@ describe('VoteModal', () => {
     m.confirmVote.mockResolvedValue({ status: 'done', ballot: ballot({ mine: 10, available: 0, allocated: 10 }) });
     open();
     const btn = await voteButton();
-    await waitFor(() => expect(screen.getByText(/GoodCash sends you this fee for free/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/we send this fee free/)).toBeInTheDocument());
     expect(btn).toBeEnabled();
     expect(screen.queryByRole('button', { name: /get the network fee/i })).not.toBeInTheDocument();
     fireEvent.click(btn);
@@ -151,7 +151,7 @@ describe('VoteModal', () => {
     const addCelo = vi.fn();
     open({ onAddCelo: addCelo });
     const btn = await voteButton();
-    await waitFor(() => expect(screen.getByText(/GoodCash sends you this fee for free/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/we send this fee free/)).toBeInTheDocument());
     fireEvent.click(btn);
     expect(await screen.findByText(/already sent you the network fee once/)).toBeInTheDocument();
     expect(m.sendVote).not.toHaveBeenCalled();

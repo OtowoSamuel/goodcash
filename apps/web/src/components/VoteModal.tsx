@@ -439,7 +439,7 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
                 ) : (
                   <>
                     You need about <b>{celoText(fee.needCelo)} CELO</b> and have {celoText(fee.haveCelo)}.{' '}
-                    {!feeGiftGone && <>When you tap Vote, GoodCash sends you this fee for free (once). Your wallet will ask you to approve a free message first.</>}
+                    {!feeGiftGone && <>Tap Vote and we send this fee free (once). Approve a free message first.</>}
                     {feeGiftGone && onAddCelo && (
                       <button type="button" className="gc-btn gc-btn--white gc-hit" style={{ height: 42, width: '100%', marginTop: 8 }} onClick={onAddCelo}>
                         Add CELO with naira

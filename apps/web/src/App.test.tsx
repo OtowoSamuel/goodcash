@@ -543,7 +543,7 @@ describe('Swap succeeded but order creation failed — retry payout flow', () =>
 
     // User sees the error message indicating swap was confirmed but payout failed
     expect(
-      await screen.findByText(/Your G\$ was converted, but we couldn't set up your payout yet/i)
+      await screen.findByText(/Your bank wasn't paid yet\. Your money is safe/i)
     ).toBeInTheDocument();
 
     // User sees "Retry payout (swap already confirmed)" button

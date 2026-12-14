@@ -27,7 +27,7 @@ describe('back from GoodDollar', () => {
     const s = setup(['not_verified', 'not_verified', 'verified']);
     await flush();
     expect(s.recheck).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(/checking with GoodDollar/i)).toBeInTheDocument();
+    expect(screen.getByText(/Checking your face check with GoodDollar/i)).toBeInTheDocument();
     await tick(9_999);
     expect(s.recheck).toHaveBeenCalledTimes(1);
     await tick(1);

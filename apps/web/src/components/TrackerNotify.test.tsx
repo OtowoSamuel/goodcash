@@ -70,7 +70,7 @@ describe('honest timing while the payout is slow', () => {
       expect(screen.queryByText(/taking longer than usual|not received after/i)).not.toBeInTheDocument();
       act(() => { vi.advanceTimersByTime(6 * 60_000); });
       expect(screen.getByText(/not received after 15 minutes/i)).toBeInTheDocument();
-      expect(screen.getByText(/your payment is safe/i)).toBeInTheDocument();
+      expect(screen.getByText(/We have your payment/i)).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
@@ -79,7 +79,7 @@ describe('honest timing while the payout is slow', () => {
   it('says plainly where the payout is, with the usual time, and offers the email option after the details', () => {
     render(<CashOutTracker {...props} depositSent initialOrder={order('fulfilling') as never} />);
     expect(screen.getByText(/^Usually a few minutes/i)).toBeInTheDocument();
-    expect(screen.getByText(/a few minutes, sometimes up to 20/i)).toBeInTheDocument();
+    expect(screen.getByText(/Banks can take up to 20 minutes/i)).toBeInTheDocument();
     const email = screen.getByLabelText(/email me when it's sent/i);
     // as on the approved board: the details card, then the email card
     expect(screen.getByText('Details').compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

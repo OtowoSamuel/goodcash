@@ -40,7 +40,7 @@ describe('Add G$ / Add CELO choice', () => {
     fireEvent.click(screen.getByRole('button', { name: /CELO \(for fees\)/ }));
     expect(await screen.findByText(/10\.10 CELO/)).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: /add celo/i })).toBeInTheDocument();
-    expect(screen.getByText(/pays the small network fee/i)).toBeInTheDocument();
+    expect(screen.getByText(/A little lasts a long time/)).toBeInTheDocument();
     expect(urls.some((u) => u.includes('asset=celo'))).toBe(true);
     // the step bar names what they are getting
     expect(screen.getByText('Get CELO')).toBeInTheDocument();

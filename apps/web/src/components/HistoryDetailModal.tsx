@@ -54,7 +54,7 @@ function describe(live: OffRampStatus | null, stage: Stage): { title: string; te
     return { title: 'Paid', text: 'Your naira has been sent to your bank account.', tone: 'mint' };
   }
   if (live === 'deposited' || live === 'pending' || live === 'fulfilling') {
-    return { title: 'Processing', text: 'We have your payment and your bank is being paid now. This usually takes a few minutes.', tone: 'yellow' };
+    return { title: 'Processing', text: 'Your bank is being paid now. Usually a few minutes.', tone: 'yellow' };
   }
   if (live === 'initiated') {
     return { title: 'Waiting for payment', text: 'Your payment has not been confirmed yet. Open Cash out to finish it.', tone: 'yellow' };
@@ -83,7 +83,7 @@ function describeOnramp(
   if (stage === 'waiting') {
     return { title: 'Waiting for your transfer', text: `We have not seen your bank transfer yet. Open Add ${what} to see the bank details again.`, tone: 'yellow' };
   }
-  return { title: 'Processing', text: `We have your naira and your ${what} is being added to your wallet. This usually takes a few minutes.`, tone: 'yellow' };
+  return { title: 'Processing', text: `We have your naira. Your ${what} arrives in a few minutes.`, tone: 'yellow' };
 }
 
 const Dot: React.FC<{ state: 'done' | 'current' | 'wait'; label: string; sub: string }> = ({ state, label, sub }) => (

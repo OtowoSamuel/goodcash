@@ -160,9 +160,9 @@ export function nextClaimTime(at: number, now = Date.now()): string {
 export function friendlyClaimError(err: unknown): string {
   const e = err as { name?: string; message?: string; shortMessage?: string; code?: number; cause?: { code?: number; name?: string } } | null;
   const raw = `${e?.name ?? ''} ${e?.cause?.name ?? ''} ${e?.shortMessage ?? ''} ${e?.message ?? ''}`;
-  if (e?.message === 'WRONG_ACCOUNT') return 'Your wallet is using a different account. Switch it back to the account shown in GoodCash, then try again.';
+  if (e?.message === 'WRONG_ACCOUNT') return 'Your wallet has a different account open. Switch to the one GoodCash shows.';
   if (e?.message === 'NO_WALLET') return 'Your wallet is not connected. Reconnect it, then try again.';
-  if (e?.message === 'NO_GAS') return 'Your wallet needs a little CELO to claim, and we could not get it for you right now. Add a little CELO, or try again later.';
+  if (e?.message === 'NO_GAS') return "You need a little CELO to claim, and we couldn't send it now. Add CELO or try later.";
   if (e?.code === 4001 || e?.cause?.code === 4001 || /user rejected|user denied|rejected the request|cancel/i.test(raw)) return 'You cancelled in your wallet. Nothing was sent. Tap Claim to try again.';
   if (/insufficient funds|not enough/i.test(raw)) return 'Your wallet needs a little CELO to claim. Add a little CELO, then try again.';
   return 'The claim did not go through. Nothing was taken. Please try again.';

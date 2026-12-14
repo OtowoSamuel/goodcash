@@ -202,9 +202,9 @@ describe('network fee check', () => {
     expect(empty.feeCelo).toBeCloseTo(0.2424, 3);
     expect(empty.needCelo).toBeCloseTo(0.49995, 4);
     const msg = friendlySwapError(new NetworkFeeError(empty));
-    expect(msg).toMatch(/Top up first/);
-    expect(msg).toMatch(/you have 0 CELO/);
-    expect(msg).toMatch(/not G\$/);
+    expect(msg).toMatch(/^You need 0\.\d+ CELO for the network fee and have 0\./);
+    expect(msg).toMatch(/Add 0\.\d+ CELO/);
+    expect(msg).not.toMatch(/about/);
     expect(msg).not.toMatch(/revert|0x|error|swap failed/i);
   });
 
@@ -219,7 +219,7 @@ describe('network fee check', () => {
     const { getNetworkFeeInfo, networkFeeMessage, friendlySwapError } = await import('./router');
     const info = (await getNetworkFeeInfo(W, 'three-step', client(0n)))!;
     expect(networkFeeMessage(info, 1385)).toMatch(/\(₦\d+\)/);
-    expect(friendlySwapError(new Error('insufficient funds for gas * price + value'))).toMatch(/Top up a little CELO/);
+    expect(friendlySwapError(new Error('insufficient funds for gas * price + value'))).toMatch(/Not enough CELO for the network fee/);
   });
 });
 

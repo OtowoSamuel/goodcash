@@ -280,7 +280,7 @@ export const translations: Record<Language, Partial<Translations>> = {
     maxButton: 'MAX',
     reviewCashOut: 'Review cash out',
     rateUnavailableTryAgain: "We couldn't get today's price. Please try again in a moment.",
-    payoutPricePaused: "Cash out is paused for now. Our bank partner can't give today's naira price, so nothing can be sent. Your G$ is safe in your wallet. We'll keep checking.",
+    payoutPricePaused: "Cash out is paused until we get today's naira price. Your G$ is safe.",
     tryAgain: 'Try again',
     estimateFinalAmountNote: 'The exact amount is fixed when your order is created.',
     stepReview: 'Review',

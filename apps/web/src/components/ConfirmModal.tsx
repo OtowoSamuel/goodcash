@@ -169,7 +169,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
         </div>
 
         {freeFee && (
-          <div className="gc-note gc-note--week">No CELO for the network fee? GoodCash pays it this week. Sign once in your wallet, it is free.</div>
+          <div className="gc-note gc-note--week">We pay your network fee this week. Sign once in your wallet, free.</div>
         )}
         {feeShort && !freeFee && !hasConfirmedSwap && (
           <div className="gc-note" style={{ background: '#fff1bf' }} role="alert">

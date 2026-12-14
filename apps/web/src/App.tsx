@@ -308,12 +308,12 @@ export function App({
     ? walletStep.kind === 'approve'
       ? 'Allow GoodCash to use your G$ for this cash out.'
       : walletStep.kind === 'swap' && walletStep.total === 1
-      ? 'One confirmation does it all. Your naira is then on its way to your bank.'
+      ? 'Confirm once and your naira is on its way.'
       : walletStep.kind === 'swap'
       ? 'Confirm the cash out. Your G$ is converted to dollars in your wallet.'
       : walletStep.kind === 'order'
       ? 'Nothing to confirm yet. This only takes a moment.'
-      : 'Send the payment. After this, your naira is on its way to your bank.'
+      : 'Send the payment. Then your naira is on its way.'
     : null;
   const [walletMessage, setWalletMessage] = useState<string | null>(null);
   const [okNotice, setOkNotice] = useState<string | null>(null);
@@ -921,11 +921,11 @@ export function App({
       if (LIVE_QUOTES) {
         quote = await getLiveNetQuote(gToWei(amountG));
         if (Number(quote.usdtOut) / 1e6 < MIN_NET_USDT_REQUIRED) {
-          throw new Error(`Minimum cash out is ${getMinimumCashOutG().toLocaleString()} G$. Your amount is a little below it.`);
+          throw new Error(`Minimum cash out is ${getMinimumCashOutG().toLocaleString()} G$.`);
         }
       }
       if (await isOneTapRouterPaused()) {
-        throw new Error('Cash out is paused right now. Nothing was sent. Please try again later.');
+        throw new Error('Cash out is paused. Nothing was sent. Try again later.');
       }
       const minOut = computeOneTapMinOut(quote);
       order = await createOneTapOrder({
@@ -1021,12 +1021,12 @@ export function App({
         paused = await isOneTapRouterPaused();
       } catch {
         // If we cannot tell, send nothing: a guess could ask for a transaction that fails and costs the network fee
-        setSwapError("We can't check cash out right now. Nothing was sent. Please try again in a moment.");
+        setSwapError("Can't check cash out now. Nothing was sent. Try again soon.");
         return;
       }
       const flow = chooseCashOutFlow(true, paused);
       if (flow === 'one-tap') return handleConfirmOneTap();
-      setSwapError('Cash out is paused right now. Nothing was sent. Please try again later.');
+      setSwapError('Cash out is paused. Nothing was sent. Try again later.');
       return;
     }
     const refundAddress = walletAddress;
@@ -1047,7 +1047,7 @@ export function App({
       if (LIVE_QUOTES) {
         quote = await getLiveNetQuote(gToWei(amountG));
         if (Number(quote.usdtOut) / 1e6 < MIN_NET_USDT_REQUIRED) {
-          throw new Error(`Minimum cash out is ${getMinimumCashOutG().toLocaleString()} G$. Your amount is a little below it.`);
+          throw new Error(`Minimum cash out is ${getMinimumCashOutG().toLocaleString()} G$.`);
         }
       }
       const swapResult = await executeRouterSwap({
@@ -1086,7 +1086,7 @@ export function App({
         });
       } catch (orderErr: unknown) {
         setPendingSwapResult({ txHash: realTxHash, usdtReceived: realUsdtReceived, amountG });
-        setSwapError(`Your G$ was converted, but we couldn't set up your payout yet. Your money is safe. Tap \"Try the payout again\" in a moment.`);
+        setSwapError("Your bank wasn't paid yet. Your money is safe. Tap Try the payout again.");
         setConfirmStage(null);
         return;
       }
@@ -1253,7 +1253,7 @@ export function App({
       setConfirmStage(null);
       setPendingQuote(null);
     } catch (retryErr: unknown) {
-      setSwapError(`We still couldn't set up your payout. Your funds are safe. Please try again in a moment.`);
+      setSwapError("Payout still didn't start. Your money is safe. Try again soon.");
     }
   };
 
@@ -1295,7 +1295,7 @@ export function App({
         }
       },
       (chainId) => {
-        if (chainId !== 42220) setWalletMessage("Your wallet isn't on the Celo network. We'll switch it for you when you cash out.");
+        if (chainId !== 42220) setWalletMessage("We'll switch your wallet to Celo when you cash out.");
       }
     );
   }, [walletAddress, isDemoMode]);
@@ -1594,7 +1594,7 @@ export function App({
       // Stay on the cash out tab to show the tracker, and pay the partner automatically
       await autoPayDeposit(order, recoveredUsdt);
     } catch (retryErr: unknown) {
-      setSwapError(`We still couldn't set up your payout. Your funds are safe. Please try again in a moment.`);
+      setSwapError("Payout still didn't start. Your money is safe. Try again soon.");
     }
   };
 
@@ -1756,7 +1756,7 @@ export function App({
             <div className="font-mono break-all select-all" style={{ fontSize: 12, marginTop: 4 }}>{walletAddress}</div>
           </div>
           <p className="gc-sm" style={{ margin: 0 }}>
-            Disconnecting only signs GoodCash out of this wallet on this device. Your money stays in your wallet.
+            This only signs you out here. Your money stays in your wallet.
           </p>
         </Modal>
       )}
@@ -1769,7 +1769,7 @@ export function App({
               {activeProviderKind() === 'magic'
                 ? 'Your email wallet confirms this for you. This page carries on by itself.'
                 : phoneWallet
-                ? `Tap the button, confirm in ${walletName}, then come back to this page. It carries on by itself.`
+                ? `Tap the button, confirm in ${walletName}, then come back here.`
                 : `Confirm in your wallet. This page carries on by itself.`}
             </p>
           )}
@@ -2024,7 +2024,7 @@ export function App({
               </div>
               <div className="gc-card gc-cash__safe">
                 <Icon name="shield" size={22} />
-                <span>Your G$ stays in your wallet until you confirm. Nothing moves before that.</span>
+                <span>Nothing moves until you confirm.</span>
               </div>
             </>
           )}
@@ -2167,7 +2167,7 @@ export function App({
                 const amountWei = gToWei(amountG);
                 quote = LIVE_QUOTES ? await getLiveNetQuote(amountWei) : getNetQuote({ amountIn: amountWei });
                 if (LIVE_QUOTES && Number(quote.usdtOut) / 1e6 < MIN_NET_USDT_REQUIRED) {
-                  setWalletMessage(`Minimum cash out is ${getMinimumCashOutG().toLocaleString()} G$. Your amount is a little below it.`);
+                  setWalletMessage(`Minimum cash out is ${getMinimumCashOutG().toLocaleString()} G$.`);
                   return;
                 }
               } catch {

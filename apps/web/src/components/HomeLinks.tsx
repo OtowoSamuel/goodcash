@@ -64,7 +64,7 @@ export const HomeLinks: React.FC<{
       {part === 'deskLearn' && (
         <section className="gc-dlearn" aria-labelledby="gc-dlearn-title">
           <h2 id="gc-dlearn-title" className="gc-dlearn__title">Learn about GoodCash</h2>
-          <p className="gc-dlearn__sub">How it works, what it costs, and how to keep your money safe</p>
+          <p className="gc-dlearn__sub">How it works, fees and safety</p>
           <div className="gc-tiles" role="group" aria-label="More about GoodCash">
             {items.map(([k, text]) => (
               <button key={k} type="button" className="gc-tile gc-hit" onClick={() => setOpen(k)}>

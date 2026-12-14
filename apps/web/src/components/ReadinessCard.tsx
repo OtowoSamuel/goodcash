@@ -121,8 +121,8 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
   const statusKind = needsCelo ? 'warn' : minimumReached ? 'ok' : 'wait';
   const freeFee = needsCelo && !!onFreeFee;
   const celoText = freeFee
-    ? 'Almost there. No CELO for the network fee? GoodCash pays it for your cash out.'
-    : `Almost there. You need a small CELO fee${feeNaira ? ` (₦${feeNaira.toLocaleString('en-US')} at today's rate)` : ''}.`;
+    ? 'Almost there. We pay your network fee.'
+    : `Almost there. Add a little CELO${feeNaira ? ` (₦${feeNaira.toLocaleString('en-US')})` : ''} for the fee.`;
   const statusText = needsCelo
     ? celoText
     : minimumReached
@@ -294,7 +294,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
           <span className={`gc-status__dot gc-status__dot--${statusKind}`} aria-hidden="true" />
           <span>{statusText}</span>
         </div>
-        {needsCelo && !freeFee && <div className="gc-help gc-dbal__help">Smallest top-up is ₦1,000. What's left stays in your wallet for next time.</div>}
+        {needsCelo && !freeFee && <div className="gc-help gc-dbal__help">Smallest top-up is ₦1,000. The rest stays in your wallet.</div>}
         <div className="gc-dbal__actions">
           {freeFee ? (
             <button type="button" onClick={onFreeFee} className="gc-btn gc-hit gc-dbal__main">
@@ -387,7 +387,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
             Add CELO to cash out
           </button>
           {/* Desktop only: on phones this detail waits for the next screen, to keep Home calm */}
-          <div className="gc-help gc-only-desk">Smallest top-up is ₦1,000. What's left stays in your wallet for next time.</div>
+          <div className="gc-help gc-only-desk">Smallest top-up is ₦1,000. The rest stays in your wallet.</div>
         </>
       ) : minimumReached ? (
         <button type="button" onClick={onCashOutClick} className="gc-btn gc-hit w-full">

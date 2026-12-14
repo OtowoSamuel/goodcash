@@ -38,7 +38,7 @@ describe('VerifyGate', () => {
     const onClose = vi.fn();
     render(<VerifyGate wallet={W} intent="cashout" onClose={onClose} onRecheck={async () => 'not_verified'} />);
     fireEvent.click(screen.getByRole('button', { name: /^I've verified$/i }));
-    expect(await screen.findByText(/does not show this wallet as verified yet/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Not verified yet/i)).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -46,12 +46,12 @@ describe('VerifyGate', () => {
     render(<VerifyGate wallet={W} intent="cashout" onClose={() => undefined} onRecheck={async () => 'unknown'} />);
     fireEvent.click(screen.getByRole('button', { name: /^I've verified$/i }));
     expect(await screen.findByText(/could not check right now/i)).toBeInTheDocument();
-    expect(screen.queryByText(/does not show this wallet as verified/i)).toBeNull();
+    expect(screen.queryByText(/Not verified yet/i)).toBeNull();
   });
   it('asks a person whose first 3-day check ran out to verify once more', () => {
     render(<VerifyGate wallet={'0x' + '1'.repeat(40)} intent="cashout" again onClose={() => {}} onRecheck={async () => 'not_verified'} start={async () => {}} />);
     expect(screen.getByText('Verify once more')).toBeTruthy();
-    expect(screen.getByText(/first check only lasts 3 days/)).toBeTruthy();
+    expect(screen.getByText(/one more face check/)).toBeTruthy();
     expect(screen.queryByText(/only needs to be done once/)).toBeNull();
   });
 });

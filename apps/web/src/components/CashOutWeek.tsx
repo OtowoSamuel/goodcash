@@ -2,20 +2,22 @@ import React, { useEffect, useState } from 'react';
 import { Modal } from './Modal';
 import { Icon } from './Icon';
 import { askCashOutFee, fetchBonus, type BonusState, type CashOutFeeOutcome } from '../lib/cashOutWeek';
+import { reportIssue } from '../lib/diag';
 
 type Phase = 'ask' | 'signing' | 'sending' | 'done' | 'problem';
 
-const PROBLEM: Partial<Record<CashOutFeeOutcome | 'cancel' | 'slow', string>> = {
-  already: 'GoodCash has already sent you the network fee once. Add a little CELO to cash out.',
-  not_verified: 'The free network fee is for GoodDollar-verified people. Verify once with GoodDollar, or add a little CELO.',
-  low_balance: 'Your G$ does not cover the cash out minimum yet, so the free network fee is not available.',
+const PROBLEM: Partial<Record<CashOutFeeOutcome | 'cancel' | 'slow' | 'not_connected', string>> = {
+  already: "You've had your free fee. Add a little CELO to cash out.",
+  not_verified: 'The free fee is for verified people. Verify with GoodDollar, or add CELO.',
+  low_balance: 'You need the cash out minimum in G$ first.',
   ended: 'Cash Out Week has ended. Add a little CELO to cash out.',
   off: 'The free network fee is not available right now. Add a little CELO to cash out.',
-  empty: 'GoodCash has given all the free network fees it can for today. Please try again tomorrow, or add a little CELO.',
+  empty: "Today's free fees are used up. Try tomorrow, or add CELO.",
   busy: 'GoodCash is sending another network fee. Please try again in a moment.',
-  cancel: 'You cancelled in your wallet. Nothing was sent. Tap Get the network fee to try again.',
-  slow: 'The network fee is on its way but is taking longer than usual. Please wait a minute, then try Cash out again.',
-  error: 'Something went wrong. Nothing was taken from you. Please try again.',
+  cancel: 'You cancelled. Tap Get the network fee to try again.',
+  slow: 'Your fee is on its way. Wait a minute, then tap Cash out.',
+  error: "That didn't work. Nothing was taken. Try again.",
+  not_connected: "Your wallet isn't connected. Sign out and sign in again.",
 };
 
 export interface FreeFeeDeps {
@@ -52,7 +54,18 @@ export const FreeFeeModal: React.FC<{ wallet: string; deps: FreeFeeDeps; onCashO
     } catch (e) {
       const err = e as { code?: number; message?: string; cause?: { code?: number } } | null;
       const cancelled = err?.code === 4001 || err?.cause?.code === 4001 || /user rejected|user denied|rejected the request|cancel/i.test(err?.message ?? '');
-      setProblem((cancelled ? PROBLEM.cancel : PROBLEM.error) ?? null);
+      // Before the request reaches GoodCash: say what to do, and log it (the server never sees these)
+      if (!cancelled) reportIssue('free_fee_failed', e);
+      const short = `${wallet.slice(0, 6)}…${wallet.slice(-4)}`;
+      setProblem(
+        cancelled
+          ? PROBLEM.cancel ?? null
+          : err?.message === 'WRONG_ACCOUNT'
+            ? `Your wallet has a different account open. Switch to ${short}.`
+            : err?.message === 'NO_WALLET'
+              ? PROBLEM.not_connected ?? null
+              : PROBLEM.error ?? null,
+      );
       setPhase('problem');
     }
   };
@@ -72,7 +85,7 @@ export const FreeFeeModal: React.FC<{ wallet: string; deps: FreeFeeDeps; onCashO
       <Modal label="Your network fee is in" title="Your network fee is in" onClose={onClose} size="sm" z={70}
         icon={<span className="gc-week__ic gc-week__ic--ok"><Icon name="check" size={26} /></span>}
         footer={<button type="button" className="gc-btn gc-hit w-full" onClick={onCashOut}>{continueLabel}</button>}>
-        <p className="gc-week__p">GoodCash sent the CELO to your wallet. You are ready to cash out.</p>
+        <p className="gc-week__p">CELO sent. You're ready to cash out.</p>
       </Modal>
     );
   }
@@ -90,21 +103,21 @@ export const FreeFeeModal: React.FC<{ wallet: string; deps: FreeFeeDeps; onCashO
           )}
         </div>
       }>
-      <p className="gc-week__p">Your wallet has no CELO for the network fee. This week GoodCash sends it to you for free, so you can cash out.</p>
+      <p className="gc-week__p">You need a little CELO for the network fee. This week we send it free.</p>
       <div className="gc-week__rows">
         <div><span>Network fee</span><b>Free</b></div>
         <div><span>What you do</span><b>Sign once in your wallet</b></div>
         <div><span>Signing costs</span><b>Nothing</b></div>
       </div>
       {problem && <div className="gc-week__problem" role="alert">{problem}</div>}
-      <p className="gc-week__fine">For GoodDollar-verified people, once per person.</p>
+      <p className="gc-week__fine">Verified people only, once each.</p>
     </Modal>
   );
 };
 
 const BONUS_TEXT: Record<Exclude<BonusState, 'none'>, { title: string; sub: string; tag?: { text: string; kind: 'go' | 'wait' | 'paid' } }> = {
-  offer: { title: '₦300 bonus on your first cash out', sub: 'Before 15 Dec. Once per verified person, paid in G$ after your naira lands.' },
-  pending: { title: 'Your ₦300 bonus is on its way', sub: 'It lands in your wallet as G$ shortly after your naira.', tag: { text: 'Processing', kind: 'wait' } },
+  offer: { title: '₦300 bonus on your first cash out', sub: 'Until 15 Dec, one per person. Paid in G$.' },
+  pending: { title: 'Your ₦300 bonus is on its way', sub: 'Paid in G$ soon after your naira.', tag: { text: 'Processing', kind: 'wait' } },
   paid: { title: 'Your ₦300 bonus is in your wallet', sub: 'Thank you for cashing out with GoodCash.', tag: { text: 'Paid', kind: 'paid' } },
 };
 

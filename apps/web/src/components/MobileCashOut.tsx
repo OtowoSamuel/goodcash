@@ -217,7 +217,7 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
         </div>
         {payoutPaused ? (
           <div className="gc-sm mt-1" role="alert" style={{ padding: '10px 12px', borderRadius: 10, background: '#fff1bf', color: '#6b4e00' }}>
-            Cash out is paused for now. Our bank partner can't give today's naira price, so nothing can be sent. Your G$ is safe in your wallet. We'll keep checking.{' '}
+            Cash out is paused until we get today's naira price. Your G$ is safe.{' '}
             {onRetryPrice && (
               <button type="button" className="gc-hit" onClick={onRetryPrice} style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', fontWeight: 700, color: '#5b39a9', textDecoration: 'underline', cursor: 'pointer' }}>
                 Try again

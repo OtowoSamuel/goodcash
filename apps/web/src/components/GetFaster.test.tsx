@@ -26,7 +26,7 @@ describe('Get G$ faster', () => {
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toMatch(/\/campaigns\/tap$/);
     expect(JSON.parse(String(init.body))).toEqual({ id: 'goodbuild-streak', wallet: W });
-    expect(screen.getByText(/You can always cash out without them/)).toBeInTheDocument();
+    expect(screen.getByText(/You never need them to cash out/)).toBeInTheDocument();
   });
 
   it('also shows to people who already have enough, without a countdown', () => {
