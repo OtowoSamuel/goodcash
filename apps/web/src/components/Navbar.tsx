@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import type { Language } from '../lib/i18n';
 import { getTranslations } from '../lib/i18n';
 import { ROUTER_ADDRESS, BLOCKSCOUT_URL } from './SafetyBanner';
+import { CopyButton } from './CopyButton';
 
 export interface NavbarProps {
   currentTab: 'home' | 'cashout' | 'history' | 'offramp';
@@ -117,11 +118,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="gc-lab" style={{ color: '#666', marginBottom: '4px' }}>
                   {t.connectedWallet}
                 </div>
-                <div
-                  className="gc-inter"
-                  style={{ fontSize: '11px', wordBreak: 'break-all', marginBottom: '10px' }}
-                >
-                  {walletAddress}
+                <div className="gc-copyrow" style={{ marginBottom: '10px' }}>
+                  <span id="nav-wallet-addr" className="gc-copyrow__addr" style={{ fontSize: '11px' }}>{walletAddress}</span>
+                  <CopyButton text={walletAddress} selectTarget={() => document.getElementById('nav-wallet-addr')} />
                 </div>
                 <a
                   href={`https://celo.blockscout.com/address/${walletAddress}`}
@@ -213,11 +212,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="gc-lab" style={{ color: '#666', marginBottom: '4px' }}>
                   {t.connectedWallet}
                 </div>
-                <div
-                  className="gc-inter"
-                  style={{ fontSize: '11px', wordBreak: 'break-all', marginBottom: '8px' }}
-                >
-                  {walletAddress}
+                <div className="gc-copyrow" style={{ marginBottom: '8px' }}>
+                  <span id="nav-wallet-addr-2" className="gc-copyrow__addr" style={{ fontSize: '11px' }}>{walletAddress}</span>
+                  <CopyButton text={walletAddress} selectTarget={() => document.getElementById('nav-wallet-addr-2')} />
                 </div>
                 <button
                   type="button"

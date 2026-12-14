@@ -16,6 +16,7 @@ import { getWalletLink, openWalletApp } from './lib/walletLink';
 import React, { useState, useEffect, useRef } from 'react';
 import { Navbar } from './components/Navbar';
 import { SendModal } from './components/SendModal';
+import { CopyButton } from './components/CopyButton';
 import { ReadinessCard } from './components/ReadinessCard';
 import { StatusStrip, pickNotice, type StatusNotice } from './components/StatusStrip';
 import { HomeLinks } from './components/HomeLinks';
@@ -1756,7 +1757,10 @@ export function App({
         >
           <div className="gc-card">
             <div className="gc-lab">Connected</div>
-            <div className="font-mono break-all select-all" style={{ fontSize: 12, marginTop: 4 }}>{walletAddress}</div>
+            <div className="gc-copyrow" style={{ marginTop: 4 }}>
+              <span id="wallet-sheet-addr" className="gc-copyrow__addr select-all">{walletAddress}</span>
+              <CopyButton text={walletAddress} selectTarget={() => document.getElementById('wallet-sheet-addr')} />
+            </div>
           </div>
           {activeProviderKind() === 'magic' && (
             <button

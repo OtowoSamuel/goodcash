@@ -2322,7 +2322,8 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-trk__ok { width: 72px; height: 72px; border-radius: 999px; background: #d9f9e8; color: #0b6b3f; display: flex; align-items: center; justify-content: center; }
 .gc .gc-trk__paidlab { margin-top: 6px; font-size: 16px; font-weight: 600; color: var(--gc-muted, #5c5670); }
 .gc .gc-trk__paidamt { font-size: 48px; font-weight: 700; line-height: 1.05; letter-spacing: -0.03em; color: var(--gc-ink); }
-.gc .gc-trk__acts { display: flex; gap: 28px; padding: 14px 0 6px; }
+.gc .gc-trk__acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-items: center; gap: 8px; width: 100%; max-width: 420px; padding: 14px 0 6px; }
+.gc .gc-trk__act { text-align: center; }
 .gc .gc-trk__act { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--gc-ink); font: 600 13px Manrope, sans-serif; text-decoration: none; cursor: pointer; }
 .gc .gc-trk__acticon { width: 52px; height: 52px; border-radius: 999px; border: 1px solid #ebe8fe; background: #fff; color: var(--gc-pu, #7145d2); display: flex; align-items: center; justify-content: center; }
 .gc .gc-trk__done { width: 100%; max-width: 360px; height: 48px; margin-top: 4px; }
@@ -2542,3 +2543,9 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-send__tick { width: 64px; height: 64px; border-radius: 999px; background: #d9f9e8; color: #0b6b3f; display: grid; place-items: center; }
 .gc .gc-send__big { font-size: 22px; font-weight: 800; }
 .gc .gc-send__link { color: var(--gc-pu-text); font-weight: 800; font-size: 14.5px; display: inline-flex; align-items: center; gap: 4px; }
+
+/* Copy the wallet address (wallet sheet and desktop wallet menu) */
+.gc .gc-copyrow { display: flex; align-items: center; gap: 10px; }
+.gc .gc-copyrow__addr { flex: 1; min-width: 0; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; word-break: break-all; }
+.gc .gc-copybtn { flex: none; border: 0; background: #ede6ff; color: var(--gc-pu-text); font: inherit; font-size: 13px; font-weight: 800; border-radius: 999px; padding: 7px 13px; cursor: pointer; }
+.gc .gc-copybtn--done { background: #d9f9e8; color: #0b6b3f; }
