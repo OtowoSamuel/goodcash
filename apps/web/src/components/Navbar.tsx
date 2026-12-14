@@ -10,6 +10,8 @@ export interface NavbarProps {
   walletAddress: string | null;
   onConnectWallet: () => void;
   onDisconnectWallet: () => void;
+  /** Send G$ to another wallet (email wallets only); left out hides the menu item */
+  onSend?: () => void;
   language: Language;
   isDemoMode?: boolean;
 }
@@ -20,6 +22,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   walletAddress,
   onConnectWallet,
   onDisconnectWallet,
+  onSend,
   language,
   isDemoMode = false,
 }) => {
@@ -129,6 +132,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   View on Blockscout ↗
                 </a>
+                {onSend && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSend();
+                      setWalletMenuOpen(false);
+                    }}
+                    className="gc-btn gc-btn--white gc-hit"
+                    style={{ height: '36px', fontSize: '13px', marginBottom: '8px' }}
+                  >
+                    Send to another wallet
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {

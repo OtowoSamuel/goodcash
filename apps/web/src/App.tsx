@@ -15,6 +15,7 @@ import { takeVerifyReturn, type PendingVerify, type VerifyIntent } from './lib/g
 import { getWalletLink, openWalletApp } from './lib/walletLink';
 import React, { useState, useEffect, useRef } from 'react';
 import { Navbar } from './components/Navbar';
+import { SendModal } from './components/SendModal';
 import { ReadinessCard } from './components/ReadinessCard';
 import { StatusStrip, pickNotice, type StatusNotice } from './components/StatusStrip';
 import { HomeLinks } from './components/HomeLinks';
@@ -834,6 +835,8 @@ export function App({
   }, [addPhase]);
 
   const [walletSheetOpen, setWalletSheetOpen] = useState(false);
+  // Send G$ to another wallet: only email wallets, which have no wallet app of their own to send from
+  const [sendOpen, setSendOpen] = useState(false);
   const handleDisconnectWallet = () => {
     // Sign out of Magic (closes a Magic email wallet or a connected wallet); a browser wallet is also asked to forget this site
     void disconnectMagic();
@@ -1755,10 +1758,33 @@ export function App({
             <div className="gc-lab">Connected</div>
             <div className="font-mono break-all select-all" style={{ fontSize: 12, marginTop: 4 }}>{walletAddress}</div>
           </div>
+          {activeProviderKind() === 'magic' && (
+            <button
+              type="button"
+              className="gc-btn gc-btn--white gc-hit"
+              onClick={() => {
+                setWalletSheetOpen(false);
+                setSendOpen(true);
+              }}
+            >
+              Send to another wallet
+            </button>
+          )}
           <p className="gc-sm" style={{ margin: 0 }}>
             This only signs you out here. Your money stays in your wallet.
           </p>
         </Modal>
+      )}
+      {sendOpen && walletAddress && (
+        <SendModal
+          wallet={walletAddress}
+          balanceG={balanceG}
+          ngnPerUsd={liveNgnRate}
+          celoUsd={networkFee?.celoUsd ?? null}
+          onClose={() => setSendOpen(false)}
+          onAddCelo={ADDG_ENABLED ? () => { setSendOpen(false); handleAddClick('celo'); } : undefined}
+          onSent={() => void fetchGBalance(walletAddress).then((b) => setBalanceG(Math.floor(b * 100) / 100)).catch(() => undefined)}
+        />
       )}
 
       {walletStep && walletStepTitle && (
@@ -1856,6 +1882,7 @@ export function App({
         walletAddress={walletAddress}
         onConnectWallet={handleConnectWallet}
         onDisconnectWallet={handleDisconnectWallet}
+        onSend={walletAddress && activeProviderKind() === 'magic' ? () => setSendOpen(true) : undefined}
         language={language}
         isDemoMode={isDemoMode}
       />
