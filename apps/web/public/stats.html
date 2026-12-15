@@ -76,9 +76,35 @@ td.n,th.n{text-align:right}
   .item{grid-template-columns:1fr auto;gap:2px 12px}
   .item a{grid-column:1/-1;min-height:32px}
 }
+.goals{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+.g{border:1.5px solid var(--line-strong);border-radius:18px;padding:16px 18px;min-width:0;display:flex;flex-direction:column;gap:4px}
+.g .name{font-weight:700;font-size:15px}
+.g b{font:800 38px/1.05 Manrope,sans-serif;letter-spacing:-.02em;white-space:nowrap}
+.g .what{font-size:13px;color:var(--muted);min-height:34px}
+.gbar{height:8px;border-radius:999px;background:var(--lav);overflow:hidden;margin-top:8px}
+.gbar i{display:block;height:100%;width:0;background:var(--pu);border-radius:999px}
+.g .next{font-size:13.5px;font-weight:600;margin-top:4px}
+.g .steps{font-size:12.5px;color:var(--muted)}
+.due{display:inline-flex;font-size:13.5px;font-weight:700;padding:6px 12px;border-radius:999px;background:var(--lav);color:var(--pu-text)}
+.goals.skel b{color:transparent;background:var(--lav);border-radius:8px}
+@media (max-width:860px){.goals{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:520px){.goals{grid-template-columns:1fr;gap:10px}.g{padding:14px 16px}.g b{font-size:30px}.g .what{min-height:0}}
 </style>
 </head><body><div class="wrap">
 <div class="top"><a class="logo" href="/">GoodCash</a><a class="open" href="/">Open the app</a></div>
+
+<section class="card" id="goals-card">
+  <div class="head">
+    <div><h2 style="margin:0">GoodBuilders milestones</h2><p class="def">Counted like the GoodBuilders dashboard. Claims are not included.</p></div>
+    <span class="due" id="g-due" hidden></span>
+  </div>
+  <div class="goals skel" id="goals">
+    <div class="g"><span class="name">Users</span><b id="g-users">000</b><span class="what">Wallets that cashed out or added naira</span><div class="gbar"><i id="gb-users"></i></div><span class="next" id="gn-users"></span><span class="steps" id="gs-users"></span></div>
+    <div class="g"><span class="name">On-chain transactions</span><b id="g-tx">000</b><span class="what" id="gw-tx">Cash outs and top-ups</span><div class="gbar"><i id="gb-tx"></i></div><span class="next" id="gn-tx"></span><span class="steps" id="gs-tx"></span></div>
+    <div class="g"><span class="name">G$ through the contract</span><b id="g-g">00.0M</b><span class="what" id="gw-g">G$ cashed out</span><div class="gbar"><i id="gb-g"></i></div><span class="next" id="gn-g"></span><span class="steps" id="gs-g"></span></div>
+    <div class="g"><span class="name">Partners</span><b id="g-partners">0</b><span class="what">Partner apps using GoodCash</span><div class="gbar"><i id="gb-partners"></i></div><span class="next" id="gn-partners"></span><span class="steps" id="gs-partners"></span></div>
+  </div>
+</section>
 
 <section class="card">
   <div class="head">

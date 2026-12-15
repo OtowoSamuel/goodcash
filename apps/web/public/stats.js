@@ -84,6 +84,46 @@
     $('weekly').hidden = false;
   }
 
+  /**
+   * GoodBuilders milestones, as agreed with the programme (Dec 2026). Each goal: [date (end of day, Lagos), users, transactions, G$, partners].
+   * Counted like the GoodBuilders dashboard: wallets and transactions with our contracts, so claims are left out.
+   */
+  var GOALS = [
+    ['2026-12-15', 120, 300, 15e6, 6],
+    ['2027-01-31', 450, 1200, 20e6, 9],
+    ['2027-03-31', 1000, 2500, 25e6, 12],
+  ];
+  function goalDay(iso) { return new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }); }
+  function bigG(n) { return n >= 1e6 ? (Math.floor(n / 1e5) / 10) + 'M' : nf.format(n); }
+  function showGoals(s, now) {
+    var t = s.totals, u = s.topUps, us = s.usage;
+    var topUps = u ? u.topUps : 0;
+    var have = [us ? us.wallets : null, t.cashOuts + topUps, t.gDollars, s.partners ? s.partners.active : null];
+    var keys = ['users', 'tx', 'g', 'partners'];
+    var fmt = [function (n) { return nf.format(n); }, function (n) { return nf.format(n); }, bigG, function (n) { return nf.format(n); }];
+    // The next goal is the first one whose day has not ended (Lagos is UTC+1) and that is not met in full yet
+    var today = new Date((now || Date.now()) + 3600e3).toISOString().slice(0, 10);
+    var met = function (gl) { return have.every(function (v, i) { return v != null && v >= gl[i + 1]; }); };
+    var next = 0;
+    while (next < GOALS.length - 1 && (GOALS[next][0] < today || met(GOALS[next]))) next++;
+    $('g-due').textContent = 'Next check: ' + goalDay(GOALS[next][0]);
+    $('g-due').hidden = false;
+    keys.forEach(function (k, i) {
+      var v = have[i];
+      $('g-' + k).textContent = v == null ? '–' : fmt[i](v);
+      var goal = GOALS[next][i + 1];
+      $('gb-' + k).style.width = v == null ? '0' : Math.min(100, (v / goal) * 100) + '%';
+      $('gn-' + k).textContent = 'Next goal: ' + fmt[i](goal) + ' by ' + goalDay(GOALS[next][0]);
+      $('gs-' + k).textContent = GOALS.filter(function (_, j) { return j !== next; }).map(function (gl) {
+        var done = v != null && v >= gl[i + 1];
+        return fmt[i](gl[i + 1]) + ' by ' + goalDay(gl[0]) + (done ? ' \u2713' : '');
+      }).join(' \u00b7 ');
+    });
+    $('gw-tx').textContent = nf.format(t.cashOuts) + plural(t.cashOuts, ' cash out', ' cash outs') + ' and ' + nf.format(topUps) + plural(topUps, ' top-up', ' top-ups');
+    $('gw-g').textContent = nf.format(t.gDollars) + ' G$ cashed out';
+    $('goals').classList.remove('skel');
+  }
+
   function show(s) {
     var updated = $('updated');
     updated.lastChild.textContent = 'Live, updated ' + lagos.format(new Date(s.updatedAt));
@@ -92,6 +132,8 @@
     }
     var pe = s.people, u = s.topUps, us = s.usage, t = s.totals;
     if (s.partners && s.partners.active > 0) { $('partners').textContent = nf.format(s.partners.active) + plural(s.partners.active, ' partner app uses', ' partner apps use') + ' GoodCash.'; $('partners').hidden = false; }
+
+    showGoals(s);
 
     // Hero
     $('h-people').textContent = pe ? nf.format(pe.verifiedPeople) : '–';
