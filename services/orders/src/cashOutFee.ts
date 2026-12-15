@@ -115,14 +115,12 @@ export async function giveCashOutFee(env: CashOutFeeEnv, input: CashOutFeeInput,
     return { ok: false, reason: 'error' };
   }
   if (!lock.ok) return { ok: false, reason: 'busy' };
-  // Once per person per day (founder, 15 Dec 2026): after one cash out the CELO left over is often a little short
-  // for the next one, so a returning person can get the fee again the next day.
+  // No limit per person (founder, 15 Dec 2026): every cash out by a verified person who is short of CELO gets the fee,
+  // as often as they cash out. Each send is still recorded, and the daily cap below protects the tank.
   const day = new Date(deps.now()).toISOString().slice(0, 10);
-  const markerKey = `cashfee:${person}:${day}`;
+  const markerKey = `cashfee:${person}:${deps.now()}`;
   let markerWritten = false;
   try {
-    if (await env.ORDER_STORE.get(markerKey)) return { ok: false, reason: 'already' };
-
     const dayKey = `cashfee:day:${day}`;
     const used = Number((await env.ORDER_STORE.get(dayKey)) ?? '0') || 0;
     const capRaw = Number(env.CASHOUT_FEE_DAILY_CAP ?? '80');
