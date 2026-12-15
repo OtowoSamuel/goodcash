@@ -115,12 +115,14 @@ export async function giveCashOutFee(env: CashOutFeeEnv, input: CashOutFeeInput,
     return { ok: false, reason: 'error' };
   }
   if (!lock.ok) return { ok: false, reason: 'busy' };
-  const markerKey = `cashfee:${person}`;
+  // Once per person per day (founder, 15 Dec 2026): after one cash out the CELO left over is often a little short
+  // for the next one, so a returning person can get the fee again the next day.
+  const day = new Date(deps.now()).toISOString().slice(0, 10);
+  const markerKey = `cashfee:${person}:${day}`;
   let markerWritten = false;
   try {
     if (await env.ORDER_STORE.get(markerKey)) return { ok: false, reason: 'already' };
 
-    const day = new Date(deps.now()).toISOString().slice(0, 10);
     const dayKey = `cashfee:day:${day}`;
     const used = Number((await env.ORDER_STORE.get(dayKey)) ?? '0') || 0;
     const capRaw = Number(env.CASHOUT_FEE_DAILY_CAP ?? '80');
@@ -134,10 +136,10 @@ export async function giveCashOutFee(env: CashOutFeeEnv, input: CashOutFeeInput,
     }
 
     // Mark first, so a request that slips past cannot be paid twice; undone below if the send fails
-    await env.ORDER_STORE.put(markerKey, JSON.stringify({ at: deps.now(), wallet }));
+    await env.ORDER_STORE.put(markerKey, JSON.stringify({ at: deps.now(), wallet }), { expirationTtl: 400 * 86400 });
     markerWritten = true;
     const hash = await deps.tank.send(wallet, amount);
-    await env.ORDER_STORE.put(markerKey, JSON.stringify({ at: deps.now(), wallet, hash, celo: toCelo(amount) }));
+    await env.ORDER_STORE.put(markerKey, JSON.stringify({ at: deps.now(), wallet, hash, celo: toCelo(amount) }), { expirationTtl: 400 * 86400 });
     await env.ORDER_STORE.put(dayKey, String(used + 1), { expirationTtl: DAY_SECONDS });
     return { ok: true, status: 'sent', hash, amountCelo: toCelo(amount) };
   } catch (e) {

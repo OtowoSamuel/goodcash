@@ -22,7 +22,7 @@ describe('FreeFeeModal', () => {
     const onAddCelo = vi.fn();
     render(<FreeFeeModal wallet={W} deps={{ ask: async () => 'already', waitForCelo: async () => true }} onCashOut={() => undefined} onAddCelo={onAddCelo} onClose={() => undefined} />);
     fireEvent.click(screen.getByRole('button', { name: 'Get the network fee' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent("You've had your free fee");
+    expect(await screen.findByRole('alert')).toHaveTextContent("You've had today's free fee");
     fireEvent.click(screen.getByRole('button', { name: 'Add CELO myself' }));
     expect(onAddCelo).toHaveBeenCalled();
   });

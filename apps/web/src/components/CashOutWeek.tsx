@@ -7,7 +7,7 @@ import { reportIssue } from '../lib/diag';
 type Phase = 'ask' | 'signing' | 'sending' | 'done' | 'problem';
 
 const PROBLEM: Partial<Record<CashOutFeeOutcome | 'cancel' | 'slow' | 'not_connected', string>> = {
-  already: "You've had your free fee. Add a little CELO to cash out.",
+  already: "You've had today's free fee. Try again tomorrow, or add a little CELO.",
   not_verified: 'The free fee is for verified people. Verify with GoodDollar, or add CELO.',
   low_balance: 'You need the cash out minimum in G$ first.',
   ended: 'Cash Out Week has ended. Add a little CELO to cash out.',
@@ -103,7 +103,7 @@ export const FreeFeeModal: React.FC<{ wallet: string; deps: FreeFeeDeps; onCashO
           )}
         </div>
       }>
-      <p className="gc-week__p">You need a little CELO for the network fee. This week we send it free.</p>
+      <p className="gc-week__p">You need a little CELO for the network fee. We send it free.</p>
       <div className="gc-week__rows">
         <div><span>Network fee</span><b>Free</b></div>
         <div><span>What you do</span><b>Sign once in your wallet</b></div>

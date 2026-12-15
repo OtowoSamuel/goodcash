@@ -17,6 +17,7 @@ const ZERO = '0x' + '0'.repeat(40);
 const E18 = 10n ** 18n;
 const hex = (n: bigint) => `0x${n.toString(16)}`;
 const NOW = Date.UTC(2026, 11, 11, 12);
+const DAY = new Date(NOW).toISOString().slice(0, 10);
 
 function kv() {
   const m = new Map<string, string>();
@@ -64,17 +65,24 @@ describe('Cash Out Week: GoodCash pays the network fee', () => {
     // 1,650,000 gas x 200 gwei x 1.5, plus 0.01 CELO
     expect(r).toEqual({ ok: true, status: 'sent', hash: '0x' + 'ab'.repeat(32), amountCelo: 0.505 });
     expect(s.sends).toHaveLength(1);
-    expect(s.k.m.get(`cashfee:${ROOT}`)).toContain('hash');
+    expect(s.k.m.get(`cashfee:${ROOT}:${DAY}`)).toContain('hash');
     // The same person again (even from a new request) gets nothing more; they already have the CELO
     expect(await giveCashOutFee(s.env, await signed(), s.deps)).toEqual({ ok: true, status: 'enough' });
   });
 
-  it('refuses a second fee for the same person once the first is spent', async () => {
+  it('refuses a second fee for the same person on the same day once the first is spent', async () => {
     const s = setup();
     await giveCashOutFee(s.env, await signed(), s.deps);
     const again = setup({ env: {} });
-    again.k.m.set(`cashfee:${ROOT}`, '{"at":1}');
+    again.k.m.set(`cashfee:${ROOT}:${DAY}`, '{"at":1}');
     expect(await giveCashOutFee({ ...again.env }, await signed(), again.deps)).toEqual({ ok: false, reason: 'already' });
+  });
+
+  it('gives the fee again on another day, for people who come back to cash out', async () => {
+    const s = setup();
+    s.k.m.set(`cashfee:${ROOT}:2000-01-01`, '{"at":1}');
+    s.k.m.set(`cashfee:${ROOT}`, '{"at":1}'); // the old once-ever marker no longer blocks
+    expect(await giveCashOutFee(s.env, await signed(), s.deps)).toMatchObject({ ok: true, status: 'sent' });
   });
 
   it('only for verified people whose G$ already covers the minimum', async () => {
