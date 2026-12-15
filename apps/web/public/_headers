@@ -23,3 +23,6 @@
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+/stats.js
+  Cache-Control: no-cache
