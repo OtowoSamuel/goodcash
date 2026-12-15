@@ -8,8 +8,8 @@ import { ensureCeloChain, getWalletProvider } from './router';
  * The server decides who qualifies (services/orders/src/cashOutFee.ts and bonus.ts); the app only asks.
  */
 
-/** Last moment of Cash Out Week: 15 Dec 2026, 23:59:59 Lagos time */
-export const CASH_OUT_WEEK_END = Date.parse('2026-12-15T22:59:59Z');
+/** Last moment of the free network fee: extended from 15 Dec to 31 Jan 2027, 23:59:59 Lagos time (the server has the same date in CASHOUT_FEE_UNTIL; the bonus still ends 15 Dec) */
+export const CASH_OUT_WEEK_END = Date.parse('2027-01-31T22:59:59Z');
 
 export const cashOutWeekLive = (now = Date.now()) => now <= CASH_OUT_WEEK_END;
 
