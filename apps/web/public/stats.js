@@ -162,7 +162,7 @@
     // Detail cards
     rows('r-people', [
       ['Verified people', pe ? nf.format(pe.verifiedPeople) : null],
-      ['Cashed out or added', pe && pe.moneyPeople != null ? nf.format(pe.moneyPeople) : null],
+      ['Wallets that cashed out or added', us ? nf.format(us.wallets) : null],
       ['Used GoodCash more than once', us ? nf.format(us.cameBack) : null],
       ['Both cashed out and added', us ? nf.format(us.usedBoth) : null],
     ]);
