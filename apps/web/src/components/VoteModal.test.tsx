@@ -60,11 +60,11 @@ describe('VoteModal', () => {
     await waitFor(() => expect(screen.getByText(/Your wallet has enough/)).toBeInTheDocument());
     // shared 50/50 with GoodBuildIt, and the voter is told so before voting
     expect(m.estimateVoteFee).toHaveBeenCalledWith(WALLET, { newTotal: 5, partnerTotal: 5 });
-    expect(screen.getByText(/shared with GoodBuildIt/).textContent).toMatch(/5 to GoodCash and 5 to GoodBuildIt/);
+    expect(screen.getByText(/Thank you for supporting GoodCash/)).toBeInTheDocument();
     fireEvent.click(btn);
-    await waitFor(() => expect(screen.getByText(/Thank you!/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Thank you for your vote!/)).toBeInTheDocument());
     expect(m.sendVote).toHaveBeenCalledWith(WALLET, { newTotal: 5, partnerTotal: 5 }, 520_000n);
-    expect(screen.getByText(/GoodCash now has 5 points from you/).textContent).toMatch(/and GoodBuildIt has 5/);
+    expect(screen.queryByText(/GoodBuildIt has/)).toBeNull();
   });
 
   it('lets the voter choose fewer points, and the vote follows the slider', async () => {
@@ -95,7 +95,7 @@ describe('VoteModal', () => {
     m.sendVote.mockResolvedValue('0x' + 'ab'.repeat(32));
     m.confirmVote.mockResolvedValue({ status: 'done', ballot: ballot({ mine: 10 }) });
     open();
-    expect(await screen.findByText(/All 10 points go to GoodCash/)).toBeInTheDocument();
+    expect(await screen.findByText(/Thank you for supporting GoodCash/)).toBeInTheDocument();
     fireEvent.click(await voteButton());
     await waitFor(() => expect(m.sendVote).toHaveBeenCalledWith(WALLET, { newTotal: 10, partnerTotal: null }, 520_000n));
   });
@@ -105,7 +105,7 @@ describe('VoteModal', () => {
     m.sendVote.mockResolvedValue('0x' + 'ab'.repeat(32));
     m.confirmVote.mockResolvedValue({ status: 'done', ballot: ballot({ mine: 10 }) });
     open();
-    expect(await screen.findByText(/All 10 points go to GoodCash/)).toBeInTheDocument();
+    expect(await screen.findByText(/Thank you for supporting GoodCash/)).toBeInTheDocument();
     fireEvent.click(await voteButton());
     await waitFor(() => expect(m.sendVote).toHaveBeenCalledWith(WALLET, { newTotal: 10, partnerTotal: null }, 520_000n));
   });
@@ -139,7 +139,7 @@ describe('VoteModal', () => {
     expect(btn).toBeEnabled();
     expect(screen.queryByRole('button', { name: /get the network fee/i })).not.toBeInTheDocument();
     fireEvent.click(btn);
-    await waitFor(() => expect(screen.getByText(/Thank you!/)).toBeInTheDocument(), { timeout: 8000 });
+    await waitFor(() => expect(screen.getByText(/Thank you for your vote!/)).toBeInTheDocument(), { timeout: 8000 });
     expect(m.askForVoteFee).toHaveBeenCalledTimes(1);
     expect(m.askForVoteFee.mock.invocationCallOrder[0]).toBeLessThan(m.sendVote.mock.invocationCallOrder[0]);
     expect(m.sendVote).toHaveBeenCalledTimes(1);
@@ -231,7 +231,7 @@ describe('VoteModal', () => {
       m.confirmVote.mockResolvedValue({ status: 'done', ballot: ballot({ mine: 10, available: 0, allocated: 10 }) });
       open();
       fireEvent.click(await screen.findByRole('button', { name: 'Vote' }));
-      await waitFor(() => expect(screen.getByText(/GoodCash now has 10 points/)).toBeInTheDocument(), { timeout: 8000 });
+      await waitFor(() => expect(screen.getByText(/Thank you for your vote!/)).toBeInTheDocument(), { timeout: 8000 });
       expect(m.registerVoter).toHaveBeenCalledWith(WALLET, undefined, undefined, expect.anything());
       expect(m.sendVote).toHaveBeenCalledTimes(1);
       expect(m.sendVote).toHaveBeenCalledWith(WALLET, { newTotal: 5, partnerTotal: 5 }, 520_000n);
@@ -259,7 +259,7 @@ describe('VoteModal', () => {
       m.confirmVote.mockResolvedValue({ status: 'done', ballot: ballot({ mine: 10, available: 0, allocated: 10 }) });
       open();
       fireEvent.click(await screen.findByRole('button', { name: 'Vote' }));
-      await waitFor(() => expect(screen.getByText(/GoodCash now has 10 points/)).toBeInTheDocument(), { timeout: 10000 });
+      await waitFor(() => expect(screen.getByText(/Thank you for your vote!/)).toBeInTheDocument(), { timeout: 10000 });
       expect(m.askForVoteFee).toHaveBeenCalledTimes(1);
       expect(m.sendVote).toHaveBeenCalledTimes(1);
     });
@@ -378,7 +378,7 @@ describe('VoteModal', () => {
     m.loadPendingVote.mockReturnValue({ hash: '0x' + 'cd'.repeat(32), newTotal: 5, partnerTotal: 5, at: 1 });
     m.confirmVote.mockResolvedValue({ status: 'done', ballot: ballot({ mine: 5, partnerMine: 5 }) });
     open();
-    expect((await screen.findByText(/GoodCash now has 5 points/)).textContent).toMatch(/GoodBuildIt has 5/);
+    expect(await screen.findByText(/Thank you for your vote!/)).toBeInTheDocument();
     expect(m.confirmVote).toHaveBeenCalledWith('0x' + 'cd'.repeat(32), { newTotal: 5, partnerTotal: 5 }, WALLET);
     expect(m.sendVote).not.toHaveBeenCalled();
   });

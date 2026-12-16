@@ -385,7 +385,7 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
 
       {firstVote && (
         <div className="gc-sm" style={{ marginTop: 8 }}>
-          You are verified. Tap <b>Vote</b> to support GoodCash. Your points are shared between GoodCash and GoodBuildIt, a fellow GoodDollar project.
+          You are verified. Tap <b>Vote</b> to support GoodCash.
         </div>
       )}
 
@@ -420,14 +420,7 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
           />
           {checked && (
             <div className="gc-sm" style={{ marginTop: 8 }}>
-              {checked.partnerTotal === null ? (
-                <>All {points} {points === 1 ? 'point goes' : 'points go'} to GoodCash.</>
-              ) : (
-                <>
-                  Your points are shared with GoodBuildIt, a fellow GoodDollar project that shares its voters&apos; points with us too:{' '}
-                  <b>{checked.newTotal - ballot.mine}</b> to GoodCash and <b>{checked.partnerTotal - ballot.partnerMine}</b> to GoodBuildIt.
-                </>
-              )}
+              Thank you for supporting GoodCash.
             </div>
           )}
           <div className="gc-sm" style={{ marginTop: 8 }} aria-live="polite">
@@ -464,8 +457,7 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
 
       {phase === 'done' && (
         <div className="gc-note" style={{ background: '#d9f9e8', marginTop: 12 }} role="status">
-          <b>Thank you!</b> GoodCash now has {gave.gc} {gave.gc === 1 ? 'point' : 'points'} from you
-          {gave.gb > 0 ? <>, and GoodBuildIt has {gave.gb}</> : null}.
+          <b>Thank you for your vote!</b>
         </div>
       )}
 
