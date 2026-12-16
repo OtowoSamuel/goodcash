@@ -78,6 +78,10 @@ TELEGRAM_BOT_ENABLED = "true"
 # The free network fee is extended to 31 Jan 2027 (founder, 15 Dec), until cash outs move to router V3; the bonus still ends 15 Dec.
 CASHOUT_FEE_ENABLED = "true"
 CASHOUT_FEE_UNTIL = "2027-01-31T22:59:59Z"
+# Free network fee for G$ sends (founder, 16 Dec 2026): same tank and reserve, 5 a day per person, 200 a day in all
+SEND_FEE_ENABLED = "true"
+SEND_FEE_PER_PERSON = "5"
+SEND_FEE_DAILY_CAP = "200"
 CASHOUT_FEE_MIN_G = "5000"
 CASHOUT_FEE_DAILY_CAP = "80"
 BONUS_ENABLED = "true"

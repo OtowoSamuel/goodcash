@@ -2605,3 +2605,6 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-keys__key { min-height: 56px; }
 @media (max-height: 780px) { .gc .gc-keys__key { min-height: 48px; } }
 @media (max-height: 680px) { .gc .gc-keys__key { min-height: 44px; } }
+
+/* Free network fee for a send (board docs/design/send-free-fee.html) */
+.gc .gc-send__free { display: inline-flex; align-items: center; background: #d9f9e8; color: #0b6b3f; font-weight: 800; font-size: 12.5px; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }

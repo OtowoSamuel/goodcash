@@ -2,6 +2,7 @@ import { type Address, createPublicClient, createWalletClient, custom, encodeFun
 import { celo } from 'viem/chains';
 import { CELO_RPC_URL, ensureCeloChain, getWalletProvider, G_DOLLAR_ADDRESS } from './router';
 import { safeStorage } from './safeStorage';
+import { ORDERS_API_BASE } from './rate';
 
 /**
  * Send G$ to another wallet (board "Send G$ to another wallet", 14 Dec 2026). For email wallets, which have no wallet
@@ -144,4 +145,36 @@ export function saveRecent(wallet: string, send: RecentSend): void {
 
 export function sentBefore(wallet: string, to: string): boolean {
   return readRecent(wallet).some((r) => r.to.toLowerCase() === to.trim().toLowerCase());
+}
+
+
+/** The text the person signs to ask for a free send fee. It must match services/orders/src/sendFee.ts exactly. */
+export function buildSendFeeMessage(address: string, issuedAt: number): string {
+  const issuedAtSecond = Math.floor(issuedAt / 1000) * 1000;
+  const timestamp = new Date(issuedAtSecond).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  return ['Ask GoodCash for the small network fee needed to send G$.', '', 'Chain: 42220', `Wallet: ${address.toLowerCase()}`, `Issued at: ${timestamp}`].join('\n');
+}
+
+export type SendFeeOutcome = 'sent' | 'enough' | 'off' | 'not_verified' | 'no_g' | 'limit' | 'empty' | 'busy' | 'error';
+
+/**
+ * Free network fee for a send (board docs/design/send-free-fee.html): one free signature, then GoodCash sends just
+ * enough CELO for the send to the person's own wallet. The server decides who qualifies (services/orders/src/sendFee.ts).
+ */
+export async function askSendFee(wallet: string, provider: Eip1193 | null = getWalletProvider(), fetchImpl: typeof fetch = fetch): Promise<SendFeeOutcome> {
+  if (!provider) throw new Error('NO_WALLET');
+  await ensureCeloChain(provider).catch(() => undefined);
+  const issuedAt = Date.now();
+  const walletClient = createWalletClient({ chain: celo, transport: custom(provider) });
+  const signature = await walletClient.signMessage({ account: wallet as Address, message: buildSendFeeMessage(wallet, issuedAt) });
+  let res: Response;
+  try {
+    res = await fetchImpl(`${ORDERS_API_BASE}/send/fee`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address: wallet, issuedAt, signature }) });
+  } catch {
+    return 'error';
+  }
+  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; status?: string; reason?: string };
+  if (data.ok === true && (data.status === 'sent' || data.status === 'enough')) return data.status;
+  const known: SendFeeOutcome[] = ['off', 'not_verified', 'no_g', 'limit', 'empty', 'busy'];
+  return known.includes(data.reason as SendFeeOutcome) ? (data.reason as SendFeeOutcome) : 'error';
 }

@@ -143,3 +143,44 @@ describe('Sends in History', () => {
     expect(getHistoryNaira(item, 1500)).toBeNull();
   });
 });
+
+describe('free network fee for a verified sender with no CELO (board send-free-fee)', () => {
+  const fill = async (to = TO, amount = '5000') => {
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: to } });
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: amount } });
+  };
+  it('shows Free, gets the fee first, then sends', async () => {
+    let celo = 0;
+    const order: string[] = [];
+    const askFee = vi.fn(async () => { order.push('fee'); celo = 0.09; return 'sent'; });
+    const send = vi.fn(async () => { order.push('send'); return '0xabc' as `0x${string}`; });
+    render(<SendModal wallet={ME} balanceG={6250} ngnPerUsd={null} onClose={() => undefined} onAddCelo={() => undefined} deps={deps({ askFee, send, readFee: async () => ({ needCelo: 0.065, haveCelo: celo, enough: celo >= 0.065 }) })} />);
+    await fill();
+    expect(await screen.findByText('Free')).toBeInTheDocument();
+    expect(screen.queryByText(/You need a little CELO/)).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    expect(await screen.findByText('Free, paid by GoodCash')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Send / }));
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    expect(order).toEqual(['fee', 'send']);
+  });
+
+  it('when GoodCash cannot give the fee, goes back to Add CELO with naira and sends nothing', async () => {
+    const send = vi.fn(async () => '0xabc' as `0x${string}`);
+    render(<SendModal wallet={ME} balanceG={6250} ngnPerUsd={null} onClose={() => undefined} onAddCelo={() => undefined} deps={deps({ askFee: async () => 'limit', send, readFee: async () => ({ needCelo: 0.065, haveCelo: 0, enough: false }) })} />);
+    await fill();
+    expect(await screen.findByText('Free')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Send / }));
+    expect(await screen.findByText(/We couldn't cover the network fee this time/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add CELO with naira' })).toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('a sender who is not verified sees today\'s Add CELO', async () => {
+    render(<SendModal wallet={ME} balanceG={6250} ngnPerUsd={null} onClose={() => undefined} onAddCelo={() => undefined} deps={deps({ askFee: async () => 'sent', isVerified: async () => false, readFee: async () => ({ needCelo: 0.065, haveCelo: 0, enough: false }) })} />);
+    await fill();
+    expect(await screen.findByText(/You need a little CELO for the network fee/)).toBeInTheDocument();
+    expect(screen.queryByText('Free')).toBeNull();
+  });
+});

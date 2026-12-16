@@ -10,6 +10,7 @@
  */
 
 import { recordSend, listSends, type SentDeps } from './sentHistory';
+import { giveSendFee, sendFeeStatus, type SendFeeEnv } from './sendFee';
 import { priceLooksWrong, readRelayWatch, watchRelay } from './relayWatch';
 import { onrampMaxNaira, readOnrampWatch, watchOnrampPrice } from './onrampWatch';
 import { activeCampaigns, recordCampaignTap } from './campaigns';
@@ -3150,7 +3151,7 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   }
 
   // Requests that carry free text can't be huge
-  if (m === 'POST' && (['/support', '/diag', '/notify', '/vote/register', '/vote/tank', '/cashout/fee'].includes(pathname) || /^\/onramp\/orders\/[^/]+\/(notify|arrived)$/i.test(pathname))) {
+  if (m === 'POST' && (['/support', '/diag', '/notify', '/vote/register', '/vote/tank', '/cashout/fee', '/send/fee'].includes(pathname) || /^\/onramp\/orders\/[^/]+\/(notify|arrived)$/i.test(pathname))) {
     if (Number(request.headers.get('Content-Length') ?? '0') > 16_384) return err('Request too large', 413);
   }
 
@@ -3275,6 +3276,22 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   }
 
   // Cash Out Week: GoodCash pays the network fee for a cash out (once per verified person)
+  // POST /send/fee - free network fee for one G$ send (board docs/design/send-free-fee.html)
+  if (m === 'POST' && pathname === '/send/fee') {
+    const limited = await checkRateLimit(request, env, 'send-fee', 'strict');
+    if (limited) return limited;
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return err('Invalid JSON body');
+    }
+    const input = parseRegisterBody(body);
+    if (!input) return err('Please try again.', 400);
+    const result = await giveSendFee(env as unknown as SendFeeEnv, input);
+    return json(result, sendFeeStatus(result));
+  }
+
   if (m === 'POST' && pathname === '/cashout/fee') {
     const limited = await checkRateLimit(request, env, 'cashout-fee', 'strict');
     if (limited) return limited;

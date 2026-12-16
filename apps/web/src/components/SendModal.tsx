@@ -13,6 +13,7 @@ import {
   parseAmountG,
   readRecent,
   readSendFee,
+  askSendFee,
   saveRecent,
   sendG,
   sentBefore,
@@ -32,9 +33,11 @@ export interface SendDeps {
   send: (from: string, to: string, amountWei: bigint) => Promise<`0x${string}`>;
   confirm: (hash: `0x${string}`) => Promise<void>;
   isVerified: (wallet: string) => Promise<boolean>;
+  /** Free network fee for a verified person short of CELO (board docs/design/send-free-fee.html). Left out: no free fee. */
+  askFee?: (wallet: string) => Promise<'sent' | 'enough' | string>;
 }
 
-const liveDeps: SendDeps = { readFee: readSendFee, send: sendG, confirm: confirmSend, isVerified: fetchVerified };
+const liveDeps: SendDeps = { readFee: readSendFee, send: sendG, confirm: confirmSend, isVerified: fetchVerified, askFee: (w) => askSendFee(w) };
 
 type Step = 'form' | 'review' | 'sending' | 'done';
 
@@ -61,7 +64,20 @@ export const SendModal: React.FC<Props> = ({ wallet, balanceG, ngnPerUsd, celoUs
   const [verified, setVerified] = useState<boolean | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [hash, setHash] = useState<`0x${string}` | null>(null);
+  // Free network fee: only for a sender verified with GoodDollar; turned off for this pop-up if GoodCash can't give it
+  const [senderVerified, setSenderVerified] = useState(false);
+  const [feeRefused, setFeeRefused] = useState(false);
+  const [gettingFee, setGettingFee] = useState(false);
   const recent = useMemo(() => readRecent(wallet), [wallet]);
+  useEffect(() => {
+    if (!deps.askFee) return;
+    let live = true;
+    void deps.isVerified(wallet).then((v) => live && setSenderVerified(v), () => undefined);
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wallet]);
 
   const addrIssue = addressProblem(to, wallet);
   const amountWei = parseAmountG(amount);
@@ -115,6 +131,32 @@ export const SendModal: React.FC<Props> = ({ wallet, balanceG, ngnPerUsd, celoUs
     setProblem(null);
     setStep('sending');
     let h: `0x${string}` | null = null;
+    if (freeFee && deps.askFee) {
+      setGettingFee(true);
+      try {
+        const got = await deps.askFee(wallet);
+        if (got === 'sent') {
+          // Wait for the CELO to land before asking the wallet to send (a few seconds)
+          for (let i = 0; i < 15; i++) {
+            const f = await deps.readFee(wallet, to.trim(), amountWei);
+            if (!f || f.enough) break;
+            await new Promise((r) => setTimeout(r, 2000));
+          }
+        } else if (got !== 'enough') {
+          setFeeRefused(true);
+          setGettingFee(false);
+          setStep('form');
+          return;
+        }
+      } catch (e) {
+        // The person declined the free signature, or the wallet failed: they can try again
+        setGettingFee(false);
+        setProblem(friendlySendError(e));
+        setStep('review');
+        return;
+      }
+      setGettingFee(false);
+    }
     try {
       h = await deps.send(wallet, to.trim(), amountWei);
       setHash(h);
@@ -132,8 +174,11 @@ export const SendModal: React.FC<Props> = ({ wallet, balanceG, ngnPerUsd, celoUs
   const addressHint = to && addrIssue && addrIssue !== 'empty' ? ADDRESS_MESSAGE[addrIssue] : null;
   const amountHint = amountWei && tooMuch ? "That's more G$ than you have." : null;
   const noCelo = !!fee && !fee.enough;
+  // GoodCash pays the network fee for a verified sender who is short of CELO
+  const freeFee = noCelo && !!deps.askFee && senderVerified && !feeRefused;
   // A fee that could not be read does not block: the wallet itself refuses a send it cannot pay for
-  const canReview = !addrIssue && !!amountWei && !tooMuch && !feeLoading && (fee === null || fee.enough);
+  const canReview = !addrIssue && !!amountWei && !tooMuch && !feeLoading && (fee === null || fee.enough || freeFee);
+  const freeTag = <span className="gc-send__free">Free</span>;
 
   if (step === 'done') {
     return (
@@ -163,7 +208,7 @@ export const SendModal: React.FC<Props> = ({ wallet, balanceG, ngnPerUsd, celoUs
         footer={
           <div className="gc-send__actions">
             <button type="button" className="gc-btn gc-hit" disabled={busy} onClick={() => void send()}>
-              {busy ? (hash ? 'Sending…' : 'Confirm in your wallet…') : `Send ${fmtG(amountG)} G$`}
+              {busy ? (gettingFee ? 'Getting the network fee…' : hash ? 'Sending…' : 'Confirm in your wallet…') : `Send ${fmtG(amountG)} G$`}
             </button>
             <button type="button" className="gc-btn gc-btn--white gc-hit" disabled={busy} onClick={() => setStep('form')}>Back</button>
           </div>
@@ -176,7 +221,11 @@ export const SendModal: React.FC<Props> = ({ wallet, balanceG, ngnPerUsd, celoUs
             <span className="gc-send__addr" data-testid="send-to">{groupAddress(to.trim())}</span>
             {verified && <span className="gc-send__ok"><Icon name="check" size={14} /> Verified with GoodDollar</span>}
           </div>
-          {fee && <div className="gc-row"><span>Network fee</span><b>{fmtCelo(fee.needCelo)} CELO{feeNaira ? ` (₦${feeNaira.toLocaleString('en-US')})` : ''}</b></div>}
+          {fee && (freeFee ? (
+            <div className="gc-row"><span>Network fee</span><span className="gc-send__free">Free, paid by GoodCash</span></div>
+          ) : (
+            <div className="gc-row"><span>Network fee</span><b>{fmtCelo(fee.needCelo)} CELO{feeNaira ? ` (₦${feeNaira.toLocaleString('en-US')})` : ''}</b></div>
+          ))}
         </div>
         <div className="gc-send__warn" role="note">
           {firstTime ? "First send to this wallet. Check the address: a send can't be undone." : "Check the address: a send can't be undone."}
@@ -193,7 +242,7 @@ export const SendModal: React.FC<Props> = ({ wallet, balanceG, ngnPerUsd, celoUs
       onClose={onClose}
       z={130}
       footer={
-        noCelo && onAddCelo ? (
+        noCelo && !freeFee && onAddCelo ? (
           <button type="button" className="gc-btn gc-btn--white gc-hit" onClick={onAddCelo}>Add CELO with naira</button>
         ) : (
           <button type="button" className="gc-btn gc-hit" disabled={!canReview} onClick={review}>Review</button>
@@ -254,15 +303,20 @@ export const SendModal: React.FC<Props> = ({ wallet, balanceG, ngnPerUsd, celoUs
         </div>
       </div>
 
+      {freeFee && (
+        <div className="gc-card gc-send__box">
+          <div className="gc-row"><span>Network fee</span>{freeTag}</div>
+        </div>
+      )}
       {fee && !noCelo && (
         <div className="gc-card gc-send__box">
           <div className="gc-row"><span>Network fee</span><b>{fmtCelo(fee.needCelo)} CELO{feeNaira ? ` (₦${feeNaira.toLocaleString('en-US')})` : ''}</b></div>
         </div>
       )}
       {feeLoading && !fee && !addrIssue && !!amountWei && !tooMuch && <div className="gc-sm gc-send__hint">Checking the network fee…</div>}
-      {noCelo && fee && (
+      {noCelo && fee && !freeFee && (
         <div className="gc-send__warn" role="alert">
-          You need a little CELO for the network fee ({fmtCelo(fee.needCelo)} CELO{feeNaira ? `, ₦${feeNaira.toLocaleString('en-US')}` : ''}).
+          {feeRefused ? "We couldn't cover the network fee this time. " : ''}You need a little CELO for the network fee ({fmtCelo(fee.needCelo)} CELO{feeNaira ? `, ₦${feeNaira.toLocaleString('en-US')}` : ''}).
         </div>
       )}
     </Modal>
