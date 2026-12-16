@@ -117,3 +117,16 @@ describe('scrapped swaps', () => {
     expect(out).toHaveLength(0);
   });
 });
+
+describe('mergeServerHistory: sends made on another device', () => {
+  const H = '0x' + 'ab'.repeat(32);
+  it('adds a send from our service as a "Sent to another wallet" row', () => {
+    const out = mergeServerHistory([], [], [], [{ txHash: H, to: '0x' + 'cd'.repeat(20), amountG: 1500, at: 1797400000 }]);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ kind: 'send', route: 'Sent to another wallet', amountInG: 1500, sentTo: '0x' + 'cd'.repeat(20), timestamp: 1797400000 * 1000 });
+  });
+  it('does not add it twice when this device already has it', () => {
+    const local = [{ id: 'send-x', txHash: H.toUpperCase().replace('0X', '0x'), timestamp: 1, amountInG: 1500, amountOutUsdt: 0, route: 'Sent to another wallet', kind: 'send' as const }];
+    expect(mergeServerHistory(local, [], [], [{ txHash: H, to: '0x' + 'cd'.repeat(20), amountG: 1500, at: 1797400000 }])).toHaveLength(1);
+  });
+});

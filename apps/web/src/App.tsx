@@ -53,7 +53,7 @@ import { getNetQuote, type QuoteResult } from './lib/quote';
 import { LIVE_QUOTES, getLiveNetQuote } from './lib/liveQuote';
 import { decodeCashOutEvent, emitAnalyticsEvent } from './lib/analytics';
 import { executeRouterSwap, IS_DEMO_MODE, fetchGBalance, friendlySwapError, friendlyConnectError, disconnectInjectedWallet, hasInjectedWallet, fetchSwapForRecovery, sendUsdtDeposit, DepositPendingError, SwapPendingError, fetchUsdtBalance, subscribeWalletEvents, ONE_TAP_ENABLED, activeProviderKind, computeOneTapMinOut, executeOneTapCashOut, isOneTapRouterPaused, chooseCashOutFlow, getNetworkFeeInfo, SwapUncertainError, type NetworkFeeInfo } from './lib/router';
-import { findOneTapPayment, findRecentCashOut, fetchWalletHistoryFull, createPaycrestOrder, createOneTapOrder, linkOneTapSwap, fetchOrderDetails, fetchOrderStatus, fetchUnfinishedSwaps, fetchWalletHistory, paycrestOrderAmount, type OffRampOrder, type OneTapOrder } from './lib/useOffRamp';
+import { recordSendOnServer, findOneTapPayment, findRecentCashOut, fetchWalletHistoryFull, createPaycrestOrder, createOneTapOrder, linkOneTapSwap, fetchOrderDetails, fetchOrderStatus, fetchUnfinishedSwaps, fetchWalletHistory, paycrestOrderAmount, type OffRampOrder, type OneTapOrder } from './lib/useOffRamp';
 import { mergeServerHistory, isHiddenSwap } from './lib/historySync';
 import { connectGoodWallet, disconnectWalletConnect, restoreWalletConnect, WALLETCONNECT_ENABLED } from './lib/walletConnect';
 import { disconnectOkx, restoreOkx } from './lib/okxWallet';
@@ -1375,6 +1375,7 @@ export function App({
     }
   }, [pendingSwapResult, trackerData]);
 
+  const reportedSends = useRef<Set<string>>(new Set());
   // Same wallet, same History on every device: pull this wallet's swaps from our service and merge them in
   useEffect(() => {
     if (isDemoMode || !walletAddress) return;
@@ -1383,9 +1384,20 @@ export function App({
     let quick: ReturnType<typeof setTimeout> | undefined;
     const sync = () =>
       fetchWalletHistoryFull(walletAddress)
-        .then(({ swaps, onramps, complete }) => {
+        .then(({ swaps, onramps, sends, complete }) => {
           if (!alive) return;
-          setHistory((prev) => mergeServerHistory(prev, swaps, onramps));
+          setHistory((prev) => {
+            // Sends made on this device before our service kept them: report each once, so other devices see them
+            const known = new Set(sends.map((x) => x.txHash.toLowerCase()));
+            for (const h of prev) {
+              const k = h.txHash?.toLowerCase();
+              if (h.kind === 'send' && k && /^0x[0-9a-f]{64}$/.test(k) && !known.has(k) && !reportedSends.current.has(k)) {
+                reportedSends.current.add(k);
+                void recordSendOnServer(walletAddress, h.txHash);
+              }
+            }
+            return mergeServerHistory(prev, swaps, onramps, sends);
+          });
           // A new wallet's history is read in a few steps: ask again soon instead of waiting minutes
           if (!complete && quickTries < 12) {
             quickTries += 1;
@@ -1843,6 +1855,8 @@ export function App({
           onAddCelo={ADDG_ENABLED ? () => { setSendOpen(false); handleAddClick('celo'); } : undefined}
           onSent={(sent) => {
             upsertHistory({ id: `send-${sent.hash.slice(2, 14)}`, txHash: sent.hash, timestamp: Date.now(), amountInG: sent.amountG, amountOutUsdt: 0, route: 'Sent to another wallet', kind: 'send', sentTo: sent.to });
+            // So the send shows in History on the person's other devices too
+            void recordSendOnServer(walletAddress, sent.hash);
             void fetchGBalance(walletAddress).then((b) => setBalanceG(Math.floor(b * 100) / 100)).catch(() => undefined);
           }}
         />

@@ -9,6 +9,7 @@
  *   POST /webhooks/paycrest    Receive and verify Paycrest status webhooks
  */
 
+import { recordSend, listSends, type SentDeps } from './sentHistory';
 import { priceLooksWrong, readRelayWatch, watchRelay } from './relayWatch';
 import { onrampMaxNaira, readOnrampWatch, watchOnrampPrice } from './onrampWatch';
 import { activeCampaigns, recordCampaignTap } from './campaigns';
@@ -1048,6 +1049,17 @@ async function handleSwapOrder(txHash: string, env: Env): Promise<Response> {
  * Every GoodCash swap this wallet has made, with the payout status of each, so the same wallet shows
  * the same History on any phone or laptop. Public swap data plus order status only: no bank details.
  */
+function sentDeps(env: Env): SentDeps {
+  return {
+    rpc: (method, params) => rpcCall(env, method, params),
+    store: {
+      get: (k) => env.ORDER_STORE.get(k),
+      put: (k, v, o) => env.ORDER_STORE.put(k, v, o),
+      list: (o) => env.ORDER_STORE.list(o) as Promise<{ keys: Array<{ name: string }>; list_complete?: boolean; cursor?: string }>,
+    },
+  };
+}
+
 async function handleWalletHistory(request: Request, env: Env): Promise<Response> {
   const limited = await checkRateLimit(request, env, 'history');
   if (limited) return limited;
@@ -1126,7 +1138,7 @@ async function handleWalletHistory(request: Request, env: Env): Promise<Response
       ...(naira ? { naira } : {}),
     });
   }
-  return json({ swaps: out, onramps: await listWalletOnramps(wallet, env), complete: (rows as { complete?: boolean }).complete !== false });
+  return json({ swaps: out, onramps: await listWalletOnramps(wallet, env), sends: await listSends(wallet, sentDeps(env)).catch(() => []), complete: (rows as { complete?: boolean }).complete !== false });
 }
 
 // ---------------------------------------------------------------------------
@@ -3338,6 +3350,16 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   // GET /history?wallet=0x... - this wallet's cash outs on any device
   if (m === 'GET' && pathname === '/history') {
     return handleWalletHistory(request, env);
+  }
+
+  // POST /history/send {wallet, txHash} - keep a "Sent to another wallet" row, after reading the transaction on Celo
+  if (m === 'POST' && pathname === '/history/send') {
+    const limited = await checkRateLimit(request, env, 'hsend', 'strict');
+    if (limited) return limited;
+    if (Number(request.headers.get('Content-Length') ?? '0') > 2_048) return err('Request too large', 413);
+    const body = (await request.json().catch(() => null)) as { wallet?: unknown; txHash?: unknown } | null;
+    const res = await recordSend(body?.wallet, body?.txHash, sentDeps(env));
+    return res.ok ? json({ ok: true, send: res.row }) : err(res.error, res.status);
   }
 
   // GET /swaps/unfinished?wallet=0x... - swaps that still need a payout
