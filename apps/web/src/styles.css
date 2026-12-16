@@ -2587,3 +2587,21 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 /* Money that is still being worked out: a shimmer the size of the number */
 .gc .gc-amt-sk { display: inline-block; width: 150px; max-width: 70%; height: 34px; border-radius: 10px; vertical-align: middle; }
 @media (prefers-reduced-motion: reduce) { .gc .gc-open__sk { animation: none; } }
+/* A group of buttons in a pop-up footer fills the footer (Check and send, Your wallet, Cash Out Week): never shrinks to the left */
+.gc .gc-modal__foot > div { flex: 1 1 auto; min-width: 0; width: 100%; }
+.gc .gc-send__actions .gc-btn { width: 100%; }
+
+/* ── One button system (board docs/design/button-system.html, 16 Dec 2026) ──
+   Main and second buttons: 52px / 16px on phones, 48px / 15px on laptops. Small buttons inside a row: 40px, lavender. */
+.gc .gc-btn { height: 52px; font-size: 16px; }
+@media (min-width: 768px) {
+  .gc .gc-btn, .gc .gc-modal .gc-btn, .gc .gc-modal__foot .gc-btn, .gc .gc-col--desk .gc-btn { height: 48px; font-size: 15px; }
+}
+.gc .gc-btn.gc-vote-nudge__btn { width: auto; flex: none; height: 40px; padding: 0 16px; font-size: 14px; font-weight: 800; background: var(--gc-lav, #ebe8fe); color: var(--gc-pu-text); border: 0; }
+.gc .gc-btn.gc-vote-nudge__btn:active { background: #ddd6fd; }
+.gc .gc-linkrow { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; }
+.gc .gc-linkrow__link { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 13px; }
+/* Number pad: 56px keys where the phone has room, 48px on short phones */
+.gc .gc-keys__key { min-height: 56px; }
+@media (max-height: 780px) { .gc .gc-keys__key { min-height: 48px; } }
+@media (max-height: 680px) { .gc .gc-keys__key { min-height: 44px; } }

@@ -511,7 +511,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
   };
 
   const primary = (label: string, onClick: () => void, enabled: boolean) => (
-    <button type="button" onClick={onClick} disabled={!enabled || busy} className={`gc-btn gc-hit ${enabled && !busy ? '' : 'gc-btn--dis'}`} style={{ height: 46, width: '100%' }}>
+    <button type="button" onClick={onClick} disabled={!enabled || busy} className={`gc-btn gc-hit ${enabled && !busy ? '' : 'gc-btn--dis'}`} style={{ width: '100%' }}>
       {busy ? (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <span className="w-4 h-4 rounded-full border border-current border-t-transparent animate-spin" aria-hidden="true" />
@@ -688,7 +688,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
     );
     footer = (
       <>
-        <button type="button" onClick={() => setStep('amount')} className="gc-btn gc-btn--white gc-hit" style={{ height: 46, width: 'auto', flex: '1 1 0' }}>Back</button>
+        <button type="button" onClick={() => setStep('amount')} className="gc-btn gc-btn--white gc-hit" style={{ width: 'auto', flex: '1 1 0' }}>Back</button>
         <div style={{ flex: '2 1 0' }}>{primary('Get bank details to pay', () => void submitDetails(), confirmOk)}</div>
       </>
     );
@@ -797,7 +797,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
     );
     footer = (
       <>
-        <button type="button" onClick={() => setStep('amount')} className="gc-btn gc-btn--white gc-hit" style={{ height: 46, width: 'auto', flex: '1 1 0' }}>Back</button>
+        <button type="button" onClick={() => setStep('amount')} className="gc-btn gc-btn--white gc-hit" style={{ width: 'auto', flex: '1 1 0' }}>Back</button>
         <div style={{ flex: '2 1 0' }}>{primary('Continue', () => { setError(null); setStep('confirm'); }, detailsOk)}</div>
       </>
     );
@@ -834,7 +834,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
     );
     footer = (
       <>
-        <button type="button" onClick={() => setStep('details')} className="gc-btn gc-btn--white gc-hit" style={{ height: 46, width: 'auto', flex: '1 1 0' }}>Back</button>
+        <button type="button" onClick={() => setStep('details')} className="gc-btn gc-btn--white gc-hit" style={{ width: 'auto', flex: '1 1 0' }}>Back</button>
         <div style={{ flex: '2 1 0' }}>{primary('Get bank details', () => void submitDetails(), confirmOk)}</div>
       </>
     );
@@ -920,7 +920,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
         )}
       </>
     );
-    footer = <button type="button" onClick={finish} className="gc-btn gc-btn--white gc-hit" style={{ height: 46, width: '100%' }}>Hide this (keep the tab open)</button>;
+    footer = <button type="button" onClick={finish} className="gc-btn gc-btn--white gc-hit" style={{ width: '100%' }}>Hide this (keep the tab open)</button>;
   } else if (step === 'swap') {
     title = `Get your ${what} now`;
     body = (
@@ -954,7 +954,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
         </div>
       </>
     );
-    footer = <button type="button" onClick={finish} className="gc-btn gc-btn--white gc-hit" style={{ height: 46, width: '100%' }}>Hide this (keep the tab open)</button>;
+    footer = <button type="button" onClick={finish} className="gc-btn gc-btn--white gc-hit" style={{ width: '100%' }}>Hide this (keep the tab open)</button>;
   } else {
     title = 'All done';
     body = (

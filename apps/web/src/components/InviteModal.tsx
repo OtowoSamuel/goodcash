@@ -55,7 +55,7 @@ export const InviteModal: React.FC<{ wallet: string; onClose: () => void; onVote
       z={70}
       tone="white"
       footer={
-        <button type="button" className="gc-btn gc-hit" style={{ height: 46, width: '100%' }} onClick={() => void share()}>
+        <button type="button" className="gc-btn gc-hit" onClick={() => void share()}>
           Share my link
         </button>
       }
@@ -98,10 +98,12 @@ export const InviteModal: React.FC<{ wallet: string; onClose: () => void; onVote
       {onVote && <VoteNudge wallet={wallet} onVote={onVote} style={{ marginTop: 12 }} />}
 
       <div className="gc-sm" style={{ marginTop: 12, marginBottom: 4, fontWeight: 800 }}>Your link</div>
-      <div className="gc-note" style={{ wordBreak: 'break-all', userSelect: 'all' }}>{link}</div>
-      <button type="button" className="gc-btn gc-btn--white gc-hit" style={{ height: 42, width: '100%', marginTop: 8 }} onClick={() => void copy()}>
-        {copied ? 'Copied' : 'Copy link'}
-      </button>
+      <div className="gc-note gc-copyrow gc-linkrow">
+        <span className="gc-linkrow__link" style={{ userSelect: 'all' }} title={link}>{link}</span>
+        <button type="button" className="gc-copybtn gc-hit" aria-label="Copy your link" onClick={() => void copy()}>
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+      </div>
 
       {info && (
         <div className="gc-sm" style={{ marginTop: 14 }} aria-live="polite">

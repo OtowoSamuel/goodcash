@@ -58,10 +58,10 @@ export const VerifyGate: React.FC<Props> = ({ wallet, intent, onClose, onVerifie
       onClose={onClose}
       footer={
         <div style={{ display: 'flex', gap: 10, width: '100%', flexWrap: 'wrap' }}>
-          <button type="button" onClick={verify} disabled={busy !== null} className="gc-btn gc-btn--yellow gc-hit" style={{ height: 46, flex: '1 1 160px' }}>
+          <button type="button" onClick={verify} disabled={busy !== null} className="gc-btn gc-btn--yellow gc-hit" style={{ flex: '1 1 160px' }}>
             {busy === 'signing' ? 'Check your wallet…' : 'Verify with GoodDollar'}
           </button>
-          <button type="button" onClick={check} disabled={busy !== null} className="gc-btn gc-btn--white gc-hit" style={{ height: 46, flex: '1 1 160px' }}>
+          <button type="button" onClick={check} disabled={busy !== null} className="gc-btn gc-btn--white gc-hit" style={{ flex: '1 1 160px' }}>
             {busy === 'checking' ? 'Checking…' : "I've verified"}
           </button>
         </div>

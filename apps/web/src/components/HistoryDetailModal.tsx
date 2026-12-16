@@ -198,11 +198,11 @@ const TransferDetail: React.FC<HistoryDetailModalProps> = ({ item, naira, savedS
         footer={
           <>
             {(item.orderId || item.txHash) && (
-              <button type="button" onClick={refresh} disabled={loading} className={`gc-btn gc-hit ${loading ? 'gc-btn--dis' : ''}`} style={{ height: 46, width: 'auto', flex: '1 1 0', minWidth: 0 }}>
+              <button type="button" onClick={refresh} disabled={loading} className={`gc-btn gc-hit ${loading ? 'gc-btn--dis' : ''}`} style={{ width: 'auto', flex: '1 1 0', minWidth: 0 }}>
                 {loading ? 'Checking…' : 'Refresh status'}
               </button>
             )}
-            <button type="button" onClick={onClose} className="gc-btn gc-btn--white gc-hit" style={{ height: 46, width: 'auto', flex: '1 1 0', minWidth: 0 }}>Close</button>
+            <button type="button" onClick={onClose} className="gc-btn gc-btn--white gc-hit" style={{ width: 'auto', flex: '1 1 0', minWidth: 0 }}>Close</button>
           </>
         }
       >

@@ -100,10 +100,10 @@ export const SupportModal: React.FC<SupportModalProps> = ({ context, defaultTopi
       z={70}
       footer={
         <>
-          <button type="button" onClick={send} disabled={busy} className={`gc-btn gc-hit ${busy ? 'gc-btn--dis' : ''}`} style={{ height: 46, width: 'auto', flex: '1 1 0', minWidth: 0 }}>
+          <button type="button" onClick={send} disabled={busy} className={`gc-btn gc-hit ${busy ? 'gc-btn--dis' : ''}`} style={{ width: 'auto', flex: '1 1 0', minWidth: 0 }}>
             {busy ? 'Sending…' : 'Send message'}
           </button>
-          <button type="button" onClick={onClose} className="gc-btn gc-btn--white gc-hit" style={{ height: 46, width: 'auto', flex: '1 1 0', minWidth: 0 }}>
+          <button type="button" onClick={onClose} className="gc-btn gc-btn--white gc-hit" style={{ width: 'auto', flex: '1 1 0', minWidth: 0 }}>
             Cancel
           </button>
         </>

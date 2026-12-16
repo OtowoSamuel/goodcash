@@ -137,7 +137,7 @@ export const HomeLinks: React.FC<{
       )}
       {open && (
         <Modal label={label(open)} title={label(open)} onClose={() => setOpen(null)} z={70} tone="white" footer={
-          <button type="button" className="gc-btn gc-hit" style={{ height: 46, width: '100%' }} onClick={() => setOpen(null)}>
+          <button type="button" className="gc-btn gc-hit" style={{ width: '100%' }} onClick={() => setOpen(null)}>
             Got it
           </button>
         }>

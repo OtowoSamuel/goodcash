@@ -75,11 +75,11 @@ export const BankDetailsModal: React.FC<BankDetailsModalProps> = ({ isOpen, onCl
             onClick={handleSave}
             disabled={!canSave}
             className={`gc-btn gc-hit ${canSave ? '' : 'gc-btn--dis'}`}
-            style={{ height: 46, width: 'auto', flex: '1 1 0', minWidth: 0 }}
+            style={{ width: 'auto', flex: '1 1 0', minWidth: 0 }}
           >
             Save details
           </button>
-          <button type="button" onClick={onClose} className="gc-btn gc-btn--white gc-hit" style={{ height: 46, width: 'auto', flex: '1 1 0', minWidth: 0 }}>
+          <button type="button" onClick={onClose} className="gc-btn gc-btn--white gc-hit" style={{ width: 'auto', flex: '1 1 0', minWidth: 0 }}>
             Cancel
           </button>
         </>

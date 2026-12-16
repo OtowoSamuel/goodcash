@@ -101,10 +101,10 @@ export const VerifyReturn: React.FC<Props> = ({ wallet, intent, recheck, onDone,
         onClose={onDone}
         footer={
           <div style={{ display: 'flex', gap: 10, width: '100%', flexWrap: 'wrap' }}>
-            <button type="button" onClick={onVote} className="gc-btn gc-btn--yellow gc-hit" style={{ height: 46, flex: '1 1 160px' }}>
+            <button type="button" onClick={onVote} className="gc-btn gc-btn--yellow gc-hit" style={{ flex: '1 1 160px' }}>
               Vote for GoodCash
             </button>
-            <button type="button" onClick={onDone} className="gc-btn gc-btn--white gc-hit" style={{ height: 46, flex: '1 1 160px' }}>
+            <button type="button" onClick={onDone} className="gc-btn gc-btn--white gc-hit" style={{ flex: '1 1 160px' }}>
               Skip for now
             </button>
           </div>
@@ -127,10 +127,10 @@ export const VerifyReturn: React.FC<Props> = ({ wallet, intent, recheck, onDone,
       footer={
         timedOut ? (
           <div style={{ display: 'flex', gap: 10, width: '100%', flexWrap: 'wrap' }}>
-            <button type="button" onClick={tryAgain} disabled={busy} className="gc-btn gc-btn--yellow gc-hit" style={{ height: 46, flex: '1 1 160px' }}>
+            <button type="button" onClick={tryAgain} disabled={busy} className="gc-btn gc-btn--yellow gc-hit" style={{ flex: '1 1 160px' }}>
               {busy ? 'Check your wallet…' : 'Try again'}
             </button>
-            <button type="button" onClick={() => { setPhase('checking'); setRound((r) => r + 1); }} disabled={busy} className="gc-btn gc-btn--white gc-hit" style={{ height: 46, flex: '1 1 160px' }}>
+            <button type="button" onClick={() => { setPhase('checking'); setRound((r) => r + 1); }} disabled={busy} className="gc-btn gc-btn--white gc-hit" style={{ flex: '1 1 160px' }}>
               Check again
             </button>
           </div>

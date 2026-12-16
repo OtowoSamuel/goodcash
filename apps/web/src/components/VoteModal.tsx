@@ -302,7 +302,7 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
   const canVote = phase === 'ready' && !!plan && plan.ok && !!fee && (fee.enough || !feeGiftGone);
 
   const primary = (label: string, onClick: () => void, enabled: boolean) => (
-    <button type="button" onClick={onClick} disabled={!enabled || busy} className={`gc-btn gc-hit ${enabled && !busy ? '' : 'gc-btn--dis'}`} style={{ height: 46, width: '100%' }}>
+    <button type="button" onClick={onClick} disabled={!enabled || busy} className={`gc-btn gc-hit ${enabled && !busy ? '' : 'gc-btn--dis'}`} style={{ width: '100%' }}>
       {busy ? (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <span className="w-4 h-4 rounded-full border border-current border-t-transparent animate-spin" aria-hidden="true" />
@@ -328,7 +328,7 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
   if (walletLink) {
     footer = (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
-        <button type="button" onClick={openWalletApp} className="gc-btn gc-btn--white gc-hit" style={{ height: 46, width: '100%' }}>
+        <button type="button" onClick={openWalletApp} className="gc-btn gc-btn--white gc-hit" style={{ width: '100%' }}>
           Open {walletLink.name} to approve
         </button>
         {footer}
@@ -376,7 +376,7 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
           <div className="gc-sm">
             To vote, you must be verified with GoodDollar. Your wallet approves a free message (no money), GoodDollar opens for a short face check, then brings you back here to vote.
           </div>
-          <button type="button" onClick={() => void verifyNow()} disabled={verifying} className="gc-btn gc-btn--white gc-hit" style={{ height: 46, width: '100%', marginTop: 10 }}>
+          <button type="button" onClick={() => void verifyNow()} disabled={verifying} className="gc-btn gc-btn--white gc-hit" style={{ width: '100%', marginTop: 10 }}>
             {verifying ? 'Check your wallet…' : 'Verify with GoodDollar'}
           </button>
           {verifyProblem && <div className="gc-sm" role="status" style={{ marginTop: 8, fontWeight: 600 }}>{verifyProblem}</div>}
@@ -434,7 +434,7 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
                     You need about <b>{celoText(fee.needCelo)} CELO</b> and have {celoText(fee.haveCelo)}.{' '}
                     {!feeGiftGone && <>Tap Vote and we send this fee free (once). Approve a free message first.</>}
                     {feeGiftGone && onAddCelo && (
-                      <button type="button" className="gc-btn gc-btn--white gc-hit" style={{ height: 42, width: '100%', marginTop: 8 }} onClick={onAddCelo}>
+                      <button type="button" className="gc-btn gc-btn--white gc-hit" style={{ width: '100%', marginTop: 8 }} onClick={onAddCelo}>
                         Add CELO with naira
                       </button>
                     )}
