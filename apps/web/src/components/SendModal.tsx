@@ -21,7 +21,7 @@ import {
 } from '../lib/send';
 
 /**
- * Send G$ to another wallet (approved board docs/design/send-to-wallet.html, 14 Dec 2026). For email wallets only.
+ * Send G$ to another wallet (approved board docs/design/send-to-wallet.html, 14 Dec 2026). For every wallet (founder, 16 Dec 2026): the person's own wallet signs the transfer.
  * Ideas from other apps: recent wallets at the top (Valora), a check of who you are sending to before you send (OPay's
  * name check: here, whether the wallet is verified with GoodDollar), a first-send warning (imToken), and the whole
  * address in groups of 4 so a look-alike address is easy to spot (Binance, Kraken).

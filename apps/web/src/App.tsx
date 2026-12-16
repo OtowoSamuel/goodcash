@@ -1813,7 +1813,7 @@ export function App({
               <CopyButton text={walletAddress} selectTarget={() => document.getElementById('wallet-sheet-addr')} />
             </div>
           </div>
-          {activeProviderKind() === 'magic' && (
+          {(
             <button
               type="button"
               className="gc-btn gc-btn--white gc-hit"
@@ -1940,7 +1940,7 @@ export function App({
         walletAddress={walletAddress ?? (opening ? lastWalletAtStart : null)}
         onConnectWallet={handleConnectWallet}
         onDisconnectWallet={handleDisconnectWallet}
-        onSend={walletAddress && activeProviderKind() === 'magic' ? () => setSendOpen(true) : undefined}
+        onSend={walletAddress ? () => setSendOpen(true) : undefined}
         language={language}
         isDemoMode={isDemoMode}
       />
