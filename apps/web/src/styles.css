@@ -2576,3 +2576,14 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-open__side { background: #ebe8fe; border-radius: 22px; padding: 28px; display: flex; flex-direction: column; gap: 12px; min-height: 254px; }
 .gc .gc-open__row { display: flex; align-items: center; gap: 12px; }
 .gc .gc-open__rowtext { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+
+/* ── Buttons that fit (board docs/design/buttons-and-loading.html, 16 Dec 2026) ──
+   Pop-up buttons: one size (52px, 16px text), at least 20px each side, so words never touch the edges. */
+.gc .gc-btn { padding-left: 20px; padding-right: 20px; text-align: center; line-height: 1.2; }
+.gc .gc-modal .gc-btn, .gc .gc-modal__foot .gc-btn { height: 52px; font-size: 16px; }
+.gc .gc-modal__foot .gc-wsheet__foot { display: flex; flex-direction: column; gap: 10px; }
+.gc .gc-wsheet__send { gap: 8px; }
+@media (max-width: 340px) { .gc .gc-modal .gc-btn, .gc .gc-modal__foot .gc-btn { font-size: 15px; padding-left: 16px; padding-right: 16px; } }
+/* Money that is still being worked out: a shimmer the size of the number */
+.gc .gc-amt-sk { display: inline-block; width: 150px; max-width: 70%; height: 34px; border-radius: 10px; vertical-align: middle; }
+@media (prefers-reduced-motion: reduce) { .gc .gc-open__sk { animation: none; } }

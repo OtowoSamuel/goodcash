@@ -209,7 +209,7 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
           <span className="gc-big" aria-label={mode === 'naira' ? 'Amount in naira' : 'Naira you receive'}>
             {mode === 'naira'
               ? `₦${targetNaira.toLocaleString('en-US')}`
-              : pricing && !payoutPaused ? 'Working it out…' : nairaEstimate !== null ? `₦${nairaEstimate.toLocaleString()}` : '₦—'}
+              : pricing && !payoutPaused ? <span className="gc-open__sk gc-amt-sk" role="status" aria-label="Working out the naira amount" /> : nairaEstimate !== null ? `₦${nairaEstimate.toLocaleString()}` : '₦—'}
           </span>
           <span className="gc-pill gc-pill--mint">
             NGN

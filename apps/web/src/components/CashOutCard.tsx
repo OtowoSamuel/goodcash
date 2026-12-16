@@ -300,10 +300,7 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
           ) : (
           <div className="gc-big" role="status" aria-live="polite">
             {isCalculating ? (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, fontSize: 18 }}>
-                <span className="w-5 h-5 shrink-0 rounded-full border-4 border-[#e1ddfe] border-t-transparent animate-spin" aria-hidden="true" />
-                Working it out…
-              </span>
+              <span className="gc-open__sk gc-amt-sk" aria-label="Working out the naira amount" />
             ) : Number.isFinite(rate.netNaira) ? (
               formatNaira(rate.netNaira)
             ) : (

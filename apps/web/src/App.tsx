@@ -1801,9 +1801,14 @@ export function App({
           onClose={() => setWalletSheetOpen(false)}
           z={120}
           footer={
-            <button type="button" className="gc-btn gc-btn--white gc-hit" onClick={handleDisconnectWallet}>
-              Disconnect wallet
-            </button>
+            <div className="gc-wsheet__foot">
+              <button type="button" className="gc-btn gc-btn--white gc-hit" onClick={handleDisconnectWallet}>
+                Disconnect wallet
+              </button>
+              <p className="gc-sm" style={{ margin: 0, textAlign: 'center' }}>
+                This only signs you out here. Your money stays in your wallet.
+              </p>
+            </div>
           }
         >
           <div className="gc-card">
@@ -1816,18 +1821,16 @@ export function App({
           {(
             <button
               type="button"
-              className="gc-btn gc-btn--white gc-hit"
+              className="gc-btn gc-wsheet__send gc-hit"
               onClick={() => {
                 setWalletSheetOpen(false);
                 setSendOpen(true);
               }}
             >
-              Send to another wallet
+              <Icon name="cashOut" size={18} />
+              Send G$
             </button>
           )}
-          <p className="gc-sm" style={{ margin: 0 }}>
-            This only signs you out here. Your money stays in your wallet.
-          </p>
         </Modal>
       )}
       {sendOpen && walletAddress && (
