@@ -172,16 +172,10 @@ describe('Add G$ with no signature', () => {
     expect(await status()).toMatchObject({ stage: 'done', arrived: false, convert: 'refund' });
   });
 
-  it('D6. the old signature route is refused for these orders', async () => {
+  it('D6. the old signature routes are gone for every order', async () => {
     await call('POST', '/onramp/orders', orderBody());
-    const res = await call('POST', '/relay/quote', { wallet: WALLET, amount: '3000000', asset: 'g', orderId: ID });
-    expect(res.status).toBe(409);
-  });
-
-  it('D7. switched off, orders go back to the wallet as before', async () => {
-    env.ONRAMP_DIRECT = 'off';
-    const res = await call('POST', '/onramp/orders', orderBody());
-    expect(await res.json()).not.toHaveProperty('auto');
-    expect(paycrestBodies[0].destination?.recipient?.address).toBe(WALLET);
+    for (const [m, path] of [['POST', '/relay/quote'], ['POST', '/relay/execute'], ['GET', '/relay/status?requestId=' + RID]] as const) {
+      expect((await call(m, path, m === 'POST' ? { wallet: WALLET, amount: '3000000', asset: 'g', orderId: ID } : undefined)).status).toBe(410);
+    }
   });
 });

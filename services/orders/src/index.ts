@@ -17,7 +17,6 @@ import { onrampMaxNaira, readOnrampWatch, watchOnrampPrice } from './onrampWatch
 import { activeCampaigns, recordCampaignTap } from './campaigns';
 import { explorerUrl } from './explorer';
 import { watchPayoutPrice, payoutHealth } from './payoutWatch';
-import { checkRelayQuote } from '@goodcash/core';
 import { handleStats } from './stats';
 import { giveCashOutFee, cashOutFeeStatus, type CashOutFeeEnv } from './cashOutFee';
 import { bonusFor, payFirstCashOutBonus, type BonusEnv } from './bonus';
@@ -57,8 +56,6 @@ export interface Env {
   ROUTER_V2_DEPLOY_BLOCK?: string; // Block the one-tap router was deployed in (where history scanning starts)
   SENDER_FEE?: string;            // Optional GoodCash fee in USDT (needs SENDER_FEE_ADDRESS)
   RELAY_API_KEY?: string;         // Optional key for the swap service (a secret; raises its limits)
-  /** "off" goes back to dollars landing in the customer's wallet and a signature (depositAddress.ts). On otherwise. */
-  ONRAMP_DIRECT?: string;
   SENDER_FEE_ADDRESS?: string;    // Wallet that receives SENDER_FEE or SENDER_FEE_PERCENT
   SENDER_FEE_PERCENT?: string;    // GoodCash fee as a percent of each cash out (for example "1"). Needs SENDER_FEE_ADDRESS
   RESEND_API_KEY?: string;        // Optional: emails support tickets to SUPPORT_INBOX (secret)
@@ -2212,18 +2209,17 @@ async function handleCreateOnrampOrder(request: Request, env: Env): Promise<Resp
   const asset = parseAsset(input.asset);
 
   // No signature (depositAddress.ts): the dollars go to a one-time Relay address that can only deliver to this wallet
-  let deposit: { address: string; requestId: string } | null = null;
-  if (env.ONRAMP_DIRECT !== 'off') {
-    try {
-      const d = await getDepositAddress(env, { wallet: input.wallet, asset, amountUsdc: maxUsdc });
-      const watched = (await readRelayWatch(env.ORDER_STORE).catch(() => null))?.[asset] ?? null;
-      const perUsd = Number(d.amountOut) / 1e18 / (Number(maxUsdc) / 1e6);
-      if (watched && priceLooksWrong(perUsd, watched.refPerUsd)) throw new Error(`price looks wrong: ${Math.round(perUsd)} per dollar`);
-      deposit = { address: d.address, requestId: d.requestId };
-    } catch (e) {
-      console.error('[onramp] no deposit address:', (e as Error)?.message);
-      return err('Adding G$ is not available right now. Please try again later. Nothing has been taken.', 503);
-    }
+  // Never to the wallet itself: that would leave dollars the customer could only move with the old signature
+  let deposit: { address: string; requestId: string };
+  try {
+    const d = await getDepositAddress(env, { wallet: input.wallet, asset, amountUsdc: maxUsdc });
+    const watched = (await readRelayWatch(env.ORDER_STORE).catch(() => null))?.[asset] ?? null;
+    const perUsd = Number(d.amountOut) / 1e18 / (Number(maxUsdc) / 1e6);
+    if (watched && priceLooksWrong(perUsd, watched.refPerUsd)) throw new Error(`price looks wrong: ${Math.round(perUsd)} per dollar`);
+    deposit = { address: d.address, requestId: d.requestId };
+  } catch (e) {
+    console.error('[onramp] no deposit address:', (e as Error)?.message);
+    return err('Adding G$ is not available right now. Please try again later. Nothing has been taken.', 503);
   }
 
   const reference = generateRef('goodcash-in');
@@ -2243,7 +2239,7 @@ async function handleCreateOnrampOrder(request: Request, env: Env): Promise<Resp
         },
       },
     },
-    destination: { type: 'crypto', currency: 'USDC', recipient: { address: deposit?.address ?? input.wallet, network: 'base' } },
+    destination: { type: 'crypto', currency: 'USDC', recipient: { address: deposit.address, network: 'base' } },
     reference,
   };
 
@@ -2282,13 +2278,14 @@ async function handleCreateOnrampOrder(request: Request, env: Env): Promise<Resp
       asset,
       createdAt,
       usdc: maxUsdc.toString(),
-      ...(deposit ? { deposit: deposit.address, depositRequest: deposit.requestId } : {}),
+      deposit: deposit.address,
+      depositRequest: deposit.requestId,
       ...(inviterFrom(input.ref) ? { ref: inviterFrom(input.ref) } : {}),
     }),
     { expirationTtl: 14 * 24 * 3600 }
   );
   // The scheduled job finishes no-signature orders (History, "arrived" email) even when the app is closed
-  if (deposit) await env.ORDER_STORE.put(`onrampdirect:${order.id}`, '1', { expirationTtl: 4 * 24 * 3600 }).catch(() => undefined);
+  await env.ORDER_STORE.put(`onrampdirect:${order.id}`, '1', { expirationTtl: 4 * 24 * 3600 }).catch(() => undefined);
   // History is a convenience. The order already exists at the partner, so a storage hiccup here must never turn into
   // an error for the customer (they would think nothing was created and might pay twice).
   try {
@@ -2312,247 +2309,15 @@ async function handleCreateOnrampOrder(request: Request, env: Env): Promise<Resp
       validUntil: pa.validUntil,
       maxUsdc: maxUsdc.toString(),
       // The G$ arrives by itself: the app shows no "Get my G$" step
-      ...(deposit ? { auto: true } : {}),
+      auto: true,
     },
     201
   );
 }
 
-// The swap service is reached through us, so its key (if any) stays secret and this is not an open relay:
-// only the one fixed swap (dollars on Base -> G$ on Celo, to the customer's own wallet) can be asked for.
+// The swap service's key (if any) stays on the server
 function relayHeaders(env: Env): Record<string, string> {
   return { 'Content-Type': 'application/json', Accept: 'application/json', ...(env.RELAY_API_KEY ? { 'x-api-key': env.RELAY_API_KEY } : {}) };
-}
-
-const RelayQuoteSchema = z.object({
-  wallet: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
-  amount: z.string().regex(/^\d{1,12}$/), // USDC, 6 decimals
-  asset: z.enum(['g', 'celo']).optional(),
-  /** The naira order being converted. Its own delivered dollars are the most that may be converted. */
-  orderId: z.string().regex(/^[0-9a-f-]{36}$/),
-});
-
-async function handleRelayQuote(request: Request, env: Env): Promise<Response> {
-  const limited = await checkRateLimit(request, env, 'relay');
-  if (limited) return limited;
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return err('Invalid JSON body');
-  }
-  const parsed = RelayQuoteSchema.safeParse(body);
-  if (!parsed.success || BigInt(parsed.data.amount) < 500_000n) return err('Some details were missing or not right. Please try again.');
-
-  // Only this order's own dollars may be converted: never the rest of the wallet, never another order's
-  const asset = parseAsset(parsed.data.asset);
-  const amount = BigInt(parsed.data.amount);
-  const cap = await onrampOrderCap(parsed.data.orderId, env).catch(() => null);
-  if (!cap) return err('We could not find this order. Please try again.', 404);
-  // A no-signature order's dollars go straight to Relay: there is nothing in the wallet to sign for
-  if (await directOnrampMeta(parsed.data.orderId, env)) return err('Your G$ is on its way by itself. Nothing to sign.', 409);
-  if (cap.wallet !== parsed.data.wallet.toLowerCase() || cap.asset !== asset) return err('Some details were missing or not right. Please try again.');
-  if (amount > cap.maxUsdc) {
-    console.error(`[relay] quote refused: ${amount} is more than the ${cap.maxUsdc} this order delivers`);
-    return err('Some details were missing or not right. Please try again.');
-  }
-  // One conversion per order: a second tap must not convert more of the wallet's dollars
-  const held = await conversionHeld(env, parsed.data.orderId);
-  if (held) return err(held, 409);
-
-  try {
-    const res = await fetch('https://api.relay.link/quote/v2', {
-      method: 'POST',
-      headers: relayHeaders(env),
-      body: JSON.stringify({
-        user: parsed.data.wallet,
-        recipient: parsed.data.wallet,
-        originChainId: 8453,
-        originCurrency: BASE_USDC,
-        destinationChainId: 42220,
-        destinationCurrency: ONRAMP_ASSETS[parseAsset(parsed.data.asset)].address,
-        tradeType: 'EXACT_INPUT',
-        amount: parsed.data.amount,
-        usePermit: true,
-      }),
-    });
-    if (!res.ok) {
-      console.error(`[relay] quote ${res.status}`);
-      return err('Could not get a price right now. Please try again.', 502);
-    }
-    const quote = (await res.json()) as Parameters<typeof checkRelayQuote>[0];
-    // Our own check of what the customer would be asked to sign, before it leaves the server
-    try {
-      checkRelayQuote(quote, { wallet: parsed.data.wallet, amount, asset });
-    } catch (e) {
-      console.error('[relay] quote refused:', (e as Error).message);
-      return err('Could not get a price right now. Please try again.', 502);
-    }
-    // Relay can quote a price it cannot deliver (6 Dec 2026): stop before the customer signs anything
-    const outAtomic = (quote as { details?: { currencyOut?: { amount?: string } } }).details?.currencyOut?.amount;
-    const perUsd = typeof outAtomic === 'string' && /^\d+$/.test(outAtomic) ? Number(BigInt(outAtomic)) / 1e18 / (Number(amount) / 1e6) : null;
-    const watched = (await readRelayWatch(env.ORDER_STORE))?.[asset] ?? null;
-    if (watched?.health === 'down' || priceLooksWrong(perUsd, watched?.refPerUsd ?? null)) {
-      console.error(`[relay] conversion refused, price looks wrong: ${perUsd === null ? 'none' : Math.round(perUsd)} per dollar, normal ${Math.round(watched?.refPerUsd ?? 0)}`);
-      return err(`We can't turn your dollars into ${ONRAMP_ASSETS[asset].label} right now. Your dollars are safe in your wallet. Please try again in a few hours.`, 503);
-    }
-    // Remember which order, wallet, asset and amount this price was for, so the signed answer can only be used for that
-    const quoted = (quote as { requestId?: string }).requestId;
-    if (typeof quoted !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(quoted)) {
-      console.error('[relay] quote had no usable request id');
-      return err('Could not get a price right now. Please try again.', 502);
-    }
-    const binding: QuoteBinding = { orderId: parsed.data.orderId, wallet: parsed.data.wallet.toLowerCase(), asset, amount: amount.toString(), at: Date.now() };
-    await env.ORDER_STORE.put(`onrampq:${quoted.toLowerCase()}`, JSON.stringify(binding), { expirationTtl: 3600 });
-    return json(quote);
-  } catch (e) {
-    console.error('[relay] quote failed:', e);
-    return err('Could not get a price right now. Please try again.', 503);
-  }
-}
-
-const RelayExecuteSchema = z.object({
-  signature: z.string().regex(/^0x[0-9a-fA-F]{130,}$/),
-  requestId: z.string().regex(/^0x[0-9a-fA-F]{64}$/),
-  kind: z.literal('eip3009'),
-  api: z.enum(['swap', 'bridge', 'user-swap']).optional(),
-  /** The order this signature is for. Required: it must be the order the price was quoted for. */
-  orderId: z.string().regex(/^[0-9a-f-]{36}$/),
-});
-
-/** What a price was quoted for. Stored at quote time, checked again when the signed answer comes back. */
-interface QuoteBinding {
-  orderId: string;
-  wallet: string;
-  asset: OnrampAsset;
-  amount: string;
-  at: number;
-}
-
-/** A conversion attempt on an order: reserved BEFORE the swap service is asked, kept if its answer is unclear. */
-interface ConversionMarker {
-  requestId: string;
-  at: number;
-}
-
-/** A signed permit stops working within 30 minutes (the guard enforces this); a little longer here for clock drift. */
-const PERMIT_VALID_MS = 35 * 60_000;
-const UNCLEAR_MESSAGE = 'We could not confirm whether this went through. Your money has not been lost. Please wait a few minutes and check History before trying again.';
-
-function parseConversionMarker(raw: string | null): ConversionMarker | null {
-  if (!raw) return null;
-  // The first version stored just the request id
-  if (/^0x[0-9a-fA-F]{64}$/.test(raw)) return { requestId: raw, at: 0 };
-  try {
-    const m = JSON.parse(raw) as Partial<ConversionMarker>;
-    return typeof m.requestId === 'string' && /^0x[0-9a-fA-F]{64}$/.test(m.requestId) ? { requestId: m.requestId, at: Number(m.at) || 0 } : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Whether this order already has a conversion that is done or may still be going through. Null means free to start one.
- * A previous attempt only stops counting when the swap service says it failed or was refunded, or when it never
- * showed up and the signed permit has run out (so it can no longer be used).
- */
-async function conversionHeld(env: Env, orderId: string, sameRequestId?: string): Promise<string | null> {
-  const marker = parseConversionMarker(await env.ORDER_STORE.get(`onrampconv:${orderId}`));
-  if (!marker) return null;
-  if (sameRequestId && marker.requestId.toLowerCase() === sameRequestId.toLowerCase()) return null;
-  let st = 'unknown';
-  try {
-    const sres = await fetch(`https://api.relay.link/intents/status/v3?requestId=${marker.requestId}`, { headers: relayHeaders(env) });
-    if (sres.ok) st = String(((await sres.json()) as { status?: string }).status ?? 'unknown');
-  } catch {
-    // no answer counts as not finished
-  }
-  if (st === 'failure' || st === 'refund') return null;
-  if (st === 'success') return 'This order was already converted. Nothing more was taken.';
-  if (st !== 'pending' && Date.now() - marker.at > PERMIT_VALID_MS) return null;
-  return UNCLEAR_MESSAGE;
-}
-
-async function handleRelayExecute(request: Request, env: Env): Promise<Response> {
-  const limited = await checkRateLimit(request, env, 'relay');
-  if (limited) return limited;
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return err('Invalid JSON body');
-  }
-  const parsed = RelayExecuteSchema.safeParse(body);
-  if (!parsed.success) return err('Some details were missing or not right. Please try again.');
-  const { signature, orderId, ...rest } = parsed.data;
-
-  // The signed answer must be for a price WE quoted, for this very order
-  const rawBinding = await env.ORDER_STORE.get(`onrampq:${rest.requestId.toLowerCase()}`);
-  let binding: QuoteBinding | null = null;
-  try {
-    binding = rawBinding ? (JSON.parse(rawBinding) as QuoteBinding) : null;
-  } catch {
-    binding = null;
-  }
-  if (!binding || binding.orderId !== orderId) {
-    console.error('[relay] execute refused: request id was not quoted for this order');
-    return err('Some details were missing or not right. Nothing was taken. Please try again.', 400);
-  }
-  // Check-and-reserve as ONE step per order: only one caller at a time may look at this order's conversions and
-  // reserve an attempt, so two signatures sent at the same moment cannot both be accepted.
-  let lock: Awaited<ReturnType<typeof claimLock>>;
-  try {
-    lock = await claimLock(env, `conv:${orderId}`, 20_000);
-  } catch (e) {
-    console.error('[relay] lock service failed:', e);
-    return err('The swap could not be started. Nothing was taken. Please try again.', 503);
-  }
-  if (!lock.ok) return err(UNCLEAR_MESSAGE, 409);
-  try {
-    // Another attempt on this order that is done or may still be going through blocks this one
-    const held = await conversionHeld(env, orderId, rest.requestId);
-    if (held) return err(held, 409);
-    // Reserve the attempt BEFORE the swap service is asked. If it cannot be reserved, do not go on.
-    await env.ORDER_STORE.put(`onrampconv:${orderId}`, JSON.stringify({ requestId: rest.requestId, at: Date.now() } satisfies ConversionMarker), { expirationTtl: 14 * 24 * 3600 });
-  } catch (e) {
-    console.error('[relay] could not reserve the conversion:', e);
-    return err('The swap could not be started. Nothing was taken. Please try again.', 503);
-  } finally {
-    await lock.release();
-  }
-  try {
-    const res = await fetch(`https://api.relay.link/execute/permits?signature=${signature}`, {
-      method: 'POST',
-      headers: relayHeaders(env),
-      body: JSON.stringify(rest),
-    });
-    if (res.ok) return json(await res.json());
-    console.error(`[relay] execute ${res.status}`);
-    if (res.status >= 400 && res.status < 500) {
-      // A clear refusal: nothing was accepted, so the attempt is released
-      await env.ORDER_STORE.delete(`onrampconv:${orderId}`).catch(() => undefined);
-      return err('The swap could not be started. Nothing was taken. Please try again.', 502);
-    }
-    // The swap service failed in a way that does not say whether it took the signature: keep the reservation
-    return json({ error: UNCLEAR_MESSAGE, uncertain: true, requestId: rest.requestId }, 502);
-  } catch (e) {
-    console.error('[relay] execute failed:', e);
-    // No answer at all: it may have been accepted. Keep the reservation; the signature stops working on its own.
-    return json({ error: UNCLEAR_MESSAGE, uncertain: true, requestId: rest.requestId }, 503);
-  }
-}
-
-async function handleRelayStatus(request: Request, env: Env): Promise<Response> {
-  const requestId = new URL(request.url).searchParams.get('requestId') ?? '';
-  if (!/^0x[0-9a-fA-F]{64}$/.test(requestId)) return err('Some details were missing or not right. Please try again.');
-  try {
-    const res = await fetch(`https://api.relay.link/intents/status/v3?requestId=${requestId}`, { headers: relayHeaders(env) });
-    if (!res.ok) return err('Could not check this right now.', 502);
-    const d = (await res.json()) as { status?: string };
-    return json({ status: d.status ?? 'unknown' });
-  } catch {
-    return err('Could not check this right now.', 503);
-  }
 }
 
 /**
@@ -3425,12 +3190,10 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
     return json(await bonusFor(env as unknown as BonusEnv, wallet).catch(() => ({ state: 'none', naira: 300, endsAt: null })), 200, { 'Cache-Control': 'no-store' });
   }
 
-  if (m === 'POST' && pathname === '/relay/quote') return handleRelayQuote(request, env);
-  if (m === 'POST' && pathname === '/relay/execute') return handleRelayExecute(request, env);
-  if (m === 'GET' && pathname === '/relay/status') {
-    const limitedRead = await checkRateLimit(request, env, 'read', 'read');
-    if (limitedRead) return limitedRead;
-    return handleRelayStatus(request, env);
+  // The old Add G$ signature (USDC authorization to the swap service) is gone for good, 18 Dec 2026: the G$ now
+  // arrives by itself through a one-time deposit address (depositAddress.ts). Nothing here can ask for a signature.
+  if (pathname === '/relay/quote' || pathname === '/relay/execute' || pathname === '/relay/status') {
+    return err('Adding G$ no longer needs a signature. Your G$ arrives by itself.', 410);
   }
 
   // GET /onramp/quote?naira=5000&wallet=0x... - what naira buys in G$ (read-only)

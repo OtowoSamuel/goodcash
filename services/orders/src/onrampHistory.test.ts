@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker, { backfillOnrampHistory, matchOnrampDeliveries } from './index.js';
 import type { Env } from './index.js';
+import { fakeDeposit } from './testDeposit.js';
 
 class MockKV {
   store = new Map<string, string>();
@@ -72,7 +73,6 @@ beforeEach(() => {
     PAYCREST_API_KEY: 'k',
     PAYCREST_API_SECRET: 's',
     PAYCREST_BASE_URL: 'https://api.paycrest.io',
-    ONRAMP_DIRECT: 'off',
     ORDER_STORE: kv as unknown as KVNamespace,
     ALLOWED_ORIGINS: 'https://goodcash.xyz',
     VERIFY_SWAP_ONCHAIN: 'false',
@@ -82,6 +82,8 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       const u = String(url);
+      const dq = fakeDeposit(u, init);
+      if (dq) return dq;
       if (u.includes('forno.celo.org')) {
         const { method, params } = JSON.parse(String(init?.body)) as { method: string; params: string[] };
         if (method === 'eth_getTransactionByHash') return Response.json({ result: { from: txSender[String(params[0]).toLowerCase()] ?? SOLVER } });

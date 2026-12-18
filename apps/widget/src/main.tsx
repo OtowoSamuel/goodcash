@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { GoodCash, type Signer } from '@goodcash/sdk';
 import { CashOutFlow, GoodCashProvider, type CashOutEvent } from '@goodcash/react';
 import { checkHost, readParams, type WidgetParams } from './params';
-import { hostSigner, hostWalletProvider, postToHost } from './bridge';
+import { hostSigner, postToHost } from './bridge';
 import { ConnectGate } from './ConnectGate';
 import type { ConnectedWallet } from './wallet';
 import { TopUpFlow, type TopUpEventType } from './topup/TopUpFlow';
@@ -78,12 +78,10 @@ function Widget({ p }: { p: WidgetParams }) {
     if (p.mode === 'redirect' && p.returnUrl) window.location.assign(p.returnUrl);
   };
 
-  // Adding G$/CELO: the customer pays naira, then signs once in THEIR OWN wallet. An app that already has the customer's
-  // wallet (and says it can sign) signs for them, so no connect step is shown; otherwise the customer connects here.
+  // Adding G$/CELO: the customer pays naira and the G$ arrives in THEIR OWN wallet by itself. Nothing is signed. An app
+  // that already has the customer's wallet passes it, so no connect step is shown; otherwise the customer connects here.
   if (p.flow === 'topup') {
-    const topUpViaHost = viaHost && p.hostTyped;
-    const hostConn: ConnectedWallet | null = topUpViaHost ? { address: p.wallet as `0x${string}`, provider: hostWalletProvider(p.hostOrigin as string, p.wallet as string) as never } : null;
-    const wallet = conn ?? hostConn;
+    const wallet = conn?.address ?? (viaHost ? (p.wallet as string) : undefined);
     if (state.client.mode === 'live' && !wallet) {
       return <ConnectGate theme={theme} intro="Your G$ or CELO is sent straight to your own wallet." onConnected={setConn} onClose={close} />;
     }
@@ -100,8 +98,7 @@ function Widget({ p }: { p: WidgetParams }) {
       <TopUpFlow
         client={state.client}
         theme={theme}
-        wallet={wallet?.address}
-        provider={wallet?.provider as never}
+        wallet={wallet}
         apiBase={API_BASE}
         defaultNaira={p.amountNaira}
         defaultAsset={p.asset}

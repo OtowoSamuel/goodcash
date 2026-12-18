@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { startPolling } from '../lib/polling';
 import { Modal } from './Modal';
@@ -8,24 +8,16 @@ import {
   fetchOnrampQuote,
   fetchOnrampStatus,
   isOrderGone,
-  fetchSwapStatus,
-  friendlyAddError,
   formatNaira,
   ONRAMP_MIN_NAIRA,
   isAdultDate,
   ASSET_LABEL,
   type AddAsset,
-  reportOnrampArrived,
   saveOnrampEmail,
-  convertibleDollars,
-  returnToCelo,
-  startGasFreeSwap,
-  UncertainSwapError,
   type OnrampOrder,
   type OnrampQuote,
   type OnrampStage,
 } from '../lib/addGs';
-import { reportIssue } from '../lib/diag';
 import { BankPicker } from './BankPicker';
 import { StepBar } from './StepBar';
 import { loadSavedAddGs, saveAddGs, type SavedAddGs } from '../lib/addGsSaved';
@@ -34,7 +26,7 @@ import { canRememberId, forgetId, loadRememberedId, rememberId, type SecretStore
 /**
  * Add G$: pay naira by bank transfer and get G$ in your wallet.
  * Steps: amount -> your details -> check and agree -> pay (the bank account to send to, always shown)
- *        -> waiting for your payment -> one tap to get your G$ -> done.
+ *        -> waiting for your payment -> the G$ arrives by itself (nothing to sign) -> done.
  * Customer wording only: no partner, token or network names.
  */
 
@@ -42,7 +34,7 @@ const loadSaved = loadSavedAddGs;
 const save = saveAddGs;
 type Saved = SavedAddGs;
 
-type Step = 'amount' | 'details' | 'confirm' | 'pay' | 'waiting' | 'swap' | 'working' | 'returned' | 'done';
+type Step = 'amount' | 'details' | 'confirm' | 'pay' | 'waiting' | 'working' | 'returned' | 'done';
 
 /** GoodCash's Telegram group, for the rare top-up the swap service sends back */
 const HELP_URL = 'https://t.me/+-WdbjuIWbwMxNGM0';
@@ -111,7 +103,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
   const idStoreArg = idStore === undefined ? undefined : idStore;
   const saved = useRef(loadSaved(wallet));
   const [step, setStep] = useState<Step>(
-    saved.current ? (saved.current.swapRequestId ? (saved.current.swapFailed ? 'swap' : 'working') : saved.current.sent ? 'waiting' : 'pay') : 'amount'
+    saved.current ? (saved.current.sent ? 'waiting' : 'pay') : 'amount'
   );
   const [showBank, setShowBank] = useState(false);
   const [email, setEmail] = useState('');
@@ -272,35 +264,9 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
     };
   }, [amount, step, wallet, asset]);
 
-  // A saved order may have been finished on another device: ask the server once when the pop-up opens on it, and
-  // start fresh if so, instead of asking for "Get my G$" again (8 Dec 2026, phone after the laptop finished it)
-  useEffect(() => {
-    const id = saved.current?.order.orderId;
-    if (!id) return;
-    let live = true;
-    fetchOnrampStatus(id)
-      .then((s) => {
-        if (!live || s.arrived !== true) return;
-        save(null);
-        saved.current = null;
-        setOrder(null);
-        setStage('waiting');
-        setStep('amount');
-        setNotice('Your last top-up is already finished. Your G$ is in your wallet.');
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // A no-signature order (dollars go straight to the swap service): the G$ arrives by itself
-  const auto = order?.auto === true;
-
   // Follow the naira payment (and, for a no-signature order, the G$ arriving)
   useEffect(() => {
-    const following = step === 'pay' || step === 'waiting' || (step === 'working' && auto);
+    const following = step === 'pay' || step === 'waiting' || step === 'working';
     if (!following || !order) return;
     let live = true;
     const tick = async () => {
@@ -308,7 +274,8 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
         const s = await fetchOnrampStatus(order.orderId);
         if (!live) return;
         setStage(s.stage);
-        if (s.stage === 'done' && auto) {
+        // The G$ arrives by itself: there is nothing for the customer to sign
+        if (s.stage === 'done') {
           if (s.arrived === true) {
             save(null);
             saved.current = null;
@@ -319,8 +286,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
             saved.current = null;
             setStep('returned');
           } else if (step !== 'working') setStep('working');
-        } else if (s.stage === 'done') setStep('swap');
-        else if ((s.stage === 'received' || s.stage === 'review') && step === 'pay') setStep('waiting');
+        } else if ((s.stage === 'received' || s.stage === 'review') && step === 'pay') setStep('waiting');
       } catch (e) {
         // The server no longer knows this order (kept 14 days): never sit on "Waiting for your payment" forever
         if (live && isOrderGone(e)) {
@@ -341,19 +307,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
       stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, order, auto]);
-
-  // Closing the tab mid-way leaves the customer's money waiting. Ask before it happens.
-  useEffect(() => {
-    if (step !== 'waiting' && step !== 'swap' && step !== 'working') return;
-    if (auto) return; // nothing left for the customer to do: closing the tab is fine
-    const warn = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [step, auto]);
+  }, [step, order]);
 
   // Countdown on the pay screen
   useEffect(() => {
@@ -361,45 +315,6 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [step]);
-
-  // If we reopen with a swap already started, keep following it
-  const follow = useCallback(async (requestId: string) => {
-    for (let i = 0; i < 120; i++) {
-      try {
-        const s = await fetchSwapStatus(requestId);
-        if (s === 'success') {
-          const o = saved.current?.order;
-          if (o) void reportOnrampArrived(o.orderId, requestId).catch(() => undefined);
-          save(null);
-          await returnToCelo();
-          setStep('done');
-          onArrived(o?.orderId);
-          return;
-        }
-        if (s === 'failure' || s === 'refund') {
-          // Remember that this swap is over, so reopening goes straight to "Get my G$" instead of replaying the old failure
-          if (saved.current && !saved.current.swapFailed) {
-            saved.current = { ...saved.current, swapFailed: true };
-            save(saved.current);
-          }
-          setError('That did not go through. Your money is safe in your wallet. Please try again.');
-          setStep('swap');
-          return;
-        }
-      } catch {
-        // keep trying
-      }
-      await new Promise((r) => setTimeout(r, 4000));
-    }
-    setError('This is taking longer than usual. Your money is safe. Please check back in a few minutes.');
-    setStep('swap');
-  }, [onArrived]);
-
-  useEffect(() => {
-    if (step === 'working' && saved.current?.swapRequestId) void follow(saved.current.swapRequestId);
-    // only on first open
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // Summary only while the saved account checks out; a bank check that fails opens the full form
   const showSummary = usedRemembered && !editDetails && sameAsSaved && bank.verificationStatus !== 'error';
@@ -441,37 +356,6 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
       setStep('pay');
     } catch (e) {
       setError(friendlyOrderError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const getG = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const have = await convertibleDollars(wallet, order!.orderId);
-      if (have < 500_000n) {
-        setError(friendlyAddError(new Error('has not shown up')));
-        return;
-      }
-      const r = await startGasFreeSwap(wallet, have, asset, order!.orderId);
-      save({ order: order!, wallet, asset, swapRequestId: r.requestId });
-      saved.current = { order: order!, wallet, asset, swapRequestId: r.requestId };
-      setStep('working');
-      void follow(r.requestId);
-    } catch (e) {
-      if (e instanceof UncertainSwapError) {
-        // The signature may have been taken. Keep the request id and follow it; never offer a second signature meanwhile.
-        reportIssue('addgs_swap_uncertain', { requestId: e.requestId });
-        save({ order: order!, wallet, asset, swapRequestId: e.requestId });
-        saved.current = { order: order!, wallet, asset, swapRequestId: e.requestId };
-        setStep('working');
-        void follow(e.requestId);
-        return;
-      }
-      reportIssue('addgs_swap_failed', { message: String((e as Error)?.message ?? e).slice(0, 300) });
-      setError(friendlyAddError(e));
     } finally {
       setBusy(false);
     }
@@ -535,7 +419,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
       {busy ? (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <span className="w-4 h-4 rounded-full border border-current border-t-transparent animate-spin" aria-hidden="true" />
-          {step === 'swap' ? `Getting your ${what}…` : 'Please wait…'}
+          Please wait…
         </span>
       ) : (
         label
@@ -908,9 +792,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
             <div className="gc-sm" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span className="w-4 h-4 shrink-0 rounded-full border border-[#e1ddfe] border-t-transparent animate-spin" aria-hidden="true" />
               <span>
-                {auto
-                  ? `Your money is being turned into ${what}. It goes to your wallet by itself. Nothing to tap.`
-                  : `Your money is being turned into ${what}. Keep this page open. In a few minutes it will ask you to tap once to get your ${what}.`}
+                Your money is being turned into {what}. It goes to your wallet by itself. Nothing to tap.
               </span>
             </div>
           </div>
@@ -930,13 +812,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
             {showBank ? 'Hide bank details' : 'Show bank details again'}
           </button>
         )}
-        {auto ? (
-          <div className="gc-note">You can close this page. Your {what} still arrives{emailState === 'saved' ? ", and we'll email you" : ''}.</div>
-        ) : (
-          <div className="gc-note" style={{ background: '#fff1bf' }}>
-            <b>Please keep GoodCash open in this tab.</b> Keep this page open. It moves on by itself when your money arrives.
-          </div>
-        )}
+        <div className="gc-note">You can close this page. Your {what} still arrives{emailState === 'saved' ? ", and we'll email you" : ''}.</div>
         {stage !== 'review' && emailBox}
         {stage === 'waiting' && showBank && (
           <div className="gc-card gc-cost" style={{ padding: '8px 14px' }}>
@@ -949,22 +825,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
       </>
     );
     footer = <button type="button" onClick={finish} className="gc-btn gc-btn--white gc-hit" style={{ width: '100%' }}>Hide this (keep the tab open)</button>;
-  } else if (step === 'swap') {
-    title = `Get your ${what} now`;
-    body = (
-      <>
-        <div className="gc-note" style={{ background: '#d9f9e8' }}>
-          <b style={{ fontSize: 18 }}>{order ? `Your ${formatNaira(Number(order.amountToTransfer))} has arrived!` : 'Your money has arrived!'}</b>
-          <div className="gc-sm" style={{ marginTop: 4 }}>
-            It is waiting for you. <b>Tap "Get my {what}" below to receive your {what} in your wallet.</b> Your {what} is only added after you tap.
-          </div>
-        </div>
-        <div className="gc-note">Approve once in your wallet (free). Keep this page open until it&apos;s done.</div>
-        {error && <div className="gc-note" style={{ background: '#ffe1e1' }}>{error}</div>}
-      </>
-    );
-    footer = primary(`Get my ${what}`, () => void getG(), true);
-  } else if (step === 'working' && auto) {
+  } else if (step === 'working') {
     title = `Getting your ${what}`;
     body = (
       <>
@@ -994,25 +855,6 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
         Message us
       </a>
     );
-  } else if (step === 'working') {
-    title = `Getting your ${what}`;
-    body = (
-      <>
-        <div className="gc-note" style={{ background: '#d9f9e8' }} role="status" aria-live="polite">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span className="w-8 h-8 shrink-0 rounded-full border-4 border-[#e1ddfe] border-t-transparent animate-spin" aria-hidden="true" />
-            <b style={{ fontSize: 18 }}>
-              {order ? `Turning your ${formatNaira(Number(order.amountToTransfer))} into ${what}…` : `Turning your money into ${what}…`}
-            </b>
-          </div>
-          <div className="gc-sm" style={{ marginTop: 6 }}>Almost there. It takes about a minute.</div>
-        </div>
-        <div className="gc-note" style={{ background: '#fff1bf' }}>
-          <b>Please keep this tab open.</b> You will see a message here when your {what} arrives.
-        </div>
-      </>
-    );
-    footer = <button type="button" onClick={finish} className="gc-btn gc-btn--white gc-hit" style={{ width: '100%' }}>Hide this (keep the tab open)</button>;
   } else {
     title = 'All done';
     body = (

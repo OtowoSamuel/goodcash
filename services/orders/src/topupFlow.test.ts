@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from './index.js';
 import type { Env } from './index.js';
+import { fakeDeposit } from './testDeposit.js';
 
 class MockKV {
   store = new Map<string, string>();
@@ -66,7 +67,6 @@ beforeEach(() => {
     PAYCREST_API_KEY: 'k',
     PAYCREST_API_SECRET: SECRET,
     PAYCREST_BASE_URL: 'https://api.paycrest.io',
-    ONRAMP_DIRECT: 'off',
     ORDER_STORE: kv as unknown as KVNamespace,
     ALLOWED_ORIGINS: 'https://goodcash.xyz',
     VERIFY_SWAP_ONCHAIN: 'false',
@@ -76,6 +76,8 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       const u = String(url);
+      const dq = fakeDeposit(u, init);
+      if (dq) return dq;
       if (u.includes('/api?module=logs')) return Response.json({ message: 'No logs found', result: [] });
       if (u.includes('/v2/rates/')) return Response.json({ data: { buy: { rate: '1400' } } });
       if (u.endsWith('/v2/sender/orders') && init?.method === 'POST') {

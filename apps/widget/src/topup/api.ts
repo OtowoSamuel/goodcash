@@ -46,13 +46,7 @@ export interface OnrampOrder {
   validUntil: string;
   /** The most dollars (6 decimals) this order's conversion may use: what the order itself delivers. */
   maxUsdc?: string;
-  /** The asset arrives by itself: the dollars go straight to the swap service, so there is nothing to sign */
-  auto?: boolean;
 }
-
-/** True when this order finishes by itself (no "Get my G$" step). */
-export const orderIsAuto = (api: AppApi, orderId: string) =>
-  api.get<{ auto?: boolean }>(`/onramp/orders/${orderId}`).then((r) => r.auto === true);
 
 export async function fetchInstitutions(api: AppApi): Promise<Institution[]> {
   const data = await api.get<{ institutions?: Institution[] }>('/institutions/NGN');
@@ -77,38 +71,7 @@ export interface OrderInput {
   refundAccount: { institution: string; accountIdentifier: string; accountName: string };
 }
 
-export interface StuckOrder {
-  orderId: string;
-  naira: number;
-  asset: 'g' | 'celo';
-}
-
-/**
- * A paid order whose last step ("Get my G$") has not run, found in this wallet's History. The naira has arrived
- * and the dollars are in the wallet, so the customer must be able to finish from any device or after a reload.
- * Only recent orders; the newest first. Nothing personal is read: the History row holds the order id, amount and stage.
- */
-export async function findStuckOrder(api: AppApi, wallet: string, nowMs: number = Date.now()): Promise<StuckOrder | null> {
-  const data = await api.get<{ onramps?: Array<{ orderId?: string; naira?: number | string; asset?: string; at?: number; stage?: string; arrived?: boolean }> }>(
-    `/history?wallet=${encodeURIComponent(wallet)}`
-  );
-  const rows = (data.onramps ?? [])
-    .filter((o) => typeof o.orderId === 'string' && /^[0-9a-f-]{36}$/i.test(o.orderId) && o.stage === 'done' && o.arrived !== true && Number(o.naira) > 0)
-    .filter((o) => nowMs - Number(o.at ?? 0) * 1000 < 14 * 86_400_000)
-    .sort((a, b) => Number(b.at ?? 0) - Number(a.at ?? 0));
-  const best = rows[0];
-  return best ? { orderId: best.orderId as string, naira: Number(best.naira), asset: best.asset === 'celo' ? 'celo' : 'g' } : null;
-}
-
 export const createOrder = (api: AppApi, input: OrderInput) => api.post<OnrampOrder>('/onramp/orders', input);
-
-/** The most this order's conversion may use, as the server works it out. */
-export const fetchOrderLimit = (api: AppApi, orderId: string) => api.get<{ maxUsdc?: string }>(`/onramp/orders/${orderId}`).then((r) => r.maxUsdc);
-
-export const relayStatus = (api: AppApi, requestId: string) => api.get<{ status: string }>(`/relay/status?requestId=${encodeURIComponent(requestId)}`).then((r) => r.status);
-
-/** Tell GoodCash the swap finished, so the order (and the partner) learn the asset arrived. The server checks for itself. */
-export const reportArrived = (api: AppApi, orderId: string, requestId: string) => api.post<unknown>(`/onramp/orders/${orderId}/arrived`, { requestId });
 
 /** Whole-day check used by the form (the server checks again). */
 export function isAdultDate(birthDate: string, now = new Date()): boolean {

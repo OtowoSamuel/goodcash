@@ -85,43 +85,17 @@ describe('Add G$: type the amount in G$', () => {
   });
 });
 
-describe('Add G$: a refunded swap is not replayed', () => {
-  it('after a refund, reopening goes straight to "Get my G$" without the old failure message', async () => {
-    const order = { orderId: 'o1', status: 'settled', bank: { institution: 'GTB', accountIdentifier: '0123456789', accountName: 'ADA' }, amountToTransfer: '1029', validUntil: '2026-12-06T00:00:00Z' };
-    localStorage.setItem('goodcash_addg_order', JSON.stringify({ order, wallet: WALLET, asset: 'g', sent: true, swapRequestId: '0xabc' }));
-    const statusCalls: string[] = [];
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (String(url).includes('/relay/status')) {
-        statusCalls.push(String(url));
-        return new Response(JSON.stringify({ status: 'refund' }));
-      }
-      return new Response('{}');
-    }));
-    const first = render(<AddGsModal wallet={WALLET} onClose={() => {}} onArrived={() => {}} idStore={mapStore()} />);
-    expect(await screen.findByText(/That did not go through/)).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('goodcash_addg_order')!)).toMatchObject({ swapRequestId: '0xabc', swapFailed: true });
-    first.unmount();
-
-    const calls = statusCalls.length;
-    render(<AddGsModal wallet={WALLET} onClose={() => {}} onArrived={() => {}} idStore={mapStore()} />);
-    expect(await screen.findByRole('button', { name: 'Get my G$' })).toBeInTheDocument();
-    expect(screen.queryByText(/That did not go through/)).not.toBeInTheDocument();
-    expect(statusCalls.length).toBe(calls);
-  });
-});
-
 describe('Add G$: a top-up finished on another device', () => {
-  it('opens fresh with a note instead of asking for "Get my G$" again', async () => {
+  it('shows it as arrived, never asks for anything, and forgets the order', async () => {
     const order = { orderId: 'o2', status: 'settled', bank: { institution: 'GTB', accountIdentifier: '0123456789', accountName: 'ADA' }, amountToTransfer: '1029', validUntil: '2026-12-06T00:00:00Z' };
-    localStorage.setItem('goodcash_addg_order', JSON.stringify({ order, wallet: WALLET, asset: 'g', sent: true, swapRequestId: '0xabc', swapFailed: true }));
+    localStorage.setItem('goodcash_addg_order', JSON.stringify({ order, wallet: WALLET, asset: 'g', sent: true }));
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       const u = String(url);
       if (u.includes('/onramp/orders/o2')) return new Response(JSON.stringify({ orderId: 'o2', status: 'settled', stage: 'done', arrived: true }));
-      if (u.includes('/relay/status')) return new Response(JSON.stringify({ status: 'refund' }));
       return new Response('{}');
     }));
     render(<AddGsModal wallet={WALLET} onClose={() => {}} onArrived={() => {}} idStore={mapStore()} />);
-    expect(await screen.findByText(/Your last top-up is already finished/)).toBeInTheDocument();
+    expect(await screen.findByText(/Your G\$ has arrived/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Get my G$' })).not.toBeInTheDocument();
     expect(localStorage.getItem('goodcash_addg_order')).toBeNull();
   });

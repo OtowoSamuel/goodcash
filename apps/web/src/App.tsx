@@ -1,7 +1,6 @@
 import { BLOCKSCOUT_URL } from './components/SafetyBanner';
 import { isPaidOutStatus } from './lib/useOffRamp';
 import { startPolling } from './lib/polling';
-import { loadSavedAddGs, saveAddGs, findStuckOnramp, savedFromStuckOnramp } from './lib/addGsSaved';
 import { useAddGsWatcher, type AddGsPhase } from './lib/useAddGsWatcher';
 import { gToWei, nairaFromUsdt, GOODCASH_FEE_PERCENT } from './lib/units';
 import { Modal } from './components/Modal';
@@ -41,6 +40,7 @@ import { DesktopRail } from './components/DesktopRail';
 import { RecentActivity } from './components/RecentActivity';
 import { Icon } from './components/Icon';
 import { safeStorage } from './lib/safeStorage';
+import { loadSavedAddGs } from './lib/addGsSaved';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { ConfirmModal } from './components/ConfirmModal';
 import { CashOutTracker } from './components/CashOutTracker';
@@ -810,68 +810,11 @@ export function App({
   const addPhase = useAddGsWatcher({
     wallet: ADDG_ENABLED && !isDemoMode ? walletAddress : null,
     popupOpen: addOpen,
-    onReady: () => {
-      setOkNotice('Your money has arrived. Tap "Get my G$" to finish.');
-    },
     onArrived: () => {
       setOkNotice('Your G$ is in your wallet.');
       refreshGBalance();
     },
   });
-  const addInProgress = addPhase !== null && addPhase !== 'problem';
-
-  // The last step ("Get my G$") is remembered only on the device that started the order. If the customer paid on
-  // one device and is now on another (or cleared their browser), their money is waiting in the wallet with nothing
-  // to tap. Rebuild the order from History so the same "Your money is here" step appears. Once per order per device.
-  useEffect(() => {
-    if (!walletAddress || !ADDG_ENABLED || isDemoMode) return;
-    if (loadSavedAddGs(walletAddress)) return;
-    const stuck = findStuckOnramp(history);
-    if (!stuck?.orderId) return;
-    try {
-      const key = 'goodcash_addg_resumed';
-      const done: string[] = JSON.parse(safeStorage.getItem(key) ?? '[]');
-      if (done.includes(stuck.orderId)) return;
-      safeStorage.setItem(key, JSON.stringify([...done, stuck.orderId].slice(-20)));
-    } catch {
-      return;
-    }
-    saveAddGs(savedFromStuckOnramp(stuck, walletAddress));
-  }, [walletAddress, history]);
-
-  // The moment the money is here the pop-up opens by itself on "Get my G$": the customer must never have to
-  // find out they can collect their G$. Once per arrival, so closing it is respected (the banner stays).
-  const autoOpened = useRef(false);
-  useEffect(() => {
-    if (addPhase !== 'ready') {
-      autoOpened.current = false;
-      return;
-    }
-    if (!addOpen && !autoOpened.current) {
-      autoOpened.current = true;
-      setAddOpen(true);
-    }
-  }, [addPhase, addOpen]);
-
-  // Leaving this page now would leave the customer's money waiting: ask first
-  useEffect(() => {
-    if (!addInProgress) return;
-    const warn = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [addInProgress]);
-
-  // The tab title tells them when something needs doing, even if they are in another tab
-  useEffect(() => {
-    const original = document.title;
-    if (addPhase === 'ready') document.title = '✓ Your money is here: tap Get my G$';
-    return () => {
-      document.title = original;
-    };
-  }, [addPhase]);
 
   const [walletSheetOpen, setWalletSheetOpen] = useState(false);
   // Send G$ to another wallet: only email wallets, which have no wallet app of their own to send from
@@ -1669,16 +1612,15 @@ export function App({
   const unfinishedCashOut = !!walletAddress && ((pendingSwapResult && !pendingQuote && !trackerData && mobileView !== 'finish') ||
     (trackerData && !trackerData.depositSent && mobileView !== 'processing' && mobileView !== 'success'));
   const statusNotice: StatusNotice | null = pickNotice([
-    !!walletAddress && addPhase === 'ready' && { id: 'money-ready', tone: 'good', title: 'Your money is here!', text: 'Tap to get your G$.', onClick: () => setAddOpen(true) },
     !!walletAddress && addPhase === 'problem' && { id: 'add-problem', tone: 'bad', title: 'Your top-up order needs a look.', text: 'Tap to see what happened.', onClick: () => setAddOpen(true) },
     unfinishedCashOut && {
       id: 'unfinished-cashout', tone: 'warn', title: 'You have an unfinished cash out.', text: 'Tap to finish getting your naira.',
       onClick: () => { setCurrentTab('cashout'); setMobileView(trackerData ? 'processing' : 'finish'); },
     },
-    !!walletAddress && !!addPhase && addPhase !== 'ready' && addPhase !== 'problem' && {
+    !!walletAddress && !!addPhase && addPhase !== 'problem' && {
       id: 'add-order', tone: 'warn',
       title: addPhase === 'working' ? 'Getting your G$…' : 'Your top-up order is open.',
-      text: addPhase === 'working' ? 'Keep this tab open. Tap to watch.' : 'Keep this tab open. Tap to see where it is.',
+      text: addPhase === 'working' ? 'It arrives by itself. Tap to watch.' : 'Tap to see where it is.',
       onClick: () => setAddOpen(true),
     },
     // A CELO shortfall is shown on the balance card and its button instead (ReadinessCard celoShort)

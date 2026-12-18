@@ -5,6 +5,9 @@ error codes); we never remove or rename them. Ignore fields you don't know. Brea
 
 ## v1 (unreleased)
 
+- **18 Dec 2026: top-ups need no signature.** The G$ or CELO now arrives in the customer's wallet by itself. The USDC
+  permit, the "Get my G$" step and the signing bridge are gone. For a top-up, `signer` and `signTypedData` are ignored;
+  pass only `wallet` to skip the connect step. Nothing else changes: same events, same webhooks.
 - Endpoints: `partner`, `limits`, `banks`, `banks/verify`, `quote`, `network-fee`, `cashouts` (create, list, get,
   report transaction), `test/cashouts/{id}/simulate`, `webhooks` (get, set, test).
 - Events: `cashout.paid`, `cashout.failed`, `cashout.refunded`, `cashout.expired`, `cashout.delayed`, `cashout.test`.
