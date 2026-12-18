@@ -14,7 +14,7 @@ export interface StatusNotice {
   onClick?: () => void;
 }
 
-const TONE: Record<StatusNotice['tone'], string> = { good: '#8cf0c0', warn: '#ffd23f', bad: '#ffd6d6' };
+const TONE: Record<StatusNotice['tone'], string> = { good: '#d9f9e8', warn: '#fff1bf', bad: '#ffd6d6' };
 
 /** Most urgent first. */
 const ORDER: StatusNotice['id'][] = ['money-ready', 'add-problem', 'unfinished-cashout', 'add-order', 'top-up'];

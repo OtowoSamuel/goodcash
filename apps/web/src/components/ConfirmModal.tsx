@@ -1,7 +1,6 @@
-import { celoText, networkFeeMessage, type NetworkFeeInfo } from '../lib/router';
+import { activeProviderKind, networkFeeMessage, type NetworkFeeInfo } from '../lib/router';
 import { Modal } from './Modal';
 import { GOODCASH_FEE_PERCENT } from '../lib/units';
-import { StepBar, CASH_OUT_STEPS } from './StepBar';
 import React, { useEffect, useState } from 'react';
 import type { QuoteResult } from '../lib/quote';
 import type { Language } from '../lib/i18n';
@@ -24,17 +23,13 @@ interface ConfirmModalProps {
   errorMessage?: string | null;
   onRetryPayout?: () => Promise<void>;
   hasConfirmedSwap?: boolean;
-  /** Which stage the confirm is in once Confirm is pressed */
-  stage?: 'swap' | 'order' | 'pay' | null;
-  /** Set once the swap and payout order are done: the modal then shows the result */
-  result?: { settled: boolean; paid?: boolean; nairaText: string; reference: string | null } | null;
-  /** Called from the result screen ("Done" / "Track payout") */
-  onFinish?: () => void;
   /** The network fee and whether the wallet can pay it (null while unknown). */
   networkFee?: NetworkFeeInfo | null;
+  /** Cash Out Week: GoodCash pays the network fee (see MobileReviewView) */
+  onFreeFee?: () => void;
+  feeCovered?: boolean;
+  bonusOffer?: boolean;
 }
-
-type StepId = 'review' | 'swap' | 'order' | 'done';
 
 export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   isOpen,
@@ -50,21 +45,18 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   errorMessage,
   onRetryPayout,
   hasConfirmedSwap = false,
-  stage = null,
-  result = null,
-  onFinish,
   language,
   networkFee = null,
+  onFreeFee,
+  feeCovered = false,
+  bonusOffer = false,
 }) => {
   const feeShort = !!networkFee && !networkFee.enough;
+  const freeFee = feeShort && !!onFreeFee && !hasConfirmedSwap;
   const feeNaira = networkFee?.celoUsd && ngnPerUsdt ? Math.max(1, Math.ceil(networkFee.feeCelo * networkFee.celoUsd * ngnPerUsdt)) : null;
   const t = getTranslations(language);
   const [isSwapping, setIsSwapping] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(() => Math.max(0, Math.ceil((quote.expiresAt - Date.now()) / 1000)));
-  const [currentStep, setCurrentStep] = useState<StepId>('review');
-
-  // Where we are in Amount > Review > Confirm > Done (the amount was chosen before this pop-up opened)
-  const stepAt = currentStep === 'done' ? 3 : currentStep === 'review' ? 1 : 2;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -78,19 +70,6 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
     return () => window.clearInterval(interval);
   }, [isOpen, quote.expiresAt]);
 
-  useEffect(() => {
-    // Update step based on state
-    if (result) {
-      setCurrentStep('done');
-    } else if (hasConfirmedSwap || stage === 'order' || stage === 'pay') {
-      setCurrentStep('order');
-    } else if (isSwapping) {
-      setCurrentStep('swap');
-    } else {
-      setCurrentStep('review');
-    }
-  }, [hasConfirmedSwap, isSwapping, stage, result]);
-
   if (!isOpen) return null;
 
   const cashoutRate = getCashoutRate(amountG, 123.48, ngnPerUsdt ?? null);
@@ -101,10 +80,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   const handleExecute = async () => {
     if (isExpired || isSwapping) return;
     setIsSwapping(true);
-    setCurrentStep('swap');
     try {
       await onConfirm();
-      setCurrentStep('done');
     } catch {
       // Error is handled by parent
     } finally {
@@ -112,135 +89,96 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
     }
   };
 
-  const finishButton = result ? (
-    <button
-      type="button"
-      onClick={onFinish}
-      className="w-full py-3.5 text-lg font-bold bg-[#7b39fc] text-white border-2 border-[#111] rounded-xl shadow-[4px_4px_0px_#111] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_#111] transition-all"
-    >
-      {result.settled ? (t.doneButton || 'Done') : result.paid ? 'Track payout' : 'Continue'}
-    </button>
-  ) : null;
-
+  // An old price is refreshed from the same button; Confirm comes straight back with the new one
+  const needsRefresh = isExpired && !isSwapping && !hasConfirmedSwap;
   const confirmButton = (
     <button
       type="button"
-      disabled={isExpired || isSwapping || hasConfirmedSwap || feeShort}
-      onClick={handleExecute}
-      className="w-full py-3.5 text-lg font-bold bg-[#7b39fc] text-white border-2 border-[#111] rounded-xl shadow-[4px_4px_0px_#111] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_#111] active:translate-x-1 active:translate-y-1 active:shadow-none transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+      disabled={isSwapping || hasConfirmedSwap || (feeShort && !freeFee)}
+      onClick={freeFee ? onFreeFee : needsRefresh ? onRefresh : handleExecute}
+      className={`gc-btn gc-hit gc-review__go ${isSwapping || hasConfirmedSwap || (feeShort && !freeFee) ? 'gc-btn--dis' : ''}`}
     >
-      {isSwapping
+      {freeFee
+        ? 'Get free network fee'
+        : isSwapping
         ? t.confirming || 'Confirming...'
         : hasConfirmedSwap
         ? t.swapAlreadyConfirmed || 'Swap confirmed'
         : feeShort
         ? 'Top up CELO first'
-        : t.confirmButton || 'Confirm'}
+        : needsRefresh
+        ? 'Refresh price'
+        : activeProviderKind() === 'magic'
+        ? 'Confirm'
+        : 'Confirm in wallet'}
     </button>
   );
 
   return (
     <Modal
+      size="lg"
       label="Cash out"
-      title={result ? 'Done' : 'Review cash out'}
+      title="Review cash out"
       closeLabel="Close review sheet"
       onClose={onClose}
       z={50}
-      footer={result ? finishButton : confirmButton}
+      footer={
+        <>
+          {!hasConfirmedSwap && <button type="button" onClick={onClose} disabled={isSwapping} className={`gc-btn gc-btn--white gc-hit gc-review__back ${isSwapping ? 'gc-btn--dis' : ''}`}>Back</button>}
+          {confirmButton}
+        </>
+      }
     >
-      <StepBar steps={CASH_OUT_STEPS} at={stepAt} />
-        {result ? (
-          <>
-            <div className="bg-[#8cf0c0] border-2 border-[#111] rounded-2xl p-5 shadow-[4px_4px_0px_#111] mb-4 text-center">
-              <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#111] bg-white text-2xl font-black shadow-[3px_3px_0px_#111]">✓</div>
-              <div className="text-xs font-bold uppercase tracking-wider">
-                {result.settled ? 'Cash out complete' : result.paid ? 'Payment sent' : 'One more step'}
-              </div>
-              <div className="mt-1 text-4xl font-black">
-                {result.settled ? (t.nairaDelivered || 'Naira Delivered!') : result.paid ? 'On its way!' : result.nairaText}
-              </div>
-              <div className="mt-1 text-sm font-semibold">
-                {result.settled ? `${result.nairaText} ${t.paidToYourBank || 'paid to your bank'}` : result.paid ? `${result.nairaText} is on its way to your bank` : 'Confirm the payment in your wallet to finish'}
-              </div>
-            </div>
-            <div className="bg-white border-2 border-[#111] rounded-2xl p-4 shadow-[4px_4px_0px_#111] mb-4">
-              <div className="flex items-center justify-between py-2.5 border-b-2 border-dashed border-gray-300">
-                <span className="font-medium text-[#111]">{t.gAmountLabel || 'G$ amount'}</span>
-                <span className="font-bold text-[#111]">{amountG.toLocaleString(undefined, { maximumFractionDigits: 2 })} G$</span>
-              </div>
-              <div className="flex items-center justify-between pt-2.5">
-                <span className="font-medium text-[#111]">{result.settled ? 'Bank reference' : 'Status'}</span>
-                <span className="font-bold text-[#111] font-mono text-sm">{result.settled ? result.reference ?? '—' : result.paid ? 'Paying your bank' : 'Waiting for your payment'}</span>
-              </div>
-            </div>
-          </>
-        ) : (
-          <>
-        {/* Details Panel */}
-        <div className="bg-white border-2 border-[#111] rounded-2xl p-4 shadow-[4px_4px_0px_#111] mb-4">
-          <div className="flex items-center justify-between py-2.5 border-b-2 border-dashed border-gray-300">
-            <span className="font-medium text-[#111]">{t.gAmountLabel || 'G$ amount'}</span>
-            <span className="font-bold text-[#111]">
-              {amountG.toLocaleString(undefined, { maximumFractionDigits: 2 })} G$
-            </span>
+        {/* What they get, and where it goes */}
+        <div className="gc-card">
+          <div className="gc-lab">{t.youReceiveAbout}</div>
+          <div className="gc-review__amt">{Number.isFinite(cashoutRate.netNaira) ? formatNaira(cashoutRate.netNaira) : t.nairaUnavailable}</div>
+          <div className="gc-review__to">To {bankName ?? 'Bank'} •••• {bankLastFour}{accountHolderName ? `, ${accountHolderName}` : ''}</div>
+        </div>
+        <div className="gc-card gc-cost gc-cash__costs gc-review__costs">
+          <div className="gc-row">
+            <span>You give</span>
+            <span>{amountG.toLocaleString(undefined, { maximumFractionDigits: 2 })} G$</span>
           </div>
-
-          <div className="flex items-center justify-between py-2.5 border-b-2 border-dashed border-gray-300">
-            <span className="font-medium text-[#111]">{t.exitContribution}</span>
-            <span className="font-bold text-[#111]">−{exitContributionG.toFixed(0)} G$</span>
+          <div className="gc-row">
+            <span>GoodDollar contribution (10%)</span>
+            <span>{Math.floor(exitContributionG).toLocaleString('en-US')} G$</span>
           </div>
-
           {GOODCASH_FEE_PERCENT > 0 && Number.isFinite(cashoutRate.netNaira) && (
-            <div className="flex items-center justify-between py-2.5 border-b-2 border-dashed border-gray-300">
-              <span className="font-medium text-[#111]">GoodCash fee ({GOODCASH_FEE_PERCENT}%)</span>
-              <span className="font-bold text-[#111]">about {formatNaira(Math.max(1, (cashoutRate.netNaira * GOODCASH_FEE_PERCENT) / 100))}</span>
+            <div className="gc-row">
+              <span>GoodCash fee ({GOODCASH_FEE_PERCENT}%)</span>
+              <span>{formatNaira(Math.max(1, (cashoutRate.netNaira * GOODCASH_FEE_PERCENT) / 100))}</span>
             </div>
           )}
-
-          <div className="flex items-center justify-between py-2.5 border-b-2 border-dashed border-gray-300">
-            <span className="font-medium text-[#111]">{t.youReceiveAbout}</span>
-            <span className="font-bold text-[#111]">
-              {Number.isFinite(cashoutRate.netNaira) ? formatNaira(cashoutRate.netNaira) : t.nairaUnavailable}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between py-2.5 border-b-2 border-dashed border-gray-300">
-            <span className="font-medium text-[#111]">{t.bankLabel}</span>
-            <span className="font-bold text-[#111]">
-              {bankName ?? 'Bank'} •••• {bankLastFour}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between py-2.5 border-b-2 border-dashed border-gray-300">
-            <span className="font-medium text-[#111]">{t.accountNameLabel}</span>
-            <span className="font-bold text-[#111]">{accountHolderName ?? '—'}</span>
-          </div>
-
-          <div className="flex items-center justify-between pt-2.5">
-            <span className="font-medium text-[#111]">{t.quoteRefreshesIn.replace('{seconds}s', '').trim()}</span>
-            <span className={`font-mono font-bold ${isExpired ? 'text-[#ff6b6b]' : 'text-[#7b39fc]'}`}>
-              {secondsLeft}s
-            </span>
+          {networkFee && (
+            <div className="gc-row">
+              <span>Network fee (paid in CELO)</span>
+              {feeCovered || freeFee ? <span className="gc-feefree">Free, GoodCash pays it</span> : <span>{feeNaira ? `₦${feeNaira.toLocaleString('en-US')}` : '—'}</span>}
+            </div>
+          )}
+          {bonusOffer && (
+            <div className="gc-row">
+              <span>First cash out bonus</span>
+              <span className="gc-feefree">+₦300 in G$</span>
+            </div>
+          )}
+          <div className="gc-row gc-cash__total">
+            <span>You'll receive</span>
+            <span>{Number.isFinite(cashoutRate.netNaira) ? formatNaira(cashoutRate.netNaira) : t.nairaUnavailable}</span>
           </div>
         </div>
 
-        {networkFee && (
-          <div className="mb-3 flex items-center justify-between font-medium text-[#111]">
-            <span>Network fee (paid in CELO, not G$)</span>
-            <span className="font-bold">
-              {feeNaira ? `about ₦${feeNaira.toLocaleString('en-US')} (${celoText(networkFee.feeCelo)} CELO)` : `about ${celoText(networkFee.feeCelo)} CELO`}
-            </span>
-          </div>
+        {freeFee && (
+          <div className="gc-note gc-note--week">We pay your network fee this week. Sign once in your wallet, free.</div>
         )}
-
-        {feeShort && !hasConfirmedSwap && (
-          <div className="mb-4 bg-[#fff3c4] text-[#111] border-2 border-[#111] p-3 rounded-xl font-bold shadow-[2px_2px_0px_#111]" role="alert">
+        {feeShort && !freeFee && !hasConfirmedSwap && (
+          <div className="gc-note" style={{ background: '#fff1bf' }} role="alert">
             You can't send this yet. {networkFeeMessage(networkFee, ngnPerUsdt)}
           </div>
         )}
 
         {errorMessage && (
-          <div className="mb-4 bg-[#ff6b6b] text-white border-2 border-[#111] p-3 rounded-xl font-bold shadow-[2px_2px_0px_#111] break-words" style={{ overflowWrap: "anywhere" }}>
+          <div className="gc-note" style={{ background: '#ffe1e1', overflowWrap: 'anywhere' }}>
             <span className="font-black">{hasConfirmedSwap ? 'Almost there' : /couldn't confirm/i.test(errorMessage) ? 'Please check' : 'Not sent'}: </span>
             {errorMessage}
           </div>
@@ -251,7 +189,6 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             type="button"
             onClick={async () => {
               setIsSwapping(true);
-              setCurrentStep('order');
               try {
                 await onRetryPayout();
               } finally {
@@ -259,24 +196,12 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
               }
             }}
             disabled={isSwapping}
-            className="mb-3 w-full bg-[#ffd23f] border-2 border-[#111] rounded-xl py-3 font-bold text-[#111] shadow-[2px_2px_0px_#111] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all disabled:opacity-50"
+            className="gc-btn gc-btn--white gc-hit"
           >
             {isSwapping ? t.retryingPayout || 'Retrying payout…' : t.retryPayout || 'Retry payout'}
           </button>
         )}
 
-        {isExpired && (
-          <button
-            type="button"
-            onClick={onRefresh}
-            className="mb-3 w-full bg-white border-2 border-[#111] rounded-xl py-3 font-bold text-[#111] shadow-[2px_2px_0px_#111] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all"
-          >
-            {t.refreshQuote || 'Refresh quote'}
-          </button>
-        )}
-
-          </>
-        )}
     </Modal>
   );
 };

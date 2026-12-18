@@ -1,0 +1,55 @@
+<title>Stats dashboard redesign</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
+<style>
+/* Board: the stats page, before and after. Screenshots of the real page (new stats.html/stats.js, not deployed) with live numbers from 17 Dec 2026. */
+:root { --board:#e9e6fb; --card:#fff; --ink:#1c1434; --muted:#5c5670; --pu:#7145d2; --pu-text:#5b39a9; --lav:#ebe8fe; --font:Manrope, system-ui, sans-serif; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --board:#1b1730; --card:#262040; --ink:#f3f0ff; --muted:#bdb5d9; --lav:#342c55; --pu-text:#cbbcff; color-scheme:dark } }
+:root[data-theme="dark"] { --board:#1b1730; --card:#262040; --ink:#f3f0ff; --muted:#bdb5d9; --lav:#342c55; --pu-text:#cbbcff; color-scheme:dark }
+* { box-sizing:border-box }
+body { margin:0; background:var(--board); color:var(--ink); font-family:var(--font); padding-left:max(16px, env(safe-area-inset-left,0px)); padding-right:max(16px, env(safe-area-inset-right,0px)); padding-block:28px 56px; }
+.wrap { max-width:1400px; margin:0 auto; display:flex; flex-direction:column; gap:22px; }
+.panel { background:var(--card); border-radius:22px; padding:20px 24px; line-height:1.55; max-width:900px; }
+.panel h1 { margin:0 0 6px; font-size:26px; font-weight:800; letter-spacing:-.02em; text-wrap:balance }
+.panel p { margin:0 0 8px; color:var(--muted); }
+.panel ul { margin:6px 0 0; padding-left:20px; color:var(--muted) }
+.panel li { margin:4px 0 }
+.panel li b { color:var(--ink) }
+h2 { margin:14px 0 0; font-size:20px; font-weight:800 }
+.row { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start }
+.col { display:flex; flex-direction:column; gap:10px; min-width:0 }
+.tag { align-self:flex-start; font-size:12px; font-weight:800; padding:5px 12px; border-radius:999px; background:var(--card); color:var(--pu-text) }
+.tag.new { background:var(--pu); color:#fff }
+.shot { border-radius:18px; overflow:hidden; box-shadow:0 20px 50px rgba(52,28,120,.18); background:#f5f4fd }
+.shot img { display:block; width:100% }
+.desk { flex:1 1 560px; max-width:700px }
+.phone { width:300px; max-width:100% }
+.phone .shot { border-radius:28px; border:8px solid #1c1434 }
+</style>
+<div class="wrap">
+  <div class="panel">
+    <h1>Stats page, cleaner</h1>
+    <p>Every number on today's page is kept. Only the layout, the chart and the order change. Not deployed.</p>
+    <ul>
+      <li><b>Summary first.</b> Four tiles at the top. G$ cashed out leads, in purple. Each tile shows this week and a small 8-week trend line.</li>
+      <li><b>Milestones as progress bars.</b> Each goal shows "142 of 450" and a percentage, with every goal date on one line.</li>
+      <li><b>A real chart.</b> Thin bars on a scale with gridlines, a value on the top bar and this week only, and a tooltip on hover. This week is light purple instead of stripes.</li>
+      <li><b>Detail cards side by side.</b> People, cashed out, added with naira and claims sit in one row on a laptop.</li>
+      <li><b>Latest cash outs in two columns</b> on a laptop, so there is no empty middle.</li>
+      <li><b>"How we count" folds away.</b> The method, the contract table and the links are one tap away.</li>
+      <li><b>Centred, max 1180px wide</b> instead of stretching across the whole screen.</li>
+    </ul>
+  </div>
+
+  <h2>Laptop</h2>
+  <div class="row">
+    <div class="col desk"><span class="tag">Now</span><div class="shot"><img src="stats-dashboard/old-desk.png" alt="Current stats page on a laptop"></div></div>
+    <div class="col desk"><span class="tag new">New</span><div class="shot"><img src="stats-dashboard/new-desk.png" alt="Redesigned stats page on a laptop"></div></div>
+  </div>
+
+  <h2>Phone</h2>
+  <div class="row">
+    <div class="col phone"><span class="tag new">New: first screen</span><div class="shot"><img src="stats-dashboard/phone-top.png" alt="Top of the redesigned stats page on a phone"></div></div>
+    <div class="col phone"><span class="tag new">New: whole page</span><div class="shot"><img src="stats-dashboard/new-phone.png" alt="The whole redesigned stats page on a phone"></div></div>
+  </div>
+</div>

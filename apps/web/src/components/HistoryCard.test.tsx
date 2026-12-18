@@ -71,7 +71,7 @@ describe('HistoryCard', () => {
 
   const NEW_WORDS = /Naira received|In your wallet|Not completed|Returned|Under review|Waiting for your transfer|Receipt pending|Checking status|Status unknown/i;
 
-  it('naira rows read exactly like cash outs: "Paid" when the asset arrived, "On its way" for everything else', () => {
+  it('naira rows read exactly like cash outs: "Paid" when the asset arrived, "Processing" for everything else', () => {
     const items = [
       row({ orderId: 'a', onrampStage: 'done', arrived: true, nairaIn: 1100, assetOut: 900 }),
       row({ orderId: 'b', onrampStage: 'waiting', nairaIn: 1200 }),
@@ -84,10 +84,10 @@ describe('HistoryCard', () => {
     // every row has one of the two tags, and no other words appear
     const pills = [...document.querySelectorAll('span.gc-pill')].map((p) => p.textContent);
     expect(pills.filter((t) => t === 'Paid')).toHaveLength(1);
-    expect(pills.filter((t) => t === 'On its way')).toHaveLength(5);
+    expect(pills.filter((t) => t === 'Processing')).toHaveLength(5);
     expect(pills).toHaveLength(6);
     expect(document.body.textContent).not.toMatch(NEW_WORDS);
-    // same colours as cash outs: Paid is mint, On its way is yellow
+    // same colours as cash outs: Paid is mint, Processing is yellow
     expect(document.querySelectorAll('span.gc-pill--mint')).toHaveLength(1);
     expect(document.querySelectorAll('span.gc-pill--yellow')).toHaveLength(5);
   });
@@ -121,7 +121,7 @@ describe('HistoryCard', () => {
 
   it('the details pop-up keeps the original words and says nothing about "swap"', () => {
     render(<HistoryDetailModal item={row({ orderId: 'z', onrampStage: 'done', nairaIn: 4000, assetOut: 3000 })} naira={null} savedStage="onItsWay" wallet={null} onClose={() => {}} />);
-    expect(screen.getByText('On its way')).toBeInTheDocument();
+    expect(screen.getByText('Processing')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/swap/i);
     // the status heading is the same two words as everywhere else (the step names below it are the original ones)
     expect(screen.queryByText(/Checking status|Under review|Not completed|Returned/)).not.toBeInTheDocument();
@@ -143,17 +143,17 @@ describe('HistoryCard', () => {
     // Should show the 2 paid transactions
     expect(screen.getByText(/1,000 G\$/)).toBeInTheDocument();
     expect(screen.getByText(/750 G\$/)).toBeInTheDocument();
-    // Should not show the "on its way" transaction
+    // Should not show the "processing" transaction
     expect(screen.queryByText(/500 G\$/)).not.toBeInTheDocument();
   });
 
-  it('filters to show only "On its way" transactions', () => {
+  it('filters to show only "Processing" transactions', () => {
     render(<HistoryCard history={mockHistory} onCashOutClick={() => {}} language="en" ngnPerUsdt={1500} />);
     
-    const onItsWayButton = screen.getByRole('button', { name: /On its way/i });
+    const onItsWayButton = screen.getByRole('button', { name: /Processing/i });
     fireEvent.click(onItsWayButton);
 
-    // Should show the 1 "on its way" transaction
+    // Should show the 1 "processing" transaction
     expect(screen.getByText(/500 G\$/)).toBeInTheDocument();
     // Should not show the paid transactions
     expect(screen.queryByText(/1,000 G\$/)).not.toBeInTheDocument();
@@ -179,10 +179,10 @@ describe('HistoryCard', () => {
 
     render(<HistoryCard history={allPaidHistory} onCashOutClick={() => {}} language="en" ngnPerUsdt={1500} />);
     
-    const onItsWayButton = screen.getByRole('button', { name: /On its way/i });
+    const onItsWayButton = screen.getByRole('button', { name: /Processing/i });
     fireEvent.click(onItsWayButton);
 
-    expect(screen.getByText('Nothing is on its way right now.')).toBeInTheDocument();
+    expect(screen.getByText('Nothing is processing right now.')).toBeInTheDocument();
     expect(screen.queryByText(/No cash outs yet/i)).not.toBeInTheDocument();
   });
 

@@ -6,15 +6,19 @@ import type { Ballot, VoteFee } from '../lib/vote';
 const m = vi.hoisted(() => ({
   readBallot: vi.fn(),
   estimateVoteFee: vi.fn(),
+  estimateBestVote: vi.fn(),
+  checkCouncilCode: vi.fn(),
   readVerified: vi.fn(),
   registerVoter: vi.fn(),
+  askForVoteFee: vi.fn(),
+  waitForFee: vi.fn(),
   sendVote: vi.fn(),
   confirmVote: vi.fn(),
   loadPendingVote: vi.fn((): unknown => null),
   savePendingVote: vi.fn(),
 }));
 
-vi.mock('../lib/router', () => ({ celoText: (v: number) => (Math.ceil(v * 100) / 100).toFixed(2) }));
+vi.mock('../lib/router', () => ({ celoText: (v: number) => (Math.ceil(v * 100) / 100).toFixed(2), hasInjectedWallet: () => true, activeProviderKind: () => 'injected' }));
 const startVerify = vi.fn(async (..._a: unknown[]) => undefined);
 vi.mock('../lib/goodid', async () => ({ ...(await vi.importActual<typeof import('../lib/goodid')>('../lib/goodid')), startGoodDollarVerification: (...a: unknown[]) => startVerify(...a) }));
 vi.mock('../lib/vote', async () => {
@@ -25,7 +29,7 @@ vi.mock('../lib/vote', async () => {
 import { VoteModal } from './VoteModal';
 
 const WALLET = '0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF';
-const ballot = (o: Partial<Ballot> = {}): Ballot => ({ registered: true, power: 10, allocated: 0, mine: 0, available: 10, active: true, spread: 0, projects: 0, ...o });
+const ballot = (o: Partial<Ballot> = {}): Ballot => ({ registered: true, power: 10, allocated: 0, mine: 0, partnerMine: 0, partnerActive: true, available: 10, active: true, spread: 0, projects: 0, ...o });
 const fee = (o: Partial<VoteFee> = {}): VoteFee => ({ gas: 520_000n, feeCelo: 0.0635, needCelo: 0.124, haveCelo: 1, enough: true, ...o });
 
 beforeEach(() => {
@@ -34,6 +38,12 @@ beforeEach(() => {
   m.readBallot.mockResolvedValue(ballot());
   m.estimateVoteFee.mockResolvedValue(fee());
   m.readVerified.mockResolvedValue(true);
+  m.checkCouncilCode.mockResolvedValue(undefined);
+  // The screen asks for the best vote; here it is the planned (shared) vote, priced by the estimateVoteFee stand-in
+  m.estimateBestVote.mockImplementation(async (w: string, p: { newTotal: number; partnerTotal: number | null }) => ({
+    fee: await m.estimateVoteFee(w, { newTotal: p.newTotal, partnerTotal: p.partnerTotal }),
+    totals: { newTotal: p.newTotal, partnerTotal: p.partnerTotal },
+  }));
 });
 afterEach(() => vi.useRealTimers());
 
@@ -43,16 +53,18 @@ const voteButton = () => screen.findByRole('button', { name: /vote with/i });
 describe('VoteModal', () => {
   it('starts with all the voter\'s points chosen, shows the fee, and sends exactly that vote', async () => {
     m.sendVote.mockResolvedValue('0x' + 'ab'.repeat(32));
-    m.confirmVote.mockResolvedValue({ status: 'done', ballot: ballot({ mine: 10, available: 0, allocated: 10 }) });
+    m.confirmVote.mockResolvedValue({ status: 'done', ballot: ballot({ mine: 5, partnerMine: 5, available: 0, allocated: 10, projects: 2 }) });
     open();
     const btn = await voteButton();
     expect(btn).toHaveTextContent('Vote with 10 points');
     await waitFor(() => expect(screen.getByText(/Your wallet has enough/)).toBeInTheDocument());
-    expect(m.estimateVoteFee).toHaveBeenCalledWith(WALLET, 10);
+    // shared 50/50 with GoodBuildIt, and the voter is told so before voting
+    expect(m.estimateVoteFee).toHaveBeenCalledWith(WALLET, { newTotal: 10, partnerTotal: null });
+    expect(screen.getByText(/Thank you for supporting GoodCash/)).toBeInTheDocument();
     fireEvent.click(btn);
-    await waitFor(() => expect(screen.getByText(/Thank you!/)).toBeInTheDocument());
-    expect(m.sendVote).toHaveBeenCalledWith(WALLET, 10, 520_000n);
-    expect(screen.getByText(/GoodCash now has 10 points from you/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText(/Thank you for your vote!/)).toBeInTheDocument());
+    expect(m.sendVote).toHaveBeenCalledWith(WALLET, { newTotal: 10, partnerTotal: null }, 520_000n);
+    expect(screen.queryByText(/GoodBuildIt has/)).toBeNull();
   });
 
   it('lets the voter choose fewer points, and the vote follows the slider', async () => {
@@ -62,10 +74,10 @@ describe('VoteModal', () => {
     await voteButton();
     fireEvent.change(screen.getByRole('slider'), { target: { value: '4' } });
     expect(await screen.findByRole('button', { name: 'Vote with 4 points' })).toBeInTheDocument();
-    await waitFor(() => expect(m.estimateVoteFee).toHaveBeenLastCalledWith(WALLET, 4));
+    await waitFor(() => expect(m.estimateVoteFee).toHaveBeenLastCalledWith(WALLET, { newTotal: 4, partnerTotal: null }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Vote with 4 points' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Vote with 4 points' }));
-    await waitFor(() => expect(m.sendVote).toHaveBeenCalledWith(WALLET, 4, 520_000n));
+    await waitFor(() => expect(m.sendVote).toHaveBeenCalledWith(WALLET, { newTotal: 4, partnerTotal: null }, 520_000n));
   });
 
   it('adds to existing support: the total sent is existing plus the new points', async () => {
@@ -74,19 +86,78 @@ describe('VoteModal', () => {
     const already = await screen.findByText(/You already support GoodCash/);
     expect(already.parentElement).toHaveTextContent('with 2 points');
     await voteButton();
-    await waitFor(() => expect(m.estimateVoteFee).toHaveBeenCalledWith(WALLET, 5));
+    // 2 already with GoodCash, 3 free: every point goes to GoodCash, total 2+3
+    await waitFor(() => expect(m.estimateVoteFee).toHaveBeenCalledWith(WALLET, { newTotal: 5, partnerTotal: null }));
   });
 
-  it('does not offer a vote until the fee is known, and not at all when the wallet cannot pay it', async () => {
-    m.estimateVoteFee.mockResolvedValue(fee({ enough: false, haveCelo: 0, needCelo: 0.124 }));
+  it('gives every point to GoodCash, and says so, when GoodBuildIt is not an active project', async () => {
+    m.readBallot.mockResolvedValue(ballot({ partnerActive: false }));
+    m.sendVote.mockResolvedValue('0x' + 'ab'.repeat(32));
+    m.confirmVote.mockResolvedValue({ status: 'done', ballot: ballot({ mine: 10 }) });
+    open();
+    expect(await screen.findByText(/Thank you for supporting GoodCash/)).toBeInTheDocument();
+    fireEvent.click(await voteButton());
+    await waitFor(() => expect(m.sendVote).toHaveBeenCalledWith(WALLET, { newTotal: 10, partnerTotal: null }, 520_000n));
+  });
+
+  it('sends the vote that was checked: if sharing would be refused, it is all to GoodCash, and the screen says so', async () => {
+    m.estimateBestVote.mockImplementation(async () => ({ fee: fee(), totals: { newTotal: 10, partnerTotal: null } }));
+    m.sendVote.mockResolvedValue('0x' + 'ab'.repeat(32));
+    m.confirmVote.mockResolvedValue({ status: 'done', ballot: ballot({ mine: 10 }) });
+    open();
+    expect(await screen.findByText(/Thank you for supporting GoodCash/)).toBeInTheDocument();
+    fireEvent.click(await voteButton());
+    await waitFor(() => expect(m.sendVote).toHaveBeenCalledWith(WALLET, { newTotal: 10, partnerTotal: null }, 520_000n));
+  });
+
+  it('asks for nothing when the voting contract is not the one we checked', async () => {
+    m.checkCouncilCode.mockRejectedValue(new Error('COUNCIL_CHANGED'));
+    open();
+    expect(await screen.findByText(/could not check voting right now/)).toBeInTheDocument();
+    expect(m.readBallot).not.toHaveBeenCalled();
+    expect(m.registerVoter).not.toHaveBeenCalled();
+    expect(m.sendVote).not.toHaveBeenCalled();
+  });
+
+  it('does not offer a vote until the fee is known', async () => {
+    m.estimateVoteFee.mockImplementation(() => new Promise(() => undefined));
+    open();
+    const btn = await voteButton();
+    expect(btn).toBeDisabled();
+    expect(m.sendVote).not.toHaveBeenCalled();
+  });
+
+  it('when the wallet is short of CELO, the Vote button asks GoodCash for the fee by itself, waits for it, then votes', async () => {
+    m.estimateVoteFee.mockResolvedValueOnce(fee({ enough: false, haveCelo: 0 })).mockResolvedValue(fee());
+    m.askForVoteFee.mockResolvedValue('sent');
+    m.waitForFee.mockResolvedValue(true);
+    m.sendVote.mockResolvedValue('0x' + 'ab'.repeat(32));
+    m.confirmVote.mockResolvedValue({ status: 'done', ballot: ballot({ mine: 10, available: 0, allocated: 10 }) });
+    open();
+    const btn = await voteButton();
+    await waitFor(() => expect(screen.getByText(/we send this fee free/)).toBeInTheDocument());
+    expect(btn).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /get the network fee/i })).not.toBeInTheDocument();
+    fireEvent.click(btn);
+    await waitFor(() => expect(screen.getByText(/Thank you for your vote!/)).toBeInTheDocument(), { timeout: 8000 });
+    expect(m.askForVoteFee).toHaveBeenCalledTimes(1);
+    expect(m.askForVoteFee.mock.invocationCallOrder[0]).toBeLessThan(m.sendVote.mock.invocationCallOrder[0]);
+    expect(m.sendVote).toHaveBeenCalledTimes(1);
+  });
+
+  it('when GoodCash cannot send the fee, nothing is voted and the naira option is offered', async () => {
+    m.estimateVoteFee.mockResolvedValue(fee({ enough: false, haveCelo: 0 }));
+    m.askForVoteFee.mockResolvedValue('already');
     const addCelo = vi.fn();
     open({ onAddCelo: addCelo });
     const btn = await voteButton();
-    await waitFor(() => expect(screen.getByText(/You need about/)).toBeInTheDocument());
-    expect(btn).toBeDisabled();
+    await waitFor(() => expect(screen.getByText(/we send this fee free/)).toBeInTheDocument());
+    fireEvent.click(btn);
+    expect(await screen.findByText(/already sent you the network fee once/)).toBeInTheDocument();
+    expect(m.sendVote).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /vote with/i })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: /add celo with naira/i }));
     expect(addCelo).toHaveBeenCalled();
-    expect(m.sendVote).not.toHaveBeenCalled();
   });
 
   it('says so when the contract would refuse the vote, and sends nothing', async () => {
@@ -160,10 +231,10 @@ describe('VoteModal', () => {
       m.confirmVote.mockResolvedValue({ status: 'done', ballot: ballot({ mine: 10, available: 0, allocated: 10 }) });
       open();
       fireEvent.click(await screen.findByRole('button', { name: 'Vote' }));
-      await waitFor(() => expect(screen.getByText(/GoodCash now has 10 points/)).toBeInTheDocument(), { timeout: 8000 });
-      expect(m.registerVoter).toHaveBeenCalledWith(WALLET);
+      await waitFor(() => expect(screen.getByText(/Thank you for your vote!/)).toBeInTheDocument(), { timeout: 8000 });
+      expect(m.registerVoter).toHaveBeenCalledWith(WALLET, undefined, undefined, expect.anything());
       expect(m.sendVote).toHaveBeenCalledTimes(1);
-      expect(m.sendVote).toHaveBeenCalledWith(WALLET, 10, 520_000n);
+      expect(m.sendVote).toHaveBeenCalledWith(WALLET, { newTotal: 10, partnerTotal: null }, 520_000n);
       // registering comes first
       expect(m.registerVoter.mock.invocationCallOrder[0]).toBeLessThan(m.sendVote.mock.invocationCallOrder[0]);
     });
@@ -175,19 +246,35 @@ describe('VoteModal', () => {
       m.confirmVote.mockResolvedValue({ status: 'done', ballot: ballot({ mine: 500 }) });
       open();
       fireEvent.click(await screen.findByRole('button', { name: 'Vote' }));
-      await waitFor(() => expect(m.sendVote).toHaveBeenCalledWith(WALLET, 500, 520_000n), { timeout: 8000 });
+      await waitFor(() => expect(m.sendVote).toHaveBeenCalledWith(WALLET, { newTotal: 500, partnerTotal: null }, 520_000n), { timeout: 8000 });
     });
 
-    it('stops before the vote when the wallet cannot pay the fee: voting is set up, and it offers to add CELO', async () => {
+    it('a first-time voter short of CELO gets the fee from GoodCash, then the vote goes on by itself', async () => {
+      m.registerVoter.mockResolvedValue('registered');
+      m.readBallot.mockResolvedValue(ballot({ power: 10, available: 10 }));
+      m.estimateVoteFee.mockResolvedValueOnce(fee({ enough: false, haveCelo: 0 })).mockResolvedValue(fee());
+      m.askForVoteFee.mockResolvedValue('sent');
+      m.waitForFee.mockResolvedValue(true);
+      m.sendVote.mockResolvedValue('0x' + 'ab'.repeat(32));
+      m.confirmVote.mockResolvedValue({ status: 'done', ballot: ballot({ mine: 10, available: 0, allocated: 10 }) });
+      open();
+      fireEvent.click(await screen.findByRole('button', { name: 'Vote' }));
+      await waitFor(() => expect(screen.getByText(/Thank you for your vote!/)).toBeInTheDocument(), { timeout: 10000 });
+      expect(m.askForVoteFee).toHaveBeenCalledTimes(1);
+      expect(m.sendVote).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops before the vote when GoodCash cannot send the fee: voting is set up, and it offers to add CELO', async () => {
       m.registerVoter.mockResolvedValue('registered');
       m.readBallot.mockResolvedValue(ballot());
       m.estimateVoteFee.mockResolvedValue(fee({ enough: false, haveCelo: 0 }));
+      m.askForVoteFee.mockResolvedValue('off');
       const addCelo = vi.fn();
       open({ onAddCelo: addCelo });
       fireEvent.click(await screen.findByRole('button', { name: 'Vote' }));
-      expect(await screen.findByText(/Add a little CELO for the network fee/, undefined, { timeout: 8000 })).toBeInTheDocument();
+      expect(await screen.findByText(/cannot send the network fee right now/, undefined, { timeout: 8000 })).toBeInTheDocument();
       expect(m.sendVote).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole('button', { name: /add celo with naira/i }));
+      fireEvent.click(await screen.findByRole('button', { name: /add celo with naira/i }));
       expect(addCelo).toHaveBeenCalled();
     });
 
@@ -217,7 +304,7 @@ describe('VoteModal', () => {
       m.confirmVote.mockResolvedValue({ status: 'done', ballot: ballot({ mine: 10 }) });
       open();
       fireEvent.click(await screen.findByRole('button', { name: 'Vote' }));
-      await waitFor(() => expect(m.sendVote).toHaveBeenCalledWith(WALLET, 10, 520_000n), { timeout: 10000 });
+      await waitFor(() => expect(m.sendVote).toHaveBeenCalledWith(WALLET, { newTotal: 10, partnerTotal: null }, 520_000n), { timeout: 10000 });
     });
 
     it.each([
@@ -288,11 +375,11 @@ describe('VoteModal', () => {
   });
 
   it('follows a vote sent earlier instead of offering a new one', async () => {
-    m.loadPendingVote.mockReturnValue({ hash: '0x' + 'cd'.repeat(32), newTotal: 10, at: 1 });
-    m.confirmVote.mockResolvedValue({ status: 'done', ballot: ballot({ mine: 10 }) });
+    m.loadPendingVote.mockReturnValue({ hash: '0x' + 'cd'.repeat(32), newTotal: 5, partnerTotal: 5, at: 1 });
+    m.confirmVote.mockResolvedValue({ status: 'done', ballot: ballot({ mine: 5, partnerMine: 5 }) });
     open();
-    expect(await screen.findByText(/GoodCash now has 10 points/)).toBeInTheDocument();
-    expect(m.confirmVote).toHaveBeenCalledWith('0x' + 'cd'.repeat(32), 10, WALLET);
+    expect(await screen.findByText(/Thank you for your vote!/)).toBeInTheDocument();
+    expect(m.confirmVote).toHaveBeenCalledWith('0x' + 'cd'.repeat(32), { newTotal: 5, partnerTotal: 5 }, WALLET);
     expect(m.sendVote).not.toHaveBeenCalled();
   });
 

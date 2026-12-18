@@ -41,10 +41,20 @@ export interface ServerOnramp {
  * Fold a wallet's swaps (from our service) into the history saved on this device, so the same wallet shows
  * the same History everywhere. One row per swap; a paid row never goes back to unpaid.
  */
+/** A G$ send to another wallet, as our service read it from Celo. */
+export interface ServerSend {
+  txHash: string;
+  to: string;
+  amountG: number;
+  /** Unix seconds */
+  at: number;
+}
+
 export function mergeServerHistory(
   local: SwapHistoryItem[],
   server: ServerSwap[],
-  onramps: ServerOnramp[] = []
+  onramps: ServerOnramp[] = [],
+  sends: ServerSend[] = []
 ): SwapHistoryItem[] {
   local = local.filter((h) => !isHiddenSwap(h.txHash));
   server = server.filter((sw) => !isHiddenSwap(sw.txHash));
@@ -130,6 +140,22 @@ export function mergeServerHistory(
       onrampStage: mergeOnrampStage(existing.onrampStage, stage),
       arrived: existing.arrived === true || on.arrived === true,
     };
+  }
+
+  // Sends made on another device (a send made here is already in the list, with the same hash)
+  for (const sd of sends) {
+    const key = sd.txHash.toLowerCase();
+    if (next.some((h) => h.txHash.toLowerCase() === key)) continue;
+    next.push({
+      id: `send-${key.slice(2, 14)}`,
+      txHash: sd.txHash,
+      timestamp: sd.at * 1000,
+      amountInG: sd.amountG,
+      amountOutUsdt: 0,
+      route: 'Sent to another wallet',
+      kind: 'send',
+      sentTo: sd.to,
+    });
   }
 
   return next.sort((a, b) => b.timestamp - a.timestamp);

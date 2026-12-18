@@ -1,0 +1,42 @@
+<title>Cash out email for email wallets</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
+<style>
+/* Board: the "Paying to your bank" email card, now and new, side by side. Sizes from styles.css (gc-trk__email). */
+:root { --card: #fff; --ink: #1c1434; --muted: #5c5670; --pu: #7145d2; --pu-text: #5b39a9; --line: #ebe8fe; --board: #e9e6fb; --font: Manrope, system-ui, sans-serif; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --board: #1b1730; color-scheme: dark } }
+:root[data-theme="dark"] { --board: #1b1730; color-scheme: dark }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--board); font-family: var(--font); color: var(--ink); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 48px; }
+.wrap { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.head { background: var(--card); border-radius: 20px; padding: 20px 22px; max-width: 760px; }
+.head h1 { margin: 0 0 6px; font-size: 24px; font-weight: 800; }
+.head p { margin: 0; color: var(--muted); line-height: 1.5; }
+.row { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.col { display: flex; flex-direction: column; gap: 10px; flex: 1 1 340px; min-width: 0; max-width: 420px; }
+.tag { align-self: flex-start; font-size: 12px; font-weight: 800; padding: 5px 12px; border-radius: 999px; background: var(--card); color: var(--pu-text); }
+.tag--new { background: var(--pu); color: #fff; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 18px 20px; font-size: 14px; line-height: 1.5; display: flex; flex-direction: column; gap: 10px; color: #1c1434; }
+.erow { display: flex; gap: 8px; }
+.field { flex: 1; min-width: 0; border: 1.5px solid #e1ddfe; border-radius: 14px; padding: 10px 12px; color: #9a93b3; }
+.btn { border: 1.5px solid #d8d1fd; border-radius: 999px; padding: 10px 16px; font-weight: 800; white-space: nowrap; }
+.link { color: var(--pu-text); font-weight: 800; text-decoration: underline; }
+.note { background: var(--card); border-radius: 20px; padding: 12px 14px; font-size: 14px; line-height: 1.5; }
+</style>
+<div class="wrap">
+  <div class="head">
+    <h1>Cash out email, no typing, for email wallets</h1>
+    <p>On "Paying to your bank". People who signed in with email already gave us their email, so we sign them up for the "naira sent" email by ourselves. Passkey and wallet-app users keep the box.</p>
+  </div>
+  <div class="row">
+    <div class="col">
+      <span class="tag">Now (everyone)</span>
+      <div class="card"><b>Want an email when it is sent?</b><div class="erow"><span class="field">you@example.com</span><span class="btn">Email me</span></div></div>
+    </div>
+    <div class="col">
+      <span class="tag tag--new">New (email wallets)</span>
+      <div class="card"><span>We'll email you at <b>s•••@gmail.com</b> when it's sent. <span class="link">Use another email</span></span></div>
+      <div class="note"><b>Use another email</b> brings back the box. If signing up fails, the box shows as before. The address is shown part-hidden so it is not on screen in full.</div>
+    </div>
+  </div>
+</div>

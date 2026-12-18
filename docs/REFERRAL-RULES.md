@@ -1,62 +1,60 @@
 # GoodCash Referral Campaign: Rules
 
-Written 19 November 2026. These match what the code does (services/orders/src/referral.ts and scripts/referral-payouts.mjs). If you change a rule in the code, change it here too.
+Written 24 November 2026 and changed on 29 November 2026 (a friend now counts once they are GoodDollar-verified, old or new, and claim their free G$ after opening the link, with no cash out or top-up needed; each counted friend got a G$ 1,000 welcome gift, switched off again on 30 November 2026; the budget is G$ 500,000), replacing the 19 November version (a first top-up of ₦2,000 earned a bonus; nobody ever qualified, so no reward was owed when it was replaced). These match what the code does (`services/orders/src/referral.ts`). If you change a rule in the code, change it here too.
 
 ## The reward
 
-1. A friend who joins through your link gets G$ 3,500 free, which is about ₦500 at the 19 November 2026 rate.
-2. The person who shared the link also gets G$ 3,500.
-3. The reward is a fixed amount of G$, so it does not change if the price moves.
+1. For every 2 friends who count, the person who shared the link gets G$ 6,500. That is about ₦1,000 in the bank after every fee at the 24 November 2026 price, and it is more than the smallest cash out, so it can be cashed out straight away.
+2. The reward is a fixed amount of G$, so its naira value moves with the G$ price. The invite screen shows today's naira value.
+3. Nobody pays anything to take part. Rewards are paid by GoodCash, never from other people's money.
+4. Each person earns only from the friends they invited themselves. Nothing is paid for friends of friends.
+5. There is no welcome gift for friends at the moment. From 29 to 30 November 2026 each friend who counted got G$ 1,000 of their own (two were made and both were paid); it was switched off on 30 November 2026 and can be turned back on with `welcomeG`.
 
-## How a friend qualifies
+## How a friend counts
 
-4. The friend opens the inviter's link, then adds money to GoodCash through the Add G$ screen on the same phone or browser. Adding G$ or CELO both count.
-5. It must be the friend's first ever top-up, and it must be at least ₦2,000.
-6. The reward counts only once the bank payment has actually arrived. Starting an order or asking for details does not count.
-7. If a person opens several links, only the first one counts.
-8. Opening a link on one device and topping up on another does not count.
+6. The friend opens the inviter's link, connects their wallet in GoodCash on the same phone or browser, and taps Accept. Their wallet signs a free message naming the inviter, so nobody can sign up someone else's wallet under their link. They must accept before they first cash out or top up in GoodCash.
+7. The friend is verified with GoodDollar. Already verified is fine, and so is verifying after opening the link. GoodDollar's first verification lasts only 3 days; someone whose verification has run out still counts.
+8. The friend claims their free daily G$ with the Claim button in GoodCash after opening the link. Since 30 November 2026 only claims made in GoodCash count: the app reports the claim right after it confirms, and the server records it only when Celo shows a successful claim for that wallet from the last 15 minutes (`services/orders/src/claimRecord.ts`). A claim in another app does not count. Nobody has to cash out or top up. Someone who used GoodCash before opening the link cannot accept an invite, and does not count either if they join with a fresh wallet tied to their main GoodDollar wallet.
+9. If a person opens several links, only the first one they connect with counts.
+10. A friend has 30 days from connecting to verify and claim.
 
 ## Who is paid
 
-9. Rewards go only to wallets verified with GoodDollar.
-10. Each person is rewarded once, however many wallets they have. GoodDollar tells us which wallets belong to the same person.
-11. Nobody is paid for inviting themselves, including with a second wallet.
-12. One person is paid for at most 20 friends. After that, new friends still get their own bonus, but the inviter gets nothing more.
-13. If an inviter is not verified, the friend is still paid and the inviter's share is held. If the friend is not verified, both are held.
-14. Existing customers who have already finished a top-up are not "new" and get no bonus.
+11. The inviter must be verified with GoodDollar. While they are not, their friends wait and are counted once they verify.
+12. Each person counts once, for one inviter, however many wallets they have. GoodDollar tells us which wallets belong to the same person.
+13. Nobody counts as their own friend, including with a second wallet.
+14. There is no limit on how many friends one person can bring (changed 29 November 2026; it was 20). The total budget and the daily cap are the only limits. Every reward is paid automatically. (A hold for the team to check big inviters exists in the code, `autoPayRewards`, but is switched off.)
+15. The reward goes to the wallet whose link was used. A welcome gift goes to the friend's wallet that accepted.
 
 ## How payment works
 
-15. Rewards are never sent automatically. Each one is recorded, then checked by a person, then sent by hand to the wallet. This can take a few days.
-16. A held reward can be paid later, once the wallet is verified with GoodDollar.
-17. Links made to claim rewards over and over are not paid.
+16. Everything is checked automatically, on the chain, every 10 minutes, a few friends per run in turn so nobody is skipped. No form and no waiting for a person.
+17. A reward is sent automatically from the GoodCash referral wallet, usually within a day of the second friend counting.
+18. Every payment is checked again later. If it failed, or no receipt appears within 30 minutes, it is not retried by itself. It is marked for the team to look at, so nobody is ever paid twice.
+19. At most G$ 100,000 of rewards are paid per day (about 15 rewards). Rewards over that wait for the next day.
 
 ## When the campaign stops
 
-18. The campaign ends on 31 December 2026 at 23:59 UTC, or when the budget is used up, whichever comes first.
-19. The budget is G$ 3,500,000 in total, friend bonuses and inviter rewards together. That is about 500 friends, around $365 at the 19 November 2026 price.
-20. What counts is when the friend started their top-up. A top-up started before the end still counts if the bank payment arrives after it.
-21. When the campaign is closed, the app stops promising a reward and the invite screen says the rewards have ended. Rewards already recorded are still paid.
+20. The campaign ends on 15 December 2026 at 23:59 Lagos time (22:59 UTC), or when the budget is used up, whichever comes first. A friend must connect before the end.
+21. The budget is G$ 500,000 in total, for inviter rewards (and welcome gifts, when they are on). Each counted friend costs about G$ 3,250 (half of G$ 6,500), so it covers about 150 friends. It is raised when the referral wallet is topped up.
+22. When the campaign is closed, the invite screen says the rewards have ended. Rewards already earned are still paid.
 
 ## What we reserve
 
-22. GoodCash can change or end the campaign, and can refuse any reward that looks like abuse.
+23. GoodCash can change or end the campaign, and can refuse any reward that looks like abuse.
 
 ## Settings in the code
 
-- Friend bonus and inviter reward: `REFERRAL.newG` and `REFERRAL.inviterG` in `services/orders/src/referral.ts`.
-- Minimum first top-up: `REFERRAL.minNaira`.
-- End date and total budget: `REFERRAL.endsAt` and `REFERRAL.budgetG`. Two top-ups settling at the very same moment can overshoot the budget by one reward. That is accepted.
-- Friends one person can be paid for: `REFERRAL.maxPerInviter`, and `MAX_FRIENDS` in `scripts/referral-payouts.mjs`. Keep the two equal.
-- The amounts shown to a friend before they top up come from the server, so there is nothing to keep in step.
+- Reward size, welcome gift, friends per reward, friends per person (null means no limit), end date, budget and the 30-day wait: `REFERRAL` in `services/orders/src/referral.ts`.
+- Paying on or off: `REFERRAL_PAY_ENABLED` in `services/orders/wrangler.toml` (`"true"` or `"false"`). Checking friends runs either way, so nothing is lost while paying is off.
+- Most G$ paid per day: `REFERRAL_DAILY_G` in `services/orders/wrangler.toml`.
+- The referral wallet's key: the Worker secret `REFERRAL_KEY`. Without it nothing is paid.
 
-## Paying out
+## Running it
 
-Run these from `/Users/admin/Documents/GoodCash/services/orders`.
+1. Create a new wallet for referrals only. Keep a small amount in it: a week of rewards and about 0.5 CELO for its own network fees.
+2. Set its key: `cd /Users/admin/Documents/GoodCash/services/orders && npx wrangler secret put REFERRAL_KEY`
+3. Set `REFERRAL_PAY_ENABLED = "true"` and deploy.
+4. Each week, send that wallet the G$ you want to spend that week from the GoodCash voting wallet. The referral wallet can only spend what is in it, and pauses by itself when it runs low.
 
-1. `node ../../scripts/referral-payouts.mjs --csv > rewards.csv` writes the list. It reads the waiting rewards, asks GoodDollar's Identity contract on Celo who each wallet belongs to, and gives every line PAY, HOLD (with the reason) or PAID.
-2. Send the G$ by hand for the PAY lines only.
-3. `node ../../scripts/referral-payouts.mjs --mark-paid rewards.csv` shows what would be marked as paid. It writes nothing.
-4. `node ../../scripts/referral-payouts.mjs --mark-paid rewards.csv --yes` marks those lines as paid.
-
-Use the same file for steps 3 and 4 that you paid from. A line is marked only if it matches a real reward (same wallet, same amount) and is not already marked, so a wrong or old file marks nothing. Paid lines still count toward "one person once" and the 20 friends limit. Listing never changes anything; only `--mark-paid ... --yes` writes.
+A held reward shows as `status: "review"`; set it to `"pending"` once the friends look real and it is paid on the next run. A failed payment shows as `status: "check"` in the reward record (`refpay:<inviter person>:<n>`, or `refpay:welcome:<person>` for a welcome gift, in ORDER_STORE). Look up the inviter's wallet on the chain before paying it by hand, then set the record's status to `"paid"`.

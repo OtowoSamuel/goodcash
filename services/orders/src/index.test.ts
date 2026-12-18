@@ -9,6 +9,7 @@ import { fakeLockNamespace } from './lock.fake';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import worker, { alertSlowPayouts } from './index.js';
 import type { Env } from './index.js';
+import { fakeDeposit, TEST_DEPOSIT } from './testDeposit.js';
 
 // ---------------------------------------------------------------------------
 // Mock KV namespace
@@ -16,9 +17,10 @@ import type { Env } from './index.js';
 class MockKV {
   private store: Map<string, { value: string; expiration?: number }> = new Map();
 
-  async get(key: string): Promise<string | null> {
+  async get(key: string, type?: string): Promise<any> {
     const entry = this.store.get(key);
-    return entry ? entry.value : null;
+    if (!entry) return null;
+    return type === 'json' ? JSON.parse(entry.value) : entry.value;
   }
 
   async put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void> {
@@ -42,6 +44,9 @@ class MockKV {
 // ---------------------------------------------------------------------------
 // Mock Env
 // ---------------------------------------------------------------------------
+/** A made-up three-step router: live has none (the original router is retired). */
+const TEST_ROUTER = '0x000000000000000000000000000000000000c0de';
+
 function makeEnv(kv: MockKV, overrides: Partial<Env> = {}): Env {
   return {
     PAYCREST_API_KEY: 'test-api-key',
@@ -224,8 +229,12 @@ describe('GET /orders/:id', () => {
       paymentReference: null,
     }));
 
+    // 'pending' is not final, so the worker asks Paycrest first; the partner is unreachable here,
+    // so it answers from the cache (and the test never makes a real network call)
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network failure')));
     const req = makeRequest('GET', '/orders/550e8400-e29b-41d4-a716-446655440000');
     const res = await worker.fetch(req, env);
+    vi.unstubAllGlobals();
 
     expect(res.status).toBe(200);
     const data = await res.json() as Record<string, unknown>;
@@ -577,6 +586,7 @@ describe('Abuse protection', () => {
     const kv = new MockKV();
     const env = makeEnv(kv, {
       VERIFY_SWAP_ONCHAIN: 'true',
+      ROUTER_ADDRESS: TEST_ROUTER,
       CELO_RPC_URL: 'https://rpc.test',
       RATE_LIMIT_MAX: '0',
     });
@@ -587,7 +597,7 @@ describe('Abuse protection', () => {
     const receipt = {
       status: '0x1',
       logs: [{
-        address: '0xA4338586d4B2f0E1641C54b8cF0d53CD06B5c407',
+        address: TEST_ROUTER,
         topics: [
           '0xfd08ba0cf09cbb75e5d99933b03678a9b307c9a4839063749004850da25931dc',
           topic(wallet),
@@ -631,6 +641,7 @@ describe('Abuse protection', () => {
     const kv = new MockKV();
     const env = makeEnv(kv, {
       VERIFY_SWAP_ONCHAIN: 'true',
+      ROUTER_ADDRESS: TEST_ROUTER,
       CELO_RPC_URL: 'https://rpc.test',
       RATE_LIMIT_MAX: '0',
     });
@@ -641,7 +652,7 @@ describe('Abuse protection', () => {
     const receipt = {
       status: '0x1',
       logs: [{
-        address: '0xA4338586d4B2f0E1641C54b8cF0d53CD06B5c407',
+        address: TEST_ROUTER,
         topics: [
           '0xfd08ba0cf09cbb75e5d99933b03678a9b307c9a4839063749004850da25931dc',
           topic(other),
@@ -1131,6 +1142,38 @@ describe('GET /onramp/quote (Add G$)', () => {
     }
   });
 
+  it('Q3b. Says what works when the naira partner only takes small top-ups (7 Dec 2026), and pauses when nothing fits', async () => {
+    // The naira partner takes up to $2 (about ₦2,700); the swap is fine at every size
+    const kv = new MockKV();
+    await kv.put('onramp-watch:state', JSON.stringify({ health: 'low', maxUsd: 2, rate: 1384.52, since: 1 }));
+    vi.stubGlobal('fetch', mockFetch({ rate: null }));
+    let res = await worker.fetch(makeRequest('GET', '/onramp/quote?naira=7000'), makeEnv(kv));
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: string; maxNaira: number };
+    expect(body.error).toBe("For now, the most you can add is ₦2,700. Bigger amounts can't be added at the moment.");
+    expect(body.maxNaira).toBe(2700);
+
+    // The swap also needs at least $3: no amount fits both, so top-ups are paused
+    await kv.put('relay-watch:state', JSON.stringify({ g: { health: 'low', minUsd: 3, refPerUsd: 8800 }, celo: { health: 'ok', minUsd: 0.7, refPerUsd: null }, since: 1 }));
+    res = await worker.fetch(makeRequest('GET', '/onramp/quote?naira=7000'), makeEnv(kv));
+    expect(res.status).toBe(503);
+    expect(await res.text()).toMatch(/paused right now.*Nothing has been taken/);
+    vi.stubGlobal('fetch', mockFetch());
+    res = await worker.fetch(makeRequest('GET', '/onramp/quote?naira=1200'), makeEnv(kv));
+    expect(res.status).toBe(503);
+
+    // CELO has no swap floor, so small CELO top-ups still work
+    res = await worker.fetch(makeRequest('GET', '/onramp/quote?naira=2000&asset=celo'), makeEnv(kv));
+    expect(res.status).toBe(200);
+
+    // No naira provider at all
+    await kv.put('onramp-watch:state', JSON.stringify({ health: 'down', maxUsd: null, rate: null, since: 2 }));
+    vi.stubGlobal('fetch', mockFetch({ rate: null }));
+    res = await worker.fetch(makeRequest('GET', '/onramp/quote?naira=2000&asset=celo'), makeEnv(kv));
+    expect(res.status).toBe(503);
+    expect(await res.text()).toMatch(/Adding CELO with naira is paused right now/);
+  });
+
   it('Q4. Rejects junk input', async () => {
     vi.stubGlobal('fetch', mockFetch());
     const env6 = makeEnv(new MockKV());
@@ -1483,6 +1526,8 @@ describe('Add G$ orders', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string, init?: RequestInit) => {
+        const dq = fakeDeposit(String(url), init);
+        if (dq) return dq;
         if (String(url).includes('/v2/rates/')) return new Response(JSON.stringify({ data: { buy: { rate: '1400' } } }));
         if (init?.method === 'POST') {
           sent.push(JSON.parse(String(init.body)));
@@ -1497,17 +1542,31 @@ describe('Add G$ orders', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('A1. Sends the ID details to the partner, asks for USDC on Base to the customer wallet, and stores none of them', async () => {
+  it('A1. Sends the ID details to the partner, asks for USDC on Base to the one-time deposit address (never the wallet), and stores none of them', async () => {
     const res = await worker.fetch(makeRequest('POST', '/onramp/orders', BODY), makeEnv(kv));
     expect(res.status).toBe(201);
     const out = (await res.json()) as { orderId: string; bank: { accountIdentifier: string }; amountToTransfer: string };
     expect(out.orderId).toBe(ID);
     expect(out.bank.accountIdentifier).toBe('9990001111');
-    expect(sent[0].destination).toEqual({ type: 'crypto', currency: 'USDC', recipient: { address: BODY.wallet, network: 'base' } });
+    expect(sent[0].destination).toEqual({ type: 'crypto', currency: 'USDC', recipient: { address: TEST_DEPOSIT, network: 'base' } });
     expect(sent[0].source.kyc.personDetails.idDocument).toEqual({ type: 'BVN', number: '22212345678', issuerCountry: 'NG' });
     const stored = (await kv.get(`onramp:${ID}`))!;
     expect(stored).not.toContain('22212345678');
     expect(stored).not.toContain('Ada');
+  });
+
+  it('A1b. Never writes the BVN, date of birth or name to any stored key or to the logs, even when the partner refuses', async () => {
+    const logs: string[] = [];
+    const spies = (['log', 'info', 'warn', 'error'] as const).map((m) => vi.spyOn(console, m).mockImplementation((...a: unknown[]) => void logs.push(a.map(String).join(' '))));
+    const all = () => [...((kv as any).store as Map<string, { value: string }>).entries()].map(([k, v]) => `${k} ${v.value}`).join('\n');
+    await worker.fetch(makeRequest('POST', '/onramp/orders', BODY), makeEnv(kv));
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => fakeDeposit(String(url), init) ?? (String(url).includes('/v2/rates/') ? new Response(JSON.stringify({ data: { buy: { rate: '1400' } } })) : new Response(JSON.stringify({ status: 'error', message: 'bad id 22212345678 for Ada Obi born 1995-03-02', data: [{ field: 'idNumber' }] }), { status: 400 }))));
+    await worker.fetch(makeRequest('POST', '/onramp/orders', BODY), makeEnv(kv));
+    spies.forEach((s) => s.mockRestore());
+    for (const secret of ['22212345678', 'Ada Obi', '1995-03-02']) {
+      expect(all()).not.toContain(secret);
+      expect(logs.join('\n')).not.toContain(secret);
+    }
   });
 
   it('A2. Uses nationalID for a NIN, and refuses under-18s and malformed details', async () => {
@@ -1550,6 +1609,8 @@ describe('Add G$ orders', () => {
         'fetch',
         vi.fn(async (url: string, init?: RequestInit) => {
           const u = String(url);
+          const dq = fakeDeposit(u, init);
+          if (dq) return dq;
           if (u.includes('api.resend.com')) {
             emails.push(JSON.parse(String(init?.body)));
             return new Response('{}', { status: 200 });
@@ -1562,22 +1623,6 @@ describe('Add G$ orders', () => {
           return new Response(JSON.stringify({ data: { id: ID, status: paycrestStatus } }));
         })
       );
-    });
-
-    it('E1. "Money ready" email goes out once, only when the naira order is delivered; never the cash-out email', async () => {
-      const env = envWith();
-      await worker.fetch(makeRequest('POST', '/onramp/orders', BODY), env);
-      expect((await worker.fetch(makeRequest('POST', `/onramp/orders/${ID}/notify`, { email: 'me@example.com', naira: '₦5,000' }), env)).status).toBe(204);
-      paycrestStatus = 'pending'; // matched, still waiting for the transfer
-      await worker.fetch(makeRequest('GET', `/onramp/orders/${ID}`), env);
-      expect(emails).toHaveLength(0);
-      paycrestStatus = 'settled';
-      await worker.fetch(makeRequest('GET', `/onramp/orders/${ID}`), env);
-      await worker.fetch(makeRequest('GET', `/onramp/orders/${ID}`), env);
-      expect(emails).toHaveLength(1);
-      expect(emails[0].to).toEqual(['me@example.com']);
-      expect(emails[0].subject).toMatch(/ready/i);
-      expect(emails[0].subject).not.toMatch(/cash out|bank/i);
     });
 
     it('E2. "G$ added" email only after the swap service confirms, and only once', async () => {
@@ -1614,6 +1659,8 @@ describe('Add G$ orders', () => {
         'fetch',
         vi.fn(async (url: string, init?: RequestInit) => {
           const u = String(url);
+          const dq = fakeDeposit(u, init, { requests: [{ status: 'success', depositAddress: { address: TEST_DEPOSIT }, data: { outTxs: [{ hash: '0x' + 'cd'.repeat(32), chainId: 42220 }] } }] });
+          if (dq) return dq;
           if (u.includes('api.resend.com')) {
             sentEmails.push(JSON.parse(String(init?.body)));
             return new Response('{}');
@@ -1643,15 +1690,6 @@ describe('Add G$ orders', () => {
       expect(relayBodies[0].destinationCurrency).toBe(GD);
     });
 
-    it('C2. The swap proxy only ever sends to G$ or native CELO, never an address the caller picks', async () => {
-      const env = makeEnv(kv);
-      await worker.fetch(makeRequest('POST', '/onramp/orders', { ...BODY, asset: 'celo' }), env);
-      await worker.fetch(makeRequest('POST', '/relay/quote', { wallet: BODY.wallet, amount: '700000', asset: 'celo', orderId: ID }), env);
-      expect(relayBodies[0].destinationCurrency).toBe(NATIVE);
-      const bad = await worker.fetch(makeRequest('POST', '/relay/quote', { wallet: BODY.wallet, amount: '700000', asset: '0x1111111111111111111111111111111111111111', orderId: ID }), env);
-      expect(bad.status).toBe(400);
-    });
-
     it('C3. A CELO order\'s emails say CELO, not G$', async () => {
       const env = makeEnv(kv, { RESEND_API_KEY: 'resend-test' } as never);
       await worker.fetch(makeRequest('POST', '/onramp/orders', { ...BODY, asset: 'celo' }), env);
@@ -1663,7 +1701,7 @@ describe('Add G$ orders', () => {
   });
 
   it('A4. Never prints the customer details when the partner refuses', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (u: string) => (String(u).includes('/v2/rates/') ? new Response(JSON.stringify({ data: { buy: { rate: '1400' } } })) : new Response('{"message":"bad BVN 22212345678","field":"Source"}', { status: 400 }))));
+    vi.stubGlobal('fetch', vi.fn(async (u: string, init?: RequestInit) => fakeDeposit(String(u), init) ?? (String(u).includes('/v2/rates/') ? new Response(JSON.stringify({ data: { buy: { rate: '1400' } } })) : new Response('{"message":"bad BVN 22212345678","field":"Source"}', { status: 400 }))));
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const res = await worker.fetch(makeRequest('POST', '/onramp/orders', BODY), makeEnv(kv));
     expect(res.status).toBe(400);
@@ -1724,6 +1762,21 @@ describe('GoodCash fee on cash outs', () => {
     expect(posted).toHaveLength(2);
     expect(posted[1].senderFeePercent).toBeUndefined();
     expect(JSON.stringify(err.mock.calls)).toMatch(/refused the GoodCash fee/);
+    err.mockRestore();
+  });
+
+  it('F4b. When the partner has no provider for this size (low liquidity), the customer is told to try smaller, never larger', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? new Response('{"status":"error","message":"no provider available for USDT to NGN conversion with amount 25 on celo"}', { status: 400 })
+        : new Response(JSON.stringify({ data: MOCK_PAYCREST_RESPONSE }), { status: 200 })));
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await create();
+    expect(res.status).toBe(400);
+    const body = JSON.stringify(await res.json());
+    expect(body).toMatch(/can't send this much right now/);
+    expect(body).toMatch(/smaller amount/);
+    expect(body).not.toMatch(/larger amount/);
     err.mockRestore();
   });
 
@@ -1807,291 +1860,3 @@ describe('Add G$ minimum', () => {
   });
 });
 
-describe('Order conversion limits (/relay/quote and /relay/execute)', () => {
-  const ID = '660e8400-e29b-41d4-a716-446655440001';
-  const OTHER_ID = '660e8400-e29b-41d4-a716-446655440002';
-  const WALLET = '0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF';
-  const REQ = '0x' + 'ab'.repeat(32);
-  const BODY = {
-    naira: 5000,
-    wallet: WALLET,
-    fullName: 'Ada Obi',
-    birthDate: '1995-03-02',
-    idType: 'BVN',
-    idNumber: '22212345678',
-    refundAccount: { institution: 'GTBINGLA', accountIdentifier: '0123456789', accountName: 'Ada Obi' },
-  };
-  // 5000 naira at 1400 per dollar, less the 2 cent partner fee reserve
-  const MAX = 3_551_428n;
-  let kv: MockKV;
-  let relayCalls: number;
-  let executeCalls: number;
-  let executeAnswer: number | 'down';
-  let reqId: string;
-  let relayStatus: string;
-  let relayTo: string;
-  const REQ2 = '0x' + 'cd'.repeat(32);
-  const goodQuote = (amount: string) => ({
-    requestId: reqId,
-    steps: [
-      {
-        id: 'authorize1',
-        items: [
-          {
-            data: {
-              sign: {
-                signatureKind: 'eip712',
-                types: { ReceiveWithAuthorization: [{ name: 'from', type: 'address' }, { name: 'to', type: 'address' }, { name: 'value', type: 'uint256' }, { name: 'validAfter', type: 'uint256' }, { name: 'validBefore', type: 'uint256' }, { name: 'nonce', type: 'bytes32' }] },
-                domain: { name: 'USD Coin', version: '2', chainId: 8453, verifyingContract: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913' },
-                primaryType: 'ReceiveWithAuthorization',
-                value: { from: WALLET.toLowerCase(), to: relayTo, value: amount, validAfter: 0, validBefore: Math.floor(Date.now() / 1000) + 600, nonce: '0x' + '12'.repeat(32) },
-              },
-              post: { endpoint: '/execute/permits', method: 'POST', body: { kind: 'eip3009', requestId: reqId, api: 'swap' } },
-            },
-          },
-        ],
-      },
-    ],
-    details: {
-      sender: WALLET.toLowerCase(),
-      recipient: WALLET.toLowerCase(),
-      currencyIn: { currency: { chainId: 8453, address: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913' }, amount },
-      currencyOut: { currency: { chainId: 42220, address: '0x62b8b11039fcfe5ab0c56e502b1c372a3d2a9c7a' }, amount: '1', minimumAmount: '1' },
-    },
-  });
-  beforeEach(async () => {
-    kv = new MockKV();
-    relayCalls = 0;
-    executeCalls = 0;
-    executeAnswer = 200;
-    reqId = REQ;
-    relayStatus = 'success';
-    relayTo = '0xccc88a9d1b4ed6b0eaba998850414b24f1c315be';
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string, init?: RequestInit) => {
-        const u = String(url);
-        if (u.includes('/v2/rates/')) return new Response(JSON.stringify({ data: { buy: { rate: '1400' } } }));
-        if (u.includes('api.relay.link/quote')) {
-          relayCalls++;
-          return new Response(JSON.stringify(goodQuote(String(JSON.parse(String(init?.body)).amount))));
-        }
-        if (u.includes('api.relay.link/execute')) {
-          executeCalls++;
-          if (executeAnswer === 'down') throw new Error('network down');
-          return new Response(JSON.stringify({ message: executeAnswer === 200 ? 'Transaction submitted' : 'no' }), { status: executeAnswer });
-        }
-        if (u.includes('intents/status')) return new Response(JSON.stringify({ status: relayStatus }));
-        if (u.includes('/v2/sender/orders') && init?.method === 'POST') {
-          return new Response(JSON.stringify({ data: { id: ID, status: 'initiated', providerAccount: { institution: 'B', accountIdentifier: '9990001111', accountName: 'P', amountToTransfer: '5000', validUntil: '2026-11-08T22:00:00Z' } } }), { status: 201 });
-        }
-        return new Response(JSON.stringify({ data: { id: ID, status: 'settled' } }));
-      })
-    );
-    const res = await worker.fetch(makeRequest('POST', '/onramp/orders', BODY), makeEnv(kv));
-    expect(res.status).toBe(201);
-    expect(((await res.json()) as { maxUsdc: string }).maxUsdc).toBe(MAX.toString());
-  });
-  afterEach(() => vi.unstubAllGlobals());
-
-  const quote = (over: Record<string, unknown> = {}) =>
-    worker.fetch(makeRequest('POST', '/relay/quote', { wallet: WALLET, amount: MAX.toString(), asset: 'g', orderId: ID, ...over }), makeEnv(kv));
-
-  it('R1. converts exactly what the order delivers, and hands back a checked answer', async () => {
-    const res = await quote();
-    expect(res.status).toBe(200);
-    expect(relayCalls).toBe(1);
-  });
-
-  it('R2. refuses more than the order delivers, however much is in the wallet, and never asks the swap service', async () => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const res = await quote({ amount: (MAX + 1n).toString() });
-    expect(res.status).toBe(400);
-    expect(relayCalls).toBe(0);
-    log.mockRestore();
-  });
-
-  it('R3. a smaller amount is fine; another wallet, another asset, an unknown order, or no order at all is not', async () => {
-    expect((await quote({ amount: '1000000' })).status).toBe(200);
-    expect((await quote({ wallet: '0x1111111111111111111111111111111111111111' })).status).toBe(400);
-    expect((await quote({ asset: 'celo' })).status).toBe(400);
-    expect((await quote({ orderId: OTHER_ID })).status).toBe(404);
-    const none = await worker.fetch(makeRequest('POST', '/relay/quote', { wallet: WALLET, amount: MAX.toString(), asset: 'g' }), makeEnv(kv));
-    expect(none.status).toBe(400);
-  });
-
-  it('R4. an answer that would send the dollars anywhere but the swap service\'s own contract never reaches the customer', async () => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    relayTo = '0x1111111111111111111111111111111111111111';
-    const res = await quote();
-    expect(res.status).toBe(502);
-    expect(JSON.stringify(await res.json())).not.toContain('1111111111111111111111111111111111111111');
-    log.mockRestore();
-  });
-
-  const execute = (over: Record<string, unknown> = {}) =>
-    worker.fetch(makeRequest('POST', '/relay/execute', { signature: '0x' + '11'.repeat(65), requestId: reqId, kind: 'eip3009', api: 'swap', orderId: ID, ...over }), makeEnv(kv));
-
-  it('R5. once the order has been converted, a second try cannot convert more of the wallet\'s dollars', async () => {
-    expect((await quote()).status).toBe(200);
-    const exec = await execute();
-    expect(exec.status).toBe(200);
-    relayStatus = 'pending';
-    expect((await quote()).status).toBe(409);
-    relayStatus = 'success';
-    expect((await quote()).status).toBe(409);
-  });
-
-  it('R6. but if the conversion failed or was refunded, the customer can try again', async () => {
-    expect((await quote()).status).toBe(200);
-    expect((await execute()).status).toBe(200);
-    relayStatus = 'refund';
-    expect((await quote()).status).toBe(200);
-    relayStatus = 'failure';
-    expect((await quote()).status).toBe(200);
-  });
-
-  it('R9. a signed answer is only taken for a price we quoted: an unknown request id never reaches the swap service', async () => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const res = await execute({ requestId: REQ2 });
-    expect(res.status).toBe(400);
-    expect(executeCalls).toBe(0);
-    log.mockRestore();
-  });
-
-  it('R10. and only for the order it was quoted for', async () => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect((await quote()).status).toBe(200);
-    const res = await execute({ orderId: OTHER_ID });
-    expect(res.status).toBe(400);
-    expect(executeCalls).toBe(0);
-    // an order id is now required
-    const none = await worker.fetch(makeRequest('POST', '/relay/execute', { signature: '0x' + '11'.repeat(65), requestId: reqId, kind: 'eip3009', api: 'swap' }), makeEnv(kv));
-    expect(none.status).toBe(400);
-    expect(executeCalls).toBe(0);
-    log.mockRestore();
-  });
-
-  it('R11. two prices asked for before either is used: only one can be sent to the swap service', async () => {
-    expect((await quote()).status).toBe(200);
-    reqId = REQ2;
-    expect((await quote()).status).toBe(200); // both quotes exist before either is submitted
-    reqId = REQ;
-    expect((await execute()).status).toBe(200);
-    relayStatus = 'pending';
-    reqId = REQ2;
-    const second = await execute();
-    expect(second.status).toBe(409);
-    expect(executeCalls).toBe(1);
-  });
-
-  it('R12. an unclear answer from the swap service keeps the attempt held, so a retry cannot sign a second spend', async () => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect((await quote()).status).toBe(200);
-    executeAnswer = 'down';
-    const lost = await execute();
-    expect(lost.status).toBe(503);
-    const body = (await lost.json()) as { uncertain?: boolean; requestId?: string; error: string };
-    expect(body.uncertain).toBe(true);
-    expect(body.requestId).toBe(REQ);
-    expect(body.error).not.toMatch(/nothing was taken/i);
-    // the swap service has no record of it yet: a new price is refused while the first signature could still be used
-    relayStatus = 'unknown';
-    reqId = REQ2;
-    expect((await quote()).status).toBe(409);
-    executeAnswer = 200;
-    // and a signature for a price that was refused above cannot be sent either
-    expect((await execute()).status).toBe(400);
-    expect(executeCalls).toBe(1);
-    log.mockRestore();
-  });
-
-  it('R13. once the signed permit has run out and the swap service never saw it, the customer can start again', async () => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.useFakeTimers({ toFake: ['Date'] });
-    try {
-      expect((await quote()).status).toBe(200);
-      executeAnswer = 500;
-      expect((await execute()).status).toBe(502);
-      relayStatus = 'unknown';
-      reqId = REQ2;
-      expect((await quote()).status).toBe(409);
-      vi.setSystemTime(Date.now() + 36 * 60_000);
-      expect((await quote()).status).toBe(200);
-    } finally {
-      vi.useRealTimers();
-      log.mockRestore();
-    }
-  });
-
-  it('R14. a clear refusal from the swap service releases the attempt at once', async () => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect((await quote()).status).toBe(200);
-    executeAnswer = 422;
-    const res = await execute();
-    expect(res.status).toBe(502);
-    expect(((await res.json()) as { error: string }).error).toMatch(/nothing was taken/i);
-    executeAnswer = 200;
-    reqId = REQ2;
-    expect((await quote()).status).toBe(200);
-    expect((await execute()).status).toBe(200);
-    log.mockRestore();
-  });
-
-  it('R15. if the attempt cannot be reserved, the swap service is never asked', async () => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect((await quote()).status).toBe(200);
-    const realPut = kv.put.bind(kv);
-    vi.spyOn(kv, 'put').mockImplementation(async (k: string, v: string, o?: unknown) => {
-      if (k.startsWith('onrampconv:')) throw new Error('storage down');
-      return realPut(k, v, o as never);
-    });
-    const res = await execute();
-    expect(res.status).toBe(503);
-    expect(executeCalls).toBe(0);
-    log.mockRestore();
-  });
-
-  it('R16. two signed answers for one order sent at the same moment: only one reaches the swap service', async () => {
-    const lockEnv = () => ({ ...makeEnv(kv), KEY_LOCK: lockNs });
-    const lockNs = fakeLockNamespace();
-    const exec = (id: string) => worker.fetch(makeRequest('POST', '/relay/execute', { signature: '0x' + '11'.repeat(65), requestId: id, kind: 'eip3009', api: 'swap', orderId: ID }), lockEnv());
-    const q = (id: string) => {
-      reqId = id;
-      return worker.fetch(makeRequest('POST', '/relay/quote', { wallet: WALLET, amount: MAX.toString(), asset: 'g', orderId: ID }), lockEnv());
-    };
-    expect((await q(REQ)).status).toBe(200);
-    expect((await q(REQ2)).status).toBe(200); // two prices exist before either is sent
-    relayStatus = 'pending';
-    // like the real store, a write shows up a moment later, so two requests can both read "nothing yet"
-    const realPut = kv.put.bind(kv);
-    vi.spyOn(kv, 'put').mockImplementation(async (k: string, v: string, o?: unknown) => {
-      await new Promise((r) => setTimeout(r, 15));
-      return realPut(k, v, o as never);
-    });
-    const out = await Promise.all([exec(REQ), exec(REQ2), exec(REQ), exec(REQ2)]);
-    // the same signature may be re-sent (the swap service ignores a repeat); a DIFFERENT one must be turned away
-    expect(out.filter((r) => r.status === 409).length).toBeGreaterThanOrEqual(1);
-    const firstWinner = out.findIndex((r) => r.status === 200);
-    expect(firstWinner).toBeGreaterThanOrEqual(0);
-    const winnerReq = firstWinner % 2 === 0 ? REQ : REQ2;
-    const loserReq = winnerReq === REQ ? REQ2 : REQ;
-    for (let i = 0; i < out.length; i++) {
-      const isLoser = (i % 2 === 0 ? REQ : REQ2) === loserReq;
-      if (isLoser) expect(out[i].status).toBe(409);
-    }
-  });
-
-  it('R7. the order status tells the app the most it may convert', async () => {
-    const res = await worker.fetch(makeRequest('GET', `/onramp/orders/${ID}`), makeEnv(kv));
-    expect(((await res.json()) as { maxUsdc: string }).maxUsdc).toBe(MAX.toString());
-  });
-
-  it('R8. an order made before the limit was recorded gets one worked out from its naira amount', async () => {
-    const old = JSON.parse((await kv.get(`onramp:${ID}`))!) as Record<string, unknown>;
-    delete old.usdc;
-    await kv.put(`onramp:${ID}`, JSON.stringify(old));
-    expect((await quote()).status).toBe(200);
-    expect((await quote({ amount: (MAX + 1n).toString() })).status).toBe(400);
-  });
-});

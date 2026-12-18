@@ -41,16 +41,16 @@ describe('Tracker for an order it did not create itself', () => {
     await waitFor(() => expect(calls.some((c) => c.includes(`/orders/${ORDER_ID}`))).toBe(true));
     await waitFor(() => expect(onSettled).toHaveBeenCalled());
     expect(screen.queryByRole('heading', { name: /paying to your bank/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /refresh status/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /check again/i })).not.toBeInTheDocument();
   });
 
-  it('Refresh status really asks the server, and says so while it checks and after', async () => {
+  it('Check again really asks the server, and says so while it checks and after', async () => {
     const calls = serverSays('pending'); // paid in, bank not paid yet
     render(<CashOutTracker {...base} />);
     await waitFor(() => expect(calls.length).toBeGreaterThan(0));
     const before = calls.length;
     // the button is briefly disabled while a check is already running, so wait until it is free
-    const btn = await screen.findByRole('button', { name: /refresh status/i });
+    const btn = await screen.findByRole('button', { name: /check again/i });
     await waitFor(() => expect(btn).toBeEnabled());
     fireEvent.click(btn);
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));

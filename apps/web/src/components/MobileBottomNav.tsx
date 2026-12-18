@@ -1,4 +1,5 @@
 import React from 'react';
+import { Icon, type IconName } from './Icon';
 
 export type MobileTab = 'home' | 'cashout' | 'history';
 
@@ -7,14 +8,17 @@ interface MobileBottomNavProps {
   onNavigate: (tab: MobileTab) => void;
 }
 
-const TABS: { id: MobileTab; label: string }[] = [
-  { id: 'home', label: 'Home' },
-  { id: 'cashout', label: 'Cash out' },
-  { id: 'history', label: 'History' },
+const TABS: { id: MobileTab; label: string; icon: IconName }[] = [
+  { id: 'home', label: 'Home', icon: 'house' },
+  { id: 'cashout', label: 'Cash out', icon: 'cashOut' },
+  { id: 'history', label: 'History', icon: 'history' },
 ];
 
 /** Bottom tab bar shared by the mobile Home and History screens. */
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ active, onNavigate }) => (
+  <>
+  {/* A solid strip behind the floating bar, so page content slides under it cleanly instead of showing through */}
+  <div className="gc-nav-backdrop md:!hidden" aria-hidden="true" />
   <nav
     aria-label="Bottom navigation"
     className="gc-nav fixed bottom-6 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[420px] z-50 md:!hidden"
@@ -27,10 +31,12 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ active, onNavi
         aria-current={active === tab.id ? 'page' : undefined}
         className={active === tab.id ? 'gc-nav__item gc-nav__item--on' : 'gc-nav__item'}
       >
-        {tab.label}
+        <Icon name={tab.icon} active={active === tab.id} />
+        <span>{tab.label}</span>
       </button>
     ))}
   </nav>
+  </>
 );
 
 export default MobileBottomNav;

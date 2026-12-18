@@ -1,6 +1,6 @@
+import { BLOCKSCOUT_URL } from './components/SafetyBanner';
 import { isPaidOutStatus } from './lib/useOffRamp';
 import { startPolling } from './lib/polling';
-import { loadSavedAddGs, saveAddGs, findStuckOnramp, savedFromStuckOnramp } from './lib/addGsSaved';
 import { useAddGsWatcher, type AddGsPhase } from './lib/useAddGsWatcher';
 import { gToWei, nairaFromUsdt, GOODCASH_FEE_PERCENT } from './lib/units';
 import { Modal } from './components/Modal';
@@ -8,14 +8,24 @@ import { VerifyGate } from './components/VerifyGate';
 import { useVerified } from './lib/verified';
 import { VerifyReturn } from './components/VerifyReturn';
 import { VoteModal } from './components/VoteModal';
+import { SupportPrompt } from './components/SupportPrompt';
+import { useVotePrompt } from './lib/votePrompt';
 import { takeVerifyReturn, type PendingVerify, type VerifyIntent } from './lib/goodid';
 import { getWalletLink, openWalletApp } from './lib/walletLink';
 import React, { useState, useEffect, useRef } from 'react';
 import { Navbar } from './components/Navbar';
+import { SendModal } from './components/SendModal';
+import { OpeningWallet } from './components/OpeningWallet';
+import { restoreInOrder, saveLastKind, RESTORE_TIMEOUT_MS } from './lib/walletRestore';
+import { CopyButton } from './components/CopyButton';
 import { ReadinessCard } from './components/ReadinessCard';
 import { StatusStrip, pickNotice, type StatusNotice } from './components/StatusStrip';
-import { BLOCKSCOUT_URL } from './components/SafetyBanner';
 import { HomeLinks } from './components/HomeLinks';
+import { ClaimCard } from './components/ClaimCard';
+import { BonusRow, FreeFeeModal, useBonus } from './components/CashOutWeek';
+import { askCashOutFee, cashOutWeekLive } from './lib/cashOutWeek';
+import { waitForFee } from './lib/vote';
+import { InviteAcceptCard } from './components/InviteAcceptCard';
 const AddGsModal = React.lazy(() => import('./components/AddGsModal'));
 /** Naira -> G$ is parked (it needs the customer's BVN/NIN). Only builds that set VITE_ADDG_ENABLED=true show it. */
 const ADDG_ENABLED = import.meta.env.VITE_ADDG_ENABLED === 'true';
@@ -26,25 +36,30 @@ import { MobileProcessingView } from './components/MobileProcessingView';
 import { MobileSuccessView } from './components/MobileSuccessView';
 import { MobileHistoryView } from './components/MobileHistoryView';
 import { MobileBottomNav } from './components/MobileBottomNav';
+import { DesktopRail } from './components/DesktopRail';
+import { RecentActivity } from './components/RecentActivity';
+import { Icon } from './components/Icon';
+import { safeStorage } from './lib/safeStorage';
+import { loadSavedAddGs } from './lib/addGsSaved';
+import { WelcomeScreen } from './components/WelcomeScreen';
 import { ConfirmModal } from './components/ConfirmModal';
 import { CashOutTracker } from './components/CashOutTracker';
 import { HistoryCard, getHistoryNaira, type SwapHistoryItem } from './components/HistoryCard';
 import type { BankDetailsState } from './lib/useBankDetails';
 import type { Language } from './lib/i18n';
 import { getTranslations } from './lib/i18n';
-import { fetchPaycrestRate, MIN_NET_USDT_REQUIRED, ORDERS_API_BASE, getMinimumCashOutG, formatNaira } from './lib/rate';
+import { fetchPaycrestRate, MIN_NET_USDT_REQUIRED, ORDERS_API_BASE, getMinimumCashOutG, formatNaira, getCashoutRate } from './lib/rate';
 import { getNetQuote, type QuoteResult } from './lib/quote';
 import { LIVE_QUOTES, getLiveNetQuote } from './lib/liveQuote';
 import { decodeCashOutEvent, emitAnalyticsEvent } from './lib/analytics';
-import { detectMiniPay } from './lib/mobile';
-import { MiniPayNotice } from './components/MiniPayNotice';
-import { executeRouterSwap, IS_DEMO_MODE, fetchGBalance, friendlySwapError, friendlyConnectError, disconnectInjectedWallet, hasInjectedWallet, fetchSwapForRecovery, sendUsdtDeposit, DepositPendingError, SwapPendingError, fetchUsdtBalance, subscribeWalletEvents, ONE_TAP_ENABLED, computeOneTapMinOut, executeOneTapCashOut, isOneTapRouterPaused, chooseCashOutFlow, getNetworkFeeInfo, celoText, SwapUncertainError, type NetworkFeeInfo } from './lib/router';
-import { findOneTapPayment, findRecentCashOut, fetchWalletHistoryFull, createPaycrestOrder, createOneTapOrder, linkOneTapSwap, fetchOrderDetails, fetchOrderStatus, fetchUnfinishedSwaps, fetchWalletHistory, paycrestOrderAmount, type OffRampOrder, type OneTapOrder } from './lib/useOffRamp';
+import { executeRouterSwap, IS_DEMO_MODE, fetchGBalance, friendlySwapError, friendlyConnectError, disconnectInjectedWallet, hasInjectedWallet, fetchSwapForRecovery, sendUsdtDeposit, DepositPendingError, SwapPendingError, fetchUsdtBalance, subscribeWalletEvents, ONE_TAP_ENABLED, activeProviderKind, computeOneTapMinOut, executeOneTapCashOut, isOneTapRouterPaused, chooseCashOutFlow, getNetworkFeeInfo, SwapUncertainError, type NetworkFeeInfo } from './lib/router';
+import { recordSendOnServer, findOneTapPayment, findRecentCashOut, fetchWalletHistoryFull, createPaycrestOrder, createOneTapOrder, linkOneTapSwap, fetchOrderDetails, fetchOrderStatus, fetchUnfinishedSwaps, fetchWalletHistory, paycrestOrderAmount, type OffRampOrder, type OneTapOrder } from './lib/useOffRamp';
 import { mergeServerHistory, isHiddenSwap } from './lib/historySync';
-import { disconnectWalletConnect, restoreWalletConnect } from './lib/walletConnect';
+import { connectGoodWallet, disconnectWalletConnect, restoreWalletConnect, WALLETCONNECT_ENABLED } from './lib/walletConnect';
 import { disconnectOkx, restoreOkx } from './lib/okxWallet';
-import { MAGIC_ENABLED, finishMagicLogin, restoreMagic, disconnectMagic, type MagicLoginResult } from './lib/magicWallet';
+import { MAGIC_ENABLED, finishMagicLogin, restoreMagic, disconnectMagic, magicEmail, type MagicLoginResult } from './lib/magicWallet';
 import { PendingPayoutCard } from './components/PendingPayoutCard';
+import { GetFasterCard, GetFasterModal, useCampaigns } from './components/GetFaster';
 import { reportIssue } from './lib/diag';
 
 export const PENDING_PAYOUT_KEY = 'goodcash_pending_payout';
@@ -56,8 +71,7 @@ export interface PendingPayoutRecord {
 }
 
 function readPendingPayout(): PendingPayoutRecord | null {
-  if (typeof localStorage === 'undefined') return null;
-  const saved = localStorage.getItem(PENDING_PAYOUT_KEY);
+  const saved = safeStorage.getItem(PENDING_PAYOUT_KEY);
   if (!saved) return null;
   try {
     const parsed = JSON.parse(saved) as Partial<PendingPayoutRecord>;
@@ -75,15 +89,15 @@ function readPendingPayout(): PendingPayoutRecord | null {
 }
 
 function savePendingPayout(record: PendingPayoutRecord): void {
-  if (typeof localStorage === 'undefined') return;
-  localStorage.setItem(PENDING_PAYOUT_KEY, JSON.stringify(record));
+  safeStorage.setItem(PENDING_PAYOUT_KEY, JSON.stringify(record));
 }
 
 const DISMISSED_KEY = 'goodcash_dismissed_swaps';
 
 function readDismissedSwaps(): Set<string> {
   try {
-    return new Set(JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? '[]') as string[]);
+    const saved = JSON.parse(safeStorage.getItem(DISMISSED_KEY) ?? '[]') as unknown;
+    return new Set(Array.isArray(saved) ? saved.filter((x): x is string => typeof x === 'string') : []);
   } catch {
     return new Set();
   }
@@ -93,15 +107,27 @@ function dismissSwap(txHash: string): void {
   try {
     const set = readDismissedSwaps();
     set.add(txHash.toLowerCase());
-    localStorage.setItem(DISMISSED_KEY, JSON.stringify([...set].slice(-50)));
+    safeStorage.setItem(DISMISSED_KEY, JSON.stringify([...set].slice(-50)));
   } catch {
     // optional convenience only
   }
 }
 
 function clearPendingPayout(): void {
-  if (typeof localStorage === 'undefined') return;
-  localStorage.removeItem(PENDING_PAYOUT_KEY);
+  safeStorage.removeItem(PENDING_PAYOUT_KEY);
+}
+
+/** Saved history rows that are whole enough to show; anything damaged is left out. */
+function readSavedHistory(saved: string): SwapHistoryItem[] {
+  try {
+    const rows = JSON.parse(saved) as unknown;
+    if (!Array.isArray(rows)) return [];
+    return rows
+      .filter((h): h is SwapHistoryItem => !!h && typeof h === 'object' && typeof h.id === 'string' && Number.isFinite(h.timestamp))
+      .map((h) => ({ ...h, txHash: typeof h.txHash === 'string' ? h.txHash : '', amountInG: Number(h.amountInG) || 0, amountOutUsdt: Number(h.amountOutUsdt) || 0 }));
+  } catch {
+    return [];
+  }
 }
 
 const INITIAL_HISTORY: SwapHistoryItem[] = [
@@ -125,14 +151,29 @@ export interface AppProps {
   walletAddress?: string | null;
 }
 
+/** Set when someone disconnects their wallet on this device (cleared when a wallet connects again) */
+const SIGNED_OUT_KEY = 'goodcash_signed_out';
+
 export function App({
   isDemoMode = IS_DEMO_MODE,
   walletAddress: initialWalletAddress = !import.meta.env.PROD ? '0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF' : null,
 }: AppProps = {}) {
   const [currentTab, setCurrentTab] = useState<'home' | 'cashout' | 'history' | 'offramp'>('home');
   const [language] = useState<Language>('en');
-  const [miniPayBlocked, setMiniPayBlocked] = useState<boolean>(() => detectMiniPay());
   const [walletAddress, setWalletAddress] = useState<string | null>(initialWalletAddress);
+  /** The automatic reconnect after a reload has finished (found a wallet or not) */
+  const [restoreDone, setRestoreDone] = useState(false);
+  // A wallet saved here at start: Home waits for it with "Opening your wallet…" instead of showing Connect wallet
+  const [lastWalletAtStart] = useState<string | null>(() => {
+    try {
+      return safeStorage.getItem(SIGNED_OUT_KEY) !== '1' ? safeStorage.getItem('goodcash_last_wallet') : null;
+    } catch {
+      return null;
+    }
+  });
+  // When the placeholder appeared (null: not shown). It waits 0.3 s before showing, so a fast reopen never flickers,
+  // and once shown it stays at least 0.4 s.
+  const [openingShownAt, setOpeningShownAt] = useState<number | null>(null);
   const [swapError, setSwapError] = useState<string | null>(null);
   const [pendingSwapResult, setPendingSwapResult] = useState<{
     txHash: string;
@@ -140,24 +181,33 @@ export function App({
     amountG?: number;
   } | null>(() => readPendingPayout());
 
-  const [balanceG, setBalanceG] = useState<number>(() => {
+  // Local development only: lets a designer preview real states (big balance, CELO needed, not verified) with
+  // window.__gcPreview({ bal: 173752, celo: true, verify: 'not_verified' }). Never set in the live build.
+  const [devPreview, setDevPreview] = useState<{ bal?: number; celo?: boolean; verify?: string }>({});
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    (window as unknown as { __gcPreview?: typeof setDevPreview }).__gcPreview = setDevPreview;
+  }, []);
+  const [realBalanceG, setBalanceG] = useState<number>(() => {
     if (import.meta.env.PROD) return 0;
-    const cached = typeof localStorage !== 'undefined' ? localStorage.getItem('goodcash_balance_g') : null;
+    const cached = safeStorage.getItem('goodcash_balance_g');
     const parsed = cached !== null ? parseFloat(cached) : NaN;
     if (Number.isFinite(parsed) && (parsed > 0 || !isDemoMode)) return parsed;
     return isDemoMode ? 50000 : 0;
   });
+  const balanceG = import.meta.env.DEV && devPreview.bal !== undefined ? devPreview.bal : realBalanceG;
   const [balanceUpdatedAt, setBalanceUpdatedAt] = useState<number>(() => {
-    const cached = typeof localStorage !== 'undefined' ? localStorage.getItem('goodcash_balance_updated_at') : null;
+    const cached = safeStorage.getItem('goodcash_balance_updated_at');
     return cached ? Number(cached) : Date.now();
   });
   const [activeCashOutAmount, setActiveCashOutAmount] = useState<string>('');
   const [savedBankDetails, setSavedBankDetails] = useState<BankDetailsState | null>(null);
 
   const [history, setHistory] = useState<SwapHistoryItem[]>(() => {
-    const cached = typeof localStorage !== 'undefined' ? localStorage.getItem('goodcash_history') : null;
+    const cached = safeStorage.getItem('goodcash_history');
     if (!cached) return import.meta.env.PROD ? [] : INITIAL_HISTORY;
-    const parsed: SwapHistoryItem[] = JSON.parse(cached);
+    // Damaged records are skipped, never allowed to stop the app from opening (the server's history fills in again)
+    const parsed = readSavedHistory(cached);
     // The sample row was a developer test swap; real users must never see it
     const visible = import.meta.env.PROD ? parsed.filter((h) => h.id !== 'tx-mainnet-test') : parsed;
     // Older versions saved a row for every payout order; keep one row per swap (the paid one if any)
@@ -205,6 +255,12 @@ export function App({
     bankCode?: string;
   } | null>(null);
 
+  /** The naira actually paid: the partner's own order amount × its locked rate, else what this cash out converted at */
+  const paidNaira = (): number | null => {
+    const fromOrder = Number(trackerData?.initialOrder?.expectedNaira);
+    if (Number.isFinite(fromOrder) && fromOrder > 0) return Math.round(fromOrder);
+    return trackerData?.ngnPerUsdt ? nairaFromUsdt(trackerData.usdtReceived, trackerData.ngnPerUsdt) : null;
+  };
   const [trackerData, setTrackerData] = useState<{
     txHash: string;
     usdtReceived: number;
@@ -217,8 +273,8 @@ export function App({
     initialOrder?: OffRampOrder;
     depositSent?: boolean;
   } | null>(() => {
-    if (typeof localStorage !== 'undefined') {
-      const saved = localStorage.getItem('goodcash_active_tracker');
+    {
+      const saved = safeStorage.getItem('goodcash_active_tracker');
       if (saved) {
         try {
           const parsed = JSON.parse(saved);
@@ -227,11 +283,12 @@ export function App({
             return null;
           }
           if (parsed && typeof parsed === 'object') {
+            if (typeof parsed.txHash !== 'string' || (!parsed.txHash && typeof parsed.orderId !== 'string')) return null;
             return {
               txHash: parsed.txHash || '',
               orderId: parsed.orderId,
-              usdtReceived: parsed.usdtReceived || 0,
-              amountGSwapped: parsed.amountGSwapped || 0,
+              usdtReceived: Number(parsed.usdtReceived) || 0,
+              amountGSwapped: Number(parsed.amountGSwapped) || 0,
               ngnPerUsdt: parsed.ngnPerUsdt || null,
               depositSent: Boolean(parsed.depositSent),
             };
@@ -256,6 +313,8 @@ export function App({
   const walletStepTitle = walletStep
     ? walletStep.kind === 'order'
       ? 'Setting up your payout'
+      : activeProviderKind() === 'magic'
+      ? walletStep.total === 1 ? 'Sending your cash out' : `Sending, step ${walletStep.n} of ${walletStep.total}`
       : walletStep.total === 1
       ? 'Confirm in your wallet'
       : `Step ${walletStep.n} of ${walletStep.total}`
@@ -264,25 +323,45 @@ export function App({
     ? walletStep.kind === 'approve'
       ? 'Allow GoodCash to use your G$ for this cash out.'
       : walletStep.kind === 'swap' && walletStep.total === 1
-      ? 'One confirmation does it all. Your naira is then on its way to your bank.'
+      ? 'Confirm once and your naira is on its way.'
       : walletStep.kind === 'swap'
       ? 'Confirm the cash out. Your G$ is converted to dollars in your wallet.'
       : walletStep.kind === 'order'
       ? 'Nothing to confirm yet. This only takes a moment.'
-      : 'Send the payment. After this, your naira is on its way to your bank.'
+      : 'Send the payment. Then your naira is on its way.'
     : null;
-  const [confirmResult, setConfirmResult] = useState<{ settled: boolean; paid?: boolean; nairaText: string; reference: string | null } | null>(null);
   const [walletMessage, setWalletMessage] = useState<string | null>(null);
   const [okNotice, setOkNotice] = useState<string | null>(null);
+  /** "Your naira has been sent" card, shown wherever the customer is when a payout lands */
+  const [paidNotice, setPaidNotice] = useState<{ naira: number | null; key: string; bankName?: string; accountNumber?: string; accountHolderName?: string } | null>(null);
+  useEffect(() => {
+    if (!paidNotice) return;
+    const t = setTimeout(() => setPaidNotice(null), 15000);
+    return () => clearTimeout(t);
+  }, [paidNotice]);
   const [previewUsdt, setPreviewUsdt] = useState<number | null>(null);
+  const [preview, setPreview] = useState<{ g: number; naira: number | null }>({ g: 0, naira: null });
+  const onPreviewAmount = React.useCallback((g: number, naira: number | null) => setPreview({ g, naira }), []);
   const [liveNgnRate, setLiveNgnRate] = useState<number | null>(null);
+  // True while the payout partner has no naira price: cash out shows "paused" instead of a made-up amount
+  const [ngnRateFailed, setNgnRateFailed] = useState(false);
+  const [ngnRateTick, setNgnRateTick] = useState(0);
   useEffect(() => {
     let alive = true;
     fetchPaycrestRate()
-      .then((r) => { if (alive) setLiveNgnRate(r); })
-      .catch(() => { if (alive && IS_DEMO_MODE) setLiveNgnRate(1452.6); });
+      .then((r) => { if (alive) { setLiveNgnRate(r); setNgnRateFailed(false); } })
+      .catch(() => {
+        if (!alive) return;
+        if (IS_DEMO_MODE) setLiveNgnRate(1452.6);
+        else setNgnRateFailed(true);
+      });
     return () => { alive = false; };
-  }, []);
+  }, [ngnRateTick]);
+  useEffect(() => {
+    if (!ngnRateFailed) return;
+    const id = setInterval(() => setNgnRateTick((n) => n + 1), 60_000);
+    return () => clearInterval(id);
+  }, [ngnRateFailed]);
 
   // Debug view toggle for mobile testing
   const [mobileView, setMobileView] = useState<
@@ -298,7 +377,7 @@ export function App({
     let alive = true;
     const finish = () => {
       if (!alive) return;
-      const naira = trackerData?.ngnPerUsdt ? nairaFromUsdt(trackerData.usdtReceived, trackerData.ngnPerUsdt) : null;
+      const naira = paidNaira();
       setHistory((prev) =>
         prev.map((h) =>
           h.kind !== 'onramp' && h.orderId === orderId
@@ -341,9 +420,9 @@ export function App({
   }, []);
 
   useEffect(() => {
-    if (typeof localStorage !== 'undefined') {
+    {
       if (trackerData && (trackerData.orderId || trackerData.txHash)) {
-        localStorage.setItem(
+        safeStorage.setItem(
           'goodcash_active_tracker',
           JSON.stringify({
             orderId: trackerData.orderId,
@@ -354,7 +433,7 @@ export function App({
             depositSent: trackerData.depositSent ?? false,
             savedAt: (() => {
               try {
-                const prev = JSON.parse(localStorage.getItem('goodcash_active_tracker') ?? '{}') as { orderId?: string; savedAt?: number };
+                const prev = JSON.parse(safeStorage.getItem('goodcash_active_tracker') ?? '{}') as { orderId?: string; savedAt?: number };
                 return prev.orderId === trackerData.orderId && prev.savedAt ? prev.savedAt : Date.now();
               } catch {
                 return Date.now();
@@ -363,48 +442,79 @@ export function App({
           })
         );
       } else {
-        localStorage.removeItem('goodcash_active_tracker');
+        safeStorage.removeItem('goodcash_active_tracker');
       }
     }
   }, [trackerData]);
 
   useEffect(() => {
-    setMiniPayBlocked(detectMiniPay());
-  }, []);
-
-  useEffect(() => {
-    if (miniPayBlocked && walletAddress) {
-      setWalletAddress(null);
-    }
-  }, [miniPayBlocked, walletAddress]);
-
-  useEffect(() => {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('goodcash_balance_g', balanceG.toString());
-      localStorage.setItem('goodcash_balance_updated_at', String(Date.now()));
+    {
+      safeStorage.setItem('goodcash_balance_g', balanceG.toString());
+      safeStorage.setItem('goodcash_balance_updated_at', String(Date.now()));
       setBalanceUpdatedAt(Date.now());
     }
   }, [balanceG]);
 
   useEffect(() => {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('goodcash_history', JSON.stringify(history));
+    {
+      safeStorage.setItem('goodcash_history', JSON.stringify(history));
     }
   }, [history]);
 
   // Pick up where the customer left off after a reload (a wallet they connected, or their Magic email wallet)
   useEffect(() => {
     if (isDemoMode || initialWalletAddress) return;
+    // Nobody has connected a wallet on this device (or they signed out): nothing to pick up, so don't download the
+    // wallet libraries and the email-login service at start. On a slow phone that was about 900 KB before Welcome settled.
+    let hadWallet = false;
+    try {
+      hadWallet = !!safeStorage.getItem('goodcash_last_wallet') && safeStorage.getItem(SIGNED_OUT_KEY) !== '1';
+    } catch {
+      hadWallet = false;
+    }
+    if (!hadWallet) {
+      setRestoreDone(true);
+      return;
+    }
     let alive = true;
-    restoreMagic()
-      .then((acct) => acct ?? restoreWalletConnect(() => setWalletAddress(null)))
-      .then((acct) => acct ?? restoreOkx())
+    // The wallet kind used last time is tried first; after RESTORE_TIMEOUT_MS the app stops waiting and shows Welcome
+    // (a wallet that still opens after that is let in).
+    const timer = window.setTimeout(() => {
+      if (!alive) return;
+      setWalletMessage("We couldn't open your wallet. Sign in again.");
+      setRestoreDone(true);
+    }, RESTORE_TIMEOUT_MS);
+    restoreInOrder(() => setWalletAddress(null))
       .then((acct) => {
-        if (alive && acct) setWalletAddress(acct);
+        if (alive && acct) {
+          setWalletMessage(null);
+          setWalletAddress(acct);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        window.clearTimeout(timer);
+        if (alive) setRestoreDone(true);
       });
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // "Opening your wallet…": appears after 0.3 s of waiting, then stays at least 0.4 s
+  const restoringSaved = !isDemoMode && !walletAddress && !restoreDone && !!lastWalletAtStart;
+  useEffect(() => {
+    if (restoringSaved) {
+      if (openingShownAt !== null) return;
+      const t = window.setTimeout(() => setOpeningShownAt(Date.now()), 300);
+      return () => window.clearTimeout(t);
+    }
+    if (openingShownAt === null) return;
+    const t = window.setTimeout(() => setOpeningShownAt(null), Math.max(0, openingShownAt + 400 - Date.now()));
+    return () => window.clearTimeout(t);
+  }, [restoringSaved, openingShownAt]);
 
   // Wallet connection is Magic's Wallet Kit panel (loaded on demand). It reports back through onMagicConnected.
   // Whether the one-tap router is paused right now (decides what the review screen promises)
@@ -419,10 +529,11 @@ export function App({
   }, [pendingQuote, isDemoMode]);
 
   const [magicOpen, setMagicOpen] = useState(false);
+  const [magicStart, setMagicStart] = useState<'magic' | 'wallet' | undefined>(undefined);
   const MagicConnect = React.useMemo(() => React.lazy(() => import('./components/MagicConnect')), []);
 
-  const handleConnectWallet = async () => {
-    if (miniPayBlocked || detectMiniPay()) return;
+  const handleConnectWallet = async (start?: 'magic' | 'wallet') => {
+    setMagicStart(start);
     if (isDemoMode) {
       setWalletAddress('0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF');
       setWalletMessage(null);
@@ -434,6 +545,19 @@ export function App({
     }
     setWalletMessage(null);
     setMagicOpen(true);
+  };
+
+  // Welcome's "Use GoodWallet": no pop-up first, so GoodWallet's tab can open inside the tap
+  const handleGoodWallet = async () => {
+    setWalletMessage(null);
+    try {
+      const address = await connectGoodWallet();
+      setWalletAddress(address);
+      setWalletMessage(null);
+      emitAnalyticsEvent('wallet_connected', { wallet: address, wallet_type: 'other', referral_tag: 'direct' });
+    } catch (e) {
+      setWalletMessage(friendlyConnectError(e));
+    }
   };
 
   const onMagicConnected = async (result: MagicLoginResult) => {
@@ -485,13 +609,16 @@ export function App({
     if (!isDemoMode && !walletAddress) setBalanceG(0);
   }, [isDemoMode, walletAddress]);
 
+  /** The wallet whose real balance has been read from Celo. Until then the balance is a placeholder (0), so nothing
+   *  that depends on "below / above the minimum" may show: the Get G$ faster card flashed and vanished on 8 Dec. */
+  const [balanceReadFor, setBalanceReadFor] = useState<string | null>(null);
   // Real G$ balance from Celo (production only; demo keeps its mock balance)
   useEffect(() => {
     if (isDemoMode || !walletAddress) return;
     let alive = true;
     const load = () =>
       fetchGBalance(walletAddress)
-        .then((b) => { if (alive) setBalanceG(Math.floor(b * 100) / 100); })
+        .then((b) => { if (alive) { setBalanceG(Math.floor(b * 100) / 100); setBalanceReadFor(walletAddress.toLowerCase()); } })
         .catch(() => {});
     load();
     const iv = setInterval(load, 30000);
@@ -501,6 +628,41 @@ export function App({
   // The network fee is paid in CELO. Check it while a cash out is being reviewed, so the customer is told
   // before they press Confirm, not by a failed swap.
   const [networkFee, setNetworkFee] = useState<NetworkFeeInfo | null>(null);
+  /** Cash Out Week: the "We pay your network fee" pop-up, and a tick that re-reads the fee and the bonus row */
+  const [freeFeeOpen, setFreeFeeOpen] = useState<false | 'home' | 'review'>(false);
+  const [feeTick, setFeeTick] = useState(0);
+  /** GoodCash has paid this person's network fee (this visit): Review shows the fee as Free */
+  const [feeCovered, setFeeCovered] = useState(false);
+  /** Bumped by "See breakdown" on the balance card to open "What it costs" */
+  const [costsTick, setCostsTick] = useState(0);
+  /** Bumped by the help button on the phone Home to open the "More" sheet */
+  const [moreTick, setMoreTick] = useState(0);
+  /** The free G$ card is actually on screen, so the phone's Claim button has somewhere to go */
+  const [claimShown, setClaimShown] = useState(false);
+  /** Set once the Support GoodCash pop-up is ready; the claim card calls it after a claim */
+  const afterClaimRef = useRef<(() => void) | null>(null);
+  /** When the next free G$ opens, once today's is claimed (the phone's Claim button counts down to it) */
+  const [claimNextAt, setClaimNextAt] = useState<number | null>(null);
+  /** Get G$ faster: partner campaigns, shown only while the balance is below the cash out minimum */
+  const campaigns = useCampaigns(!!walletAddress && !isDemoMode);
+  const [fasterOpen, setFasterOpen] = useState(false);
+  /** Phone Home "Claim" button: bring the free G$ card into view and put focus on its button */
+  const goToClaim = () => {
+    const card = document.querySelector<HTMLElement>('.gc--mobile-shell [data-testid="claim-card"]');
+    if (!card) return;
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+  };
+  const celoShort = import.meta.env.DEV && devPreview.celo ? { needCelo: 0.2, haveCelo: 0, celoUsd: 0.13 } : networkFee && !networkFee.enough ? { needCelo: networkFee.needCelo, haveCelo: networkFee.haveCelo, celoUsd: networkFee.celoUsd } : null;
+  const freeFeeOn = !!walletAddress && !isDemoMode && cashOutWeekLive();
+  const bonusState = useBonus(walletAddress && !isDemoMode ? walletAddress : null, feeTick);
+  const cashOutReady = getCashoutRate(balanceG, 123.48, liveNgnRate).minimumReached;
+  // Only once the real balance and the G$ price are both known: a placeholder balance of 0 must not count as "below"
+  const standingKnown = !!walletAddress && !isDemoMode && balanceReadFor === walletAddress.toLowerCase() && getMinimumCashOutG() > 0;
+  // Founder, 8 Dec 2026: partner campaigns show for everyone with a wallet, whatever the balance
+  const showFaster = !!walletAddress && !isDemoMode && campaigns.length > 0;
+
+
   const reviewing = !!pendingQuote || mobileView === 'review';
   useEffect(() => {
     if (isDemoMode || !walletAddress) {
@@ -517,9 +679,10 @@ export function App({
       alive = false;
       if (iv) clearInterval(iv);
     };
-  }, [isDemoMode, walletAddress, oneTapPaused, reviewing]);
+  }, [isDemoMode, walletAddress, oneTapPaused, reviewing, feeTick]);
   const [addOpen, setAddOpen] = useState(false);
-  const verified = useVerified(walletAddress && !isDemoMode ? walletAddress : null);
+  const realVerified = useVerified(walletAddress && !isDemoMode ? walletAddress : null);
+  const verified = import.meta.env.DEV && devPreview.verify ? ({ ...realVerified, status: devPreview.verify } as typeof realVerified) : realVerified;
   const [verifyGateOpen, setVerifyGateOpen] = useState(false);
   /** Only GoodDollar-verified people can add G$ with naira or cash out. True when we stopped them and showed why. */
   const verifiedStatus = useRef(verified.status);
@@ -537,6 +700,30 @@ export function App({
     setVerifyGateOpen(true);
     return true;
   };
+  /** The daily free G$ card on Home (real wallets only). Claiming refreshes the balance at once. */
+  const inviteCard = walletAddress && !isDemoMode ? <InviteAcceptCard wallet={walletAddress} /> : null;
+  const claimCard = walletAddress && !isDemoMode ? (
+    <ClaimCard
+      wallet={walletAddress}
+      verified={verified.status}
+      onVerify={() => {
+        afterVerify.current = null;
+        setVerifyIntent('claim');
+        setVerifyGateOpen(true);
+      }}
+      onClaimed={() => {
+        // Read the balance now, and again shortly after in case the first read came before the claim reached the node
+        const refresh = () => void fetchGBalance(walletAddress).then((b) => setBalanceG(Math.floor(b * 100) / 100)).catch(() => undefined);
+        refresh();
+        setTimeout(refresh, 4000);
+        // Right after a claim, someone who has not voted for GoodCash yet may be asked to support it
+        afterClaimRef.current?.();
+      }}
+      onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined}
+      onShownChange={setClaimShown}
+      onNextClaimChange={setClaimNextAt}
+    />
+  ) : null;
   const continueAfterVerify = () => {
     setVerifyGateOpen(false);
     const go = afterVerify.current;
@@ -557,6 +744,11 @@ export function App({
   /** Take a newly verified customer to what they were doing before they left for GoodDollar. */
   const continueIntent = (intent: VerifyIntent) => {
     if (intent === 'vote') return setAppVoteOpen(true);
+    if (intent === 'claim') {
+      setCurrentTab('home');
+      setMobileView('home');
+      return;
+    }
     if (intent === 'cashout') {
       setCurrentTab('cashout');
       setMobileView('cashout');
@@ -618,70 +810,26 @@ export function App({
   const addPhase = useAddGsWatcher({
     wallet: ADDG_ENABLED && !isDemoMode ? walletAddress : null,
     popupOpen: addOpen,
-    onReady: () => {
-      setOkNotice('Your money has arrived. Tap "Get my G$" to finish.');
-    },
     onArrived: () => {
       setOkNotice('Your G$ is in your wallet.');
       refreshGBalance();
     },
   });
-  const addInProgress = addPhase !== null && addPhase !== 'problem';
-
-  // The last step ("Get my G$") is remembered only on the device that started the order. If the customer paid on
-  // one device and is now on another (or cleared their browser), their money is waiting in the wallet with nothing
-  // to tap. Rebuild the order from History so the same "Your money is here" step appears. Once per order per device.
-  useEffect(() => {
-    if (!walletAddress || !ADDG_ENABLED || isDemoMode) return;
-    if (loadSavedAddGs(walletAddress)) return;
-    const stuck = findStuckOnramp(history);
-    if (!stuck?.orderId) return;
-    try {
-      const key = 'goodcash_addg_resumed';
-      const done: string[] = JSON.parse(localStorage.getItem(key) ?? '[]');
-      if (done.includes(stuck.orderId)) return;
-      localStorage.setItem(key, JSON.stringify([...done, stuck.orderId].slice(-20)));
-    } catch {
-      return;
-    }
-    saveAddGs(savedFromStuckOnramp(stuck, walletAddress));
-  }, [walletAddress, history]);
-
-  // The moment the money is here the pop-up opens by itself on "Get my G$": the customer must never have to
-  // find out they can collect their G$. Once per arrival, so closing it is respected (the banner stays).
-  const autoOpened = useRef(false);
-  useEffect(() => {
-    if (addPhase !== 'ready') {
-      autoOpened.current = false;
-      return;
-    }
-    if (!addOpen && !autoOpened.current) {
-      autoOpened.current = true;
-      setAddOpen(true);
-    }
-  }, [addPhase, addOpen]);
-
-  // Leaving this page now would leave the customer's money waiting: ask first
-  useEffect(() => {
-    if (!addInProgress) return;
-    const warn = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [addInProgress]);
-
-  // The tab title tells them when something needs doing, even if they are in another tab
-  useEffect(() => {
-    const original = document.title;
-    if (addPhase === 'ready') document.title = '✓ Your money is here: tap Get my G$';
-    return () => {
-      document.title = original;
-    };
-  }, [addPhase]);
 
   const [walletSheetOpen, setWalletSheetOpen] = useState(false);
+  // Send G$ to another wallet: only email wallets, which have no wallet app of their own to send from
+  const [sendOpen, setSendOpen] = useState(false);
+  // Email wallets: the email they signed in with, so a cash out emails them without typing it
+  const [signInEmail, setSignInEmail] = useState<string | null>(null);
+  useEffect(() => {
+    setSignInEmail(null);
+    if (!walletAddress || activeProviderKind() !== 'magic') return;
+    let live = true;
+    void magicEmail().then((e) => live && setSignInEmail(e));
+    return () => {
+      live = false;
+    };
+  }, [walletAddress]);
   const handleDisconnectWallet = () => {
     // Sign out of Magic (closes a Magic email wallet or a connected wallet); a browser wallet is also asked to forget this site
     void disconnectMagic();
@@ -692,6 +840,12 @@ export function App({
     setWalletMessage(null);
     setWalletSheetOpen(false);
     if (!isDemoMode) setBalanceG(0);
+    // Signed out on purpose: next time this device shows the Welcome screen, not Home with the old wallet's history
+    try {
+      safeStorage.setItem(SIGNED_OUT_KEY, '1');
+    } catch {
+      /* storage can be refused; the Welcome still shows for this visit */
+    }
   };
 
   const balanceIsStale = Date.now() - balanceUpdatedAt > 1000 * 60 * 10;
@@ -763,11 +917,11 @@ export function App({
       if (LIVE_QUOTES) {
         quote = await getLiveNetQuote(gToWei(amountG));
         if (Number(quote.usdtOut) / 1e6 < MIN_NET_USDT_REQUIRED) {
-          throw new Error(`Minimum cash out is about ${getMinimumCashOutG().toLocaleString()} G$. Your amount is a little below it.`);
+          throw new Error(`Minimum cash out is ${getMinimumCashOutG().toLocaleString()} G$.`);
         }
       }
       if (await isOneTapRouterPaused()) {
-        throw new Error('Cash out is paused right now. Nothing was sent. Please try again later.');
+        throw new Error('Cash out is paused. Nothing was sent. Try again later.');
       }
       const minOut = computeOneTapMinOut(quote);
       order = await createOneTapOrder({
@@ -836,12 +990,7 @@ export function App({
         depositSent: true,
       });
       if (txHash) void linkOneTapSwap(placed.orderId, txHash, wallet).catch(() => undefined);
-      setConfirmResult({
-        settled: false,
-        paid: true,
-        nairaText: naira ? `₦${Math.round(naira).toLocaleString()}` : '—',
-        reference: null,
-      });
+      setPendingQuote(null); // the Review pop-up closes and the Paying page takes over
       setConfirmStage(null);
     } catch (err: unknown) {
       setSwapError(friendlySwapError(err));
@@ -868,12 +1017,12 @@ export function App({
         paused = await isOneTapRouterPaused();
       } catch {
         // If we cannot tell, send nothing: a guess could ask for a transaction that fails and costs the network fee
-        setSwapError("We can't check cash out right now. Nothing was sent. Please try again in a moment.");
+        setSwapError("Can't check cash out now. Nothing was sent. Try again soon.");
         return;
       }
       const flow = chooseCashOutFlow(true, paused);
       if (flow === 'one-tap') return handleConfirmOneTap();
-      setSwapError('Cash out is paused right now. Nothing was sent. Please try again later.');
+      setSwapError('Cash out is paused. Nothing was sent. Try again later.');
       return;
     }
     const refundAddress = walletAddress;
@@ -894,7 +1043,7 @@ export function App({
       if (LIVE_QUOTES) {
         quote = await getLiveNetQuote(gToWei(amountG));
         if (Number(quote.usdtOut) / 1e6 < MIN_NET_USDT_REQUIRED) {
-          throw new Error(`Minimum cash out is about ${getMinimumCashOutG().toLocaleString()} G$. Your amount is a little below it.`);
+          throw new Error(`Minimum cash out is ${getMinimumCashOutG().toLocaleString()} G$.`);
         }
       }
       const swapResult = await executeRouterSwap({
@@ -933,7 +1082,7 @@ export function App({
         });
       } catch (orderErr: unknown) {
         setPendingSwapResult({ txHash: realTxHash, usdtReceived: realUsdtReceived, amountG });
-        setSwapError(`Your G$ was converted, but we couldn't set up your payout yet. Your money is safe. Tap \"Try the payout again\" in a moment.`);
+        setSwapError("Your bank wasn't paid yet. Your money is safe. Tap Try the payout again.");
         setConfirmStage(null);
         return;
       }
@@ -993,16 +1142,9 @@ export function App({
       // The customer never handles the dollar token: pay the partner automatically,
       // so their only wallet prompts are approve, convert and pay.
       setConfirmStage('pay');
-      const paid = await autoPayDeposit(order, realUsdtReceived);
+      await autoPayDeposit(order, realUsdtReceived);
 
-      const rate = pendingQuote.ngnPerUsdt ?? null;
-      const naira = rate ? nairaFromUsdt(realUsdtReceived, rate) : null;
-      setConfirmResult({
-        settled: isPaidOutStatus(order.status),
-        paid: paid || isPaidOutStatus(order.status),
-        nairaText: naira !== null ? `₦${Math.round(naira).toLocaleString()}` : '—',
-        reference: order.paymentReference ?? null,
-      });
+      setPendingQuote(null); // the Review pop-up closes and the Paying page takes over
       setConfirmStage(null);
     } catch (err: unknown) {
       if (err instanceof SwapUncertainError && walletAddress && pendingQuote) {
@@ -1103,17 +1245,11 @@ export function App({
       const recoveredUsdt = pendingSwapResult.usdtReceived;
       setPendingSwapResult(null);
       setConfirmStage('pay');
-      const paidNow = await autoPayDeposit(order, recoveredUsdt);
+      await autoPayDeposit(order, recoveredUsdt);
       setConfirmStage(null);
-      const rate = pendingQuote.ngnPerUsdt ?? null;
-      setConfirmResult({
-        settled: isPaidOutStatus(order.status),
-        paid: paidNow || isPaidOutStatus(order.status),
-        nairaText: rate ? `₦${Math.round(nairaFromUsdt(recoveredUsdt, rate)).toLocaleString()}` : '—',
-        reference: order.paymentReference ?? null,
-      });
+      setPendingQuote(null);
     } catch (retryErr: unknown) {
-      setSwapError(`We still couldn't set up your payout. Your funds are safe. Please try again in a moment.`);
+      setSwapError("Payout still didn't start. Your money is safe. Try again soon.");
     }
   };
 
@@ -1123,18 +1259,19 @@ export function App({
     if (!walletAddress || isDemoMode) return;
     const now = walletAddress.toLowerCase();
     try {
-      const last = localStorage.getItem('goodcash_last_wallet');
+      const last = safeStorage.getItem('goodcash_last_wallet');
       if (last && last !== now) {
         setHistory([]);
         setTrackerData(null);
         setPendingSwapResult(null);
         setPendingQuote(null);
-        setConfirmResult(null);
         setMobileView('home');
         setCurrentTab('home');
-        ['goodcash_history', 'goodcash_active_tracker', PENDING_PAYOUT_KEY, 'goodcash_pending_swap', DISMISSED_KEY].forEach((k) => localStorage.removeItem(k));
+        ['goodcash_history', 'goodcash_active_tracker', PENDING_PAYOUT_KEY, 'goodcash_pending_swap', DISMISSED_KEY].forEach((k) => safeStorage.removeItem(k));
       }
-      localStorage.setItem('goodcash_last_wallet', now);
+      safeStorage.setItem('goodcash_last_wallet', now);
+      saveLastKind();
+      safeStorage.removeItem(SIGNED_OUT_KEY);
     } catch {
       // optional convenience only
     }
@@ -1155,7 +1292,7 @@ export function App({
         }
       },
       (chainId) => {
-        if (chainId !== 42220) setWalletMessage("Your wallet isn't on the Celo network. We'll switch it for you when you cash out.");
+        if (chainId !== 42220) setWalletMessage("We'll switch your wallet to Celo when you cash out.");
       }
     );
   }, [walletAddress, isDemoMode]);
@@ -1163,7 +1300,7 @@ export function App({
   // The payment window closed or the order can't be paid: drop it so a fresh payout is offered
   const handleOrderClosed = () => {
     setTrackerData(null);
-    try { localStorage.removeItem('goodcash_active_tracker'); } catch { /* optional */ }
+    try { safeStorage.removeItem('goodcash_active_tracker'); } catch { /* optional */ }
     setCurrentTab('home');
     setMobileView('home');
   };
@@ -1177,10 +1314,11 @@ export function App({
     }
     if (trackerData && isHiddenSwap(trackerData.txHash)) {
       setTrackerData(null);
-      try { localStorage.removeItem('goodcash_active_tracker'); } catch { /* optional */ }
+      try { safeStorage.removeItem('goodcash_active_tracker'); } catch { /* optional */ }
     }
   }, [pendingSwapResult, trackerData]);
 
+  const reportedSends = useRef<Set<string>>(new Set());
   // Same wallet, same History on every device: pull this wallet's swaps from our service and merge them in
   useEffect(() => {
     if (isDemoMode || !walletAddress) return;
@@ -1189,9 +1327,20 @@ export function App({
     let quick: ReturnType<typeof setTimeout> | undefined;
     const sync = () =>
       fetchWalletHistoryFull(walletAddress)
-        .then(({ swaps, onramps, complete }) => {
+        .then(({ swaps, onramps, sends, complete }) => {
           if (!alive) return;
-          setHistory((prev) => mergeServerHistory(prev, swaps, onramps));
+          setHistory((prev) => {
+            // Sends made on this device before our service kept them: report each once, so other devices see them
+            const known = new Set(sends.map((x) => x.txHash.toLowerCase()));
+            for (const h of prev) {
+              const k = h.txHash?.toLowerCase();
+              if (h.kind === 'send' && k && /^0x[0-9a-f]{64}$/.test(k) && !known.has(k) && !reportedSends.current.has(k)) {
+                reportedSends.current.add(k);
+                void recordSendOnServer(walletAddress, h.txHash);
+              }
+            }
+            return mergeServerHistory(prev, swaps, onramps, sends);
+          });
           // A new wallet's history is read in a few steps: ask again soon instead of waiting minutes
           if (!complete && quickTries < 12) {
             quickTries += 1;
@@ -1230,19 +1379,20 @@ export function App({
   const announcePaid = (key: string, naira: number | null) => {
     const id = key.toLowerCase();
     try {
-      const seen = JSON.parse(localStorage.getItem('goodcash_announced') ?? '[]') as string[];
+      const seen = JSON.parse(safeStorage.getItem('goodcash_announced') ?? '[]') as string[];
       if (seen.includes(id)) return;
-      localStorage.setItem('goodcash_announced', JSON.stringify([...seen, id].slice(-40)));
+      safeStorage.setItem('goodcash_announced', JSON.stringify([...seen, id].slice(-40)));
     } catch {
       // if storage is unavailable, fall through and announce
     }
-    setOkNotice(
-      naira
-        ? `Your ${formatNaira(naira)} has been sent. It can take a few minutes to show in your bank.`
-        : 'Your naira has been sent. It can take a few minutes to show in your bank.'
-    );
+    // The bank is known only in memory, while this cash out is still the one on screen; it is never saved
+    const t = trackerDataRef.current;
+    const mine = t && (t.orderId?.toLowerCase() === id || t.txHash.toLowerCase() === id) ? t : null;
+    setPaidNotice({ naira, key: id, bankName: mine?.bankName, accountNumber: mine?.accountNumber, accountHolderName: mine?.accountHolderName });
   };
 
+  const trackerDataRef = useRef(trackerData);
+  trackerDataRef.current = trackerData;
   const historyRef = useRef(history);
   historyRef.current = history;
   const liveNgnRateRef = useRef<number | null>(null);
@@ -1453,51 +1603,67 @@ export function App({
       // Stay on the cash out tab to show the tracker, and pay the partner automatically
       await autoPayDeposit(order, recoveredUsdt);
     } catch (retryErr: unknown) {
-      setSwapError(`We still couldn't set up your payout. Your funds are safe. Please try again in a moment.`);
+      setSwapError("Payout still didn't start. Your money is safe. Try again soon.");
     }
   };
 
-  if (miniPayBlocked) {
-    return (
-      <div className="relative min-h-screen w-full bg-[#120e20] text-white flex flex-col items-center justify-center px-4 py-10 font-sans">
-        <div className="absolute inset-0 bg-gradient-to-b from-[#120e20] via-[#18122c] to-[#0e0a1a]" />
-        <div className="relative z-10 w-full max-w-2xl">
-          <MiniPayNotice language={language} />
-        </div>
-      </div>
-    );
-  }
 
   // One status strip per screen: the single most urgent thing. (Replaces the floating banners and the yellow box.)
   const unfinishedCashOut = !!walletAddress && ((pendingSwapResult && !pendingQuote && !trackerData && mobileView !== 'finish') ||
     (trackerData && !trackerData.depositSent && mobileView !== 'processing' && mobileView !== 'success'));
   const statusNotice: StatusNotice | null = pickNotice([
-    !!walletAddress && addPhase === 'ready' && { id: 'money-ready', tone: 'good', title: 'Your money is here!', text: 'Tap to get your G$.', onClick: () => setAddOpen(true) },
     !!walletAddress && addPhase === 'problem' && { id: 'add-problem', tone: 'bad', title: 'Your top-up order needs a look.', text: 'Tap to see what happened.', onClick: () => setAddOpen(true) },
     unfinishedCashOut && {
       id: 'unfinished-cashout', tone: 'warn', title: 'You have an unfinished cash out.', text: 'Tap to finish getting your naira.',
       onClick: () => { setCurrentTab('cashout'); setMobileView(trackerData ? 'processing' : 'finish'); },
     },
-    !!walletAddress && !!addPhase && addPhase !== 'ready' && addPhase !== 'problem' && {
+    !!walletAddress && !!addPhase && addPhase !== 'problem' && {
       id: 'add-order', tone: 'warn',
       title: addPhase === 'working' ? 'Getting your G$…' : 'Your top-up order is open.',
-      text: addPhase === 'working' ? 'Keep this tab open. Tap to watch.' : 'Keep this tab open. Tap to see where it is.',
+      text: addPhase === 'working' ? 'It arrives by itself. Tap to watch.' : 'Tap to see where it is.',
       onClick: () => setAddOpen(true),
     },
-    networkFee && !networkFee.enough && {
-      id: 'top-up', tone: 'warn', title: 'Top up CELO to cash out.',
-      text: `You need about ${celoText(networkFee.needCelo)} CELO in your wallet for the network fee. G$ can't pay it. Tap to add some with naira.`,
-      onClick: ADDG_ENABLED && !isDemoMode ? () => handleAddClick('celo') : undefined,
-    },
+    // A CELO shortfall is shown on the balance card and its button instead (ReadinessCard celoShort)
   ]);
   // The strip stays out of the way while a pop-up is open
   const strip = addOpen ? null : <StatusStrip notice={statusNotice} />;
 
+  // First visit with no wallet: the sand welcome. People who connected here before go straight to Home (their wallet
+  // reconnects by itself). There is no way past the Welcome without connecting a wallet or signing in.
+  let hadWalletHere = false;
+  try {
+    // A wallet that signed out here counts as new: they see the Welcome again
+    hadWalletHere = !!safeStorage.getItem('goodcash_last_wallet') && safeStorage.getItem(SIGNED_OUT_KEY) !== '1';
+  } catch {
+    hadWalletHere = false;
+  }
+  // History on this device belongs to its wallet: with no wallet connected, none of it is shown
+  const shownHistory = walletAddress || isDemoMode ? history : [];
+  // A wallet used here before gets a moment to reconnect by itself; if it does not, they see the Welcome
+  const showWelcome = !walletAddress && !isDemoMode && (!hadWalletHere || restoreDone);
+  const opening = !showWelcome && !isDemoMode && (openingShownAt !== null || (!walletAddress && !restoreDone && !!lastWalletAtStart));
+  const welcomeProps = {
+    onGoodWallet: WALLETCONNECT_ENABLED && !isDemoMode ? () => void handleGoodWallet() : undefined,
+    onWalletApp: () => void handleConnectWallet('wallet'),
+    onEmail: () => void handleConnectWallet('magic'),
+    connectMessage: walletMessage,
+  };
+  // The small Support GoodCash pop-up: on opening GoodCash and after a claim, only for a verified person who has not
+  // voted for GoodCash. It waits until they are on Home with nothing else open.
+  const onHome = typeof window !== 'undefined' && window.matchMedia?.('(min-width: 768px)').matches ? currentTab === 'home' : mobileView === 'home';
+  const votePrompt = useVotePrompt(
+    walletAddress && !isDemoMode ? walletAddress : null,
+    verified.status,
+    onHome && !showWelcome && !appVoteOpen && !verifyGateOpen && !verifyReturn && !addOpen && !walletSheetOpen && !magicOpen && !pendingQuote && !trackerData,
+  );
+  afterClaimRef.current = votePrompt.afterClaim;
+
   return (
-    <div className="gc min-h-screen flex flex-col">
+    <div className="gc gc-root min-h-screen flex flex-col">
       {magicOpen && (
         <React.Suspense fallback={null}>
           <MagicConnect
+            start={magicStart}
             onConnected={onMagicConnected}
             onError={onMagicError}
             onClose={() => setMagicOpen(false)}
@@ -1511,7 +1677,7 @@ export function App({
         </React.Suspense>
       )}
 
-      {verifyGateOpen && walletAddress && <VerifyGate wallet={walletAddress} intent={verifyIntent} onClose={() => { afterVerify.current = null; setVerifyGateOpen(false); }} onVerified={continueAfterVerify} onRecheck={verified.recheck} />}
+      {verifyGateOpen && walletAddress && <VerifyGate wallet={walletAddress} intent={verifyIntent} onClose={() => { afterVerify.current = null; setVerifyGateOpen(false); }} onVerified={continueAfterVerify} onRecheck={verified.recheck} again={verified.again} />}
       {verifyReturn && walletAddress && (
         <VerifyReturn
           wallet={walletAddress}
@@ -1520,6 +1686,12 @@ export function App({
           onClose={() => setVerifyReturn(null)}
           onVote={() => { afterVote.current = verifyReturn.intent; setVerifyReturn(null); setAppVoteOpen(true); }}
           onDone={() => { const intent = verifyReturn.intent; setVerifyReturn(null); continueIntent(intent); }}
+        />
+      )}
+      {votePrompt.open && walletAddress && (
+        <SupportPrompt
+          onNotNow={votePrompt.dismiss}
+          onVote={() => { votePrompt.accept(); afterVote.current = 'vote'; setAppVoteOpen(true); }}
         />
       )}
       {appVoteOpen && walletAddress && (
@@ -1544,6 +1716,38 @@ export function App({
           />
         </React.Suspense>
       )}
+      {freeFeeOpen && walletAddress && (
+        <FreeFeeModal
+          wallet={walletAddress}
+          deps={{ ask: (w) => askCashOutFee(w), waitForCelo: () => waitForFee(walletAddress, networkFee?.needCelo ?? 0.5) }}
+          continueLabel={freeFeeOpen === 'review' ? 'Back to Review' : 'Cash out now'}
+          onFeeIn={() => setFeeCovered(true)}
+          onCashOut={() => {
+            const from = freeFeeOpen;
+            setFreeFeeOpen(false);
+            setFeeTick((n) => n + 1);
+            if (from === 'home') {
+              setCurrentTab('cashout');
+              setMobileView('cashout');
+            }
+          }}
+          onAddCelo={ADDG_ENABLED ? () => { setFreeFeeOpen(false); handleAddClick('celo'); } : undefined}
+          onClose={() => {
+            setFreeFeeOpen(false);
+            setFeeTick((n) => n + 1);
+          }}
+        />
+      )}
+      {fasterOpen && walletAddress && (
+        <GetFasterModal
+          balanceG={balanceG}
+          minimumG={getMinimumCashOutG()}
+          standing={!standingKnown ? 'unknown' : cashOutReady ? 'ready' : 'below'}
+          campaigns={campaigns}
+          wallet={walletAddress}
+          onClose={() => setFasterOpen(false)}
+        />
+      )}
       {walletSheetOpen && walletAddress && (
         <Modal
           label="Your wallet"
@@ -1551,19 +1755,53 @@ export function App({
           onClose={() => setWalletSheetOpen(false)}
           z={120}
           footer={
-            <button type="button" className="gc-btn gc-btn--white gc-hit" onClick={handleDisconnectWallet}>
-              Disconnect wallet
-            </button>
+            <div className="gc-wsheet__foot">
+              <button type="button" className="gc-btn gc-btn--white gc-hit" onClick={handleDisconnectWallet}>
+                Disconnect wallet
+              </button>
+              <p className="gc-sm" style={{ margin: 0, textAlign: 'center' }}>
+                This only signs you out here. Your money stays in your wallet.
+              </p>
+            </div>
           }
         >
           <div className="gc-card">
             <div className="gc-lab">Connected</div>
-            <div className="font-mono break-all select-all" style={{ fontSize: 12, marginTop: 4 }}>{walletAddress}</div>
+            <div className="gc-copyrow" style={{ marginTop: 4 }}>
+              <span id="wallet-sheet-addr" className="gc-copyrow__addr select-all">{walletAddress}</span>
+              <CopyButton text={walletAddress} selectTarget={() => document.getElementById('wallet-sheet-addr')} />
+            </div>
           </div>
-          <p className="gc-sm" style={{ margin: 0 }}>
-            Disconnecting only signs GoodCash out of this wallet on this device. Your money stays in your wallet.
-          </p>
+          {(
+            <button
+              type="button"
+              className="gc-btn gc-wsheet__send gc-hit"
+              onClick={() => {
+                setWalletSheetOpen(false);
+                setSendOpen(true);
+              }}
+            >
+              <Icon name="cashOut" size={18} />
+              Send G$
+            </button>
+          )}
         </Modal>
+      )}
+      {sendOpen && walletAddress && (
+        <SendModal
+          wallet={walletAddress}
+          balanceG={balanceG}
+          ngnPerUsd={liveNgnRate}
+          celoUsd={networkFee?.celoUsd ?? null}
+          onClose={() => setSendOpen(false)}
+          onAddCelo={ADDG_ENABLED ? () => { setSendOpen(false); handleAddClick('celo'); } : undefined}
+          onSent={(sent) => {
+            upsertHistory({ id: `send-${sent.hash.slice(2, 14)}`, txHash: sent.hash, timestamp: Date.now(), amountInG: sent.amountG, amountOutUsdt: 0, route: 'Sent to another wallet', kind: 'send', sentTo: sent.to });
+            // So the send shows in History on the person's other devices too
+            void recordSendOnServer(walletAddress, sent.hash);
+            void fetchGBalance(walletAddress).then((b) => setBalanceG(Math.floor(b * 100) / 100)).catch(() => undefined);
+          }}
+        />
       )}
 
       {walletStep && walletStepTitle && (
@@ -1571,8 +1809,10 @@ export function App({
           <p className="gc-sm" style={{ margin: 0, fontWeight: 800, fontSize: 16 }}>{walletStepBody}</p>
           {walletStep.kind !== 'order' && (
             <p className="gc-sm" style={{ margin: 0 }}>
-              {phoneWallet
-                ? `Tap the button, confirm in ${walletName}, then come back to this page. It carries on by itself.`
+              {activeProviderKind() === 'magic'
+                ? 'Your email wallet confirms this for you. This page carries on by itself.'
+                : phoneWallet
+                ? `Tap the button, confirm in ${walletName}, then come back here.`
                 : `Confirm in your wallet. This page carries on by itself.`}
             </p>
           )}
@@ -1584,14 +1824,56 @@ export function App({
         </Modal>
       )}
 
-      {okNotice && (
+      {paidNotice && (
         <div
           role="status"
-          className="gc-note fixed left-1/2 z-[200] w-[min(92vw,420px)] -translate-x-1/2 bottom-[96px] md:bottom-auto md:top-3"
-          onClick={() => setOkNotice(null)}
-          style={{ background: '#8cf0c0', cursor: 'pointer', fontWeight: 800 }}
+          // Not over the Paid screen itself, which already says it (desktop tracker, phone tracker and success screens)
+          className={`gc-toast gc-toast--paid${currentTab === 'cashout' && trackerData && !pendingQuote ? ' gc-toast--notdesk' : ''}${mobileView === 'processing' || mobileView === 'success' ? ' gc-toast--notphone' : ''}`}
         >
-          ✓ {okNotice}
+          <span className="gc-toast__ok" aria-hidden="true"><Icon name="check" size={20} /></span>
+          <span className="gc-toast__body">
+            <b className="gc-toast__title">{paidNotice.naira ? `${formatNaira(paidNotice.naira)} has been sent to your bank` : 'Your naira has been sent to your bank'}</b>
+            <span className="gc-toast__text">{paidNotice.bankName && paidNotice.accountNumber ? `${paidNotice.bankName} •••• ${paidNotice.accountNumber.slice(-4)}. ` : ''}It can take a few minutes to show.</span>
+            <button
+              type="button"
+              className="gc-toast__link gc-hit"
+              onClick={() => {
+                const { key, naira, bankName, accountNumber, accountHolderName } = paidNotice;
+                setPaidNotice(null);
+                const row = history.find((h) => h.kind !== 'onramp' && (h.orderId?.toLowerCase() === key || h.txHash.toLowerCase() === key));
+                if (row?.orderId && window.matchMedia?.('(min-width: 768px)').matches) {
+                  setTrackerData({
+                    txHash: row.txHash,
+                    orderId: row.orderId,
+                    usdtReceived: row.amountOutUsdt,
+                    amountGSwapped: row.amountInG,
+                    bankName,
+                    accountNumber,
+                    accountHolderName,
+                    ngnPerUsdt: null,
+                    depositSent: true,
+                    initialOrder: { orderId: row.orderId, status: 'settled', receiveAddress: '', amountToSend: '', ...(naira ? { expectedNaira: String(naira) } : {}) } as OffRampOrder,
+                  });
+                  setCurrentTab('cashout');
+                  return;
+                }
+                setCurrentTab('history');
+                setMobileView('history');
+              }}
+            >
+              View receipt
+            </button>
+          </span>
+          <button type="button" className="gc-toast__close gc-hit" aria-label="Close" onClick={() => setPaidNotice(null)}>
+            <Icon name="close" size={16} />
+          </button>
+        </div>
+      )}
+
+      {okNotice && (
+        <div role="status" className="gc-toast" onClick={() => setOkNotice(null)} style={{ cursor: 'pointer' }}>
+          <span className="gc-toast__ok" aria-hidden="true"><Icon name="check" size={20} /></span>
+          <span className="gc-toast__body"><b className="gc-toast__title">{okNotice}</b></span>
         </div>
       )}
 
@@ -1607,27 +1889,46 @@ export function App({
       )}
 
       {/* ── Desktop Layout ── */}
-      <div className="hidden md:flex flex-col flex-1">
+      <div className="gc-desk hidden md:flex flex-col flex-1">
       <Navbar
         currentTab={currentTab}
         onSelectTab={(tab) => {
           setCurrentTab(tab);
           setTrackerData(null);
         }}
-        walletAddress={walletAddress}
+        walletAddress={walletAddress ?? (opening ? lastWalletAtStart : null)}
         onConnectWallet={handleConnectWallet}
         onDisconnectWallet={handleDisconnectWallet}
+        onSend={walletAddress ? () => setSendOpen(true) : undefined}
         language={language}
-        isMiniPayBlocked={miniPayBlocked}
         isDemoMode={isDemoMode}
       />
 
-      <main className="gc-main">
-        <div className="gc-col pb-24">
-          {(currentTab === 'home') && strip}
+      <main className="gc-main gc-main--rail">
+        {showWelcome ? (
+          <WelcomeScreen variant="desk" {...welcomeProps} />
+        ) : opening ? (
+          <>
+            <DesktopRail active="home" onSelect={() => undefined} />
+            {openingShownAt !== null ? <OpeningWallet variant="desk" address={lastWalletAtStart} /> : <div className="gc-open" />}
+          </>
+        ) : (
+        <>
+        <DesktopRail
+          active={currentTab === 'offramp' ? 'cashout' : currentTab}
+          onSelect={(tab) => {
+            setCurrentTab(tab);
+            setTrackerData(null);
+          }}
+        />
+        <div className={currentTab === 'home' ? 'gc-dhome' : 'gc-col gc-col--desk'}>
           {currentTab === 'home' ? (
             <>
+            {/* Desktop Home (approved board 2 Dec): the balance on purple sand beside Invite friends, then the free G$ card
+                and Learn about GoodCash beside Recent activity. The same pieces, words and colours as the phone. */}
+            {(strip || inviteCard) && <div className="gc-dhome__top">{strip}{inviteCard}</div>}
             <ReadinessCard
+              variant="deskBalance"
               balanceG={balanceG}
               dailyClaimG={123.48}
               onCashOutClick={() => setCurrentTab('cashout')}
@@ -1635,13 +1936,25 @@ export function App({
               language={language}
               isStale={balanceIsStale}
               ngnPerUsdt={liveNgnRate}
+              celoShort={celoShort}
+              onFreeFee={freeFeeOn ? () => setFreeFeeOpen('home') : undefined}
+              onAddCelo={ADDG_ENABLED && !isDemoMode ? () => handleAddClick('celo') : undefined}
+              onSeeCosts={() => setCostsTick((n) => n + 1)}
             />
-            <HomeLinks language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} />
+            <HomeLinks part="deskInvite" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} />
+            <div className="gc-dhome__left">
+              <BonusRow state={bonusState} onCashOut={() => { setCurrentTab('cashout'); setMobileView('cashout'); }} />
+              {showFaster && <GetFasterCard onOpen={() => setFasterOpen(true)} />}
+              {claimCard}
+              <HomeLinks part="deskLearn" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} />
+            </div>
+            <RecentActivity history={shownHistory} ngnPerUsdt={liveNgnRate} limit={4} onSeeAll={() => setCurrentTab('history')} />
             </>
           ) : currentTab === 'cashout' ? (
             <>
               {trackerData && !pendingQuote ? (
                 <CashOutTracker
+                  autoEmail={signInEmail}
                   txHash={trackerData.txHash}
                   usdtReceived={trackerData.usdtReceived}
                   amountGSwapped={trackerData.amountGSwapped}
@@ -1656,24 +1969,33 @@ export function App({
                   onSendDeposit={sendDeposit}
                   onOrderClosed={handleOrderClosed}
                   depositSent={trackerData.depositSent}
+                  startedAt={history.find((h) => h.kind !== 'onramp' && ((!!h.orderId && h.orderId === trackerData.orderId) || (!!h.txHash && h.txHash === trackerData.txHash)))?.timestamp ?? null}
+                  onAgain={() => {
+                    setPaidNotice(null);
+                    setTrackerData(null);
+                  }}
                   onDone={() => {
                     setTrackerData(null);
                     setCurrentTab('home');
                   }}
                   onCancel={() => {
+                    // Remember the choice, or the unfinished-payout check finds the same dollars in the wallet a moment
+                    // later and brings back "Finish your payout"
+                    if (trackerData?.txHash) dismissSwap(trackerData.txHash);
+                    if (pendingSwapResult) dismissSwap(pendingSwapResult.txHash);
                     // Clear all tracker state
                     setTrackerData(null);
                     setPendingSwapResult(null);
                     setPendingQuote(null);
                     clearPendingPayout();
                     // Clear ALL stale localStorage entries
-                    if (typeof localStorage !== 'undefined') {
-                      localStorage.removeItem('goodcash_active_tracker');
-                      localStorage.removeItem('goodcash_pending_payout');
-                      localStorage.removeItem('goodcash_pending_swap');
+                    {
+                      safeStorage.removeItem('goodcash_active_tracker');
+                      safeStorage.removeItem('goodcash_pending_payout');
+                      safeStorage.removeItem('goodcash_pending_swap');
                     }
-                    // Reset to standard cash out view
-                    setCurrentTab('cashout');
+                    // Back to Home: going to the Cash out tab felt like the cancel had not worked
+                    setCurrentTab('home');
                     setMobileView('home');
                   }}
                 />
@@ -1683,19 +2005,23 @@ export function App({
                   usdtReceived={pendingSwapResult.usdtReceived}
                   onRetry={handleFinishPendingPayout}
                   onCancel={() => {
-                    if (pendingSwapResult) dismissSwap(pendingSwapResult.txHash);
+                    if (pendingSwapResult) {
+                      dismissSwap(pendingSwapResult.txHash);
+                      setOkNotice(`Stopped. Your $${pendingSwapResult.usdtReceived.toFixed(2)} stays in your wallet as dollars.`);
+                    }
                     // Clear all tracker state
                     setTrackerData(null);
                     setPendingSwapResult(null);
                     setPendingQuote(null);
+                    clearPendingPayout();
                     // Clear ALL stale localStorage entries
-                    if (typeof localStorage !== 'undefined') {
-                      localStorage.removeItem('goodcash_active_tracker');
-                      localStorage.removeItem('goodcash_pending_payout');
-                      localStorage.removeItem('goodcash_pending_swap');
+                    {
+                      safeStorage.removeItem('goodcash_active_tracker');
+                      safeStorage.removeItem('goodcash_pending_payout');
+                      safeStorage.removeItem('goodcash_pending_swap');
                     }
-                    // Reset to standard cash out view
-                    setCurrentTab('cashout');
+                    // Back to Home: going to the Cash out tab felt like the cancel had not worked
+                    setCurrentTab('home');
                     setMobileView('home');
                   }}
                   errorMessage={swapError}
@@ -1713,6 +2039,7 @@ export function App({
                   setSavedBankDetails={setSavedBankDetails}
                   ngnPerUsdt={liveNgnRate}
                   onPreviewUsdtChange={setPreviewUsdt}
+                  onPreviewAmount={onPreviewAmount}
                   walletConnected={Boolean(walletAddress)}
                   onConnectWallet={handleConnectWallet}
                 />
@@ -1721,7 +2048,7 @@ export function App({
             </>
           ) : currentTab === 'history' ? (
             <HistoryCard
-              history={history}
+              history={shownHistory}
               onCashOutClick={() => setCurrentTab('cashout')}
               language={language}
               ngnPerUsdt={pendingQuote?.ngnPerUsdt ?? liveNgnRate}
@@ -1730,51 +2057,24 @@ export function App({
           ) : null}
         </div>
 
-        {currentTab !== 'home' && (
+        {/* The tracker has its own Details card beside it, so the costs step aside for it */}
+        {currentTab !== 'home' && !(currentTab === 'cashout' && trackerData && !pendingQuote) && (
         <aside className="gc-side">
           {currentTab === 'cashout' && (
             <>
-              <div className="gc-card">
-                <div className="flex justify-between items-center mb-4">
-                  <h3 className="font-bold uppercase text-[#111]">WHAT YOU'LL PAY</h3>
-                </div>
-                <div className="gc-row border-b-2 border-dashed border-[#d4c5fb] pt-3 pb-3">
-                  <span>GoodDollar contribution</span>
-                  <span className="bg-[#ffd23f] px-2 py-0.5 rounded text-[#111] font-medium">10% of your G$</span>
-                </div>
+              <div className="gc-card gc-cost gc-cash__costs">
+                <h2 className="gc-trk__h">What it costs</h2>
+                <div className="gc-row"><span>You give</span><span>{preview.g > 0 ? `${preview.g.toLocaleString('en-US')} G$` : '—'}</span></div>
+                <div className="gc-row"><span>GoodDollar contribution (10%)</span><span>{preview.g > 0 ? `${Math.floor(preview.g * 0.1).toLocaleString('en-US')} G$` : '—'}</span></div>
                 {GOODCASH_FEE_PERCENT > 0 && (
-                  <div className="gc-row border-b-2 border-dashed border-[#d4c5fb] pt-3 pb-3">
-                    <span>GoodCash fee</span>
-                    <span>{GOODCASH_FEE_PERCENT}% of your naira</span>
-                  </div>
+                  <div className="gc-row"><span>GoodCash fee ({GOODCASH_FEE_PERCENT}%)</span><span>{preview.naira ? formatNaira(Math.max(1, (preview.naira * GOODCASH_FEE_PERCENT) / 100)) : '—'}</span></div>
                 )}
-                <div className="gc-row border-b-2 border-dashed border-[#d4c5fb] pt-3 pb-3">
-                  <span>Network fee (paid in CELO)</span>
-                  <span>{networkFee ? `about ₦${networkFee.celoUsd && liveNgnRate ? Math.max(1, Math.ceil(networkFee.feeCelo * networkFee.celoUsd * liveNgnRate)).toLocaleString('en-US') : '—'}` : 'checking…'}</span>
-                </div>
-                <div className="gc-row pt-3 pb-3">
-                  <span>You get at least</span>
-                  <span>
-                    {(() => {
-                      const usdt = pendingQuote?.quote
-                        ? Number(pendingQuote.quote.usdtOut) / 1e6
-                        : trackerData?.usdtReceived ?? pendingSwapResult?.usdtReceived ?? previewUsdt;
-                      return usdt !== null && Number.isFinite(usdt) ? `≈ $${usdt.toFixed(2)}` : '—';
-                    })()}
-                  </span>
-                </div>
+                <div className="gc-row"><span>Network fee (paid in CELO)</span><span>{networkFee ? `₦${networkFee.celoUsd && liveNgnRate ? Math.max(1, Math.ceil(networkFee.feeCelo * networkFee.celoUsd * liveNgnRate)).toLocaleString('en-US') : '—'}` : 'checking…'}</span></div>
+                <div className="gc-row gc-cash__total"><span>You'll receive</span><span>{preview.g > 0 && preview.naira ? formatNaira(preview.naira) : '—'}</span></div>
               </div>
-              <div className="gc-card">
-                <div className="gc-lab">{t.routeTitle}</div>
-                <div className="gc-sm" style={{ marginTop: '4px' }}>
-                  {t.routeExplanation}
-                </div>
-              </div>
-              <div className="gc-card gc-card--ye">
-                <div className="gc-lab">{t.goodToKnowTitle}</div>
-                <div className="gc-sm" style={{ marginTop: '4px' }}>
-                  {t.goodToKnowText}
-                </div>
+              <div className="gc-card gc-cash__safe">
+                <Icon name="shield" size={22} />
+                <span>Nothing moves until you confirm.</span>
               </div>
             </>
           )}
@@ -1785,19 +2085,19 @@ export function App({
                 <div className="gc-lab" style={{ marginBottom: '2px' }}>{t.yourTotals}</div>
                 <div className="gc-row">
                   <span>{t.totalCashOuts}</span>
-                  <span>{history.filter((h) => h.kind !== 'onramp').length}</span>
+                  <span>{shownHistory.filter((h) => h.kind !== 'onramp').length}</span>
                 </div>
                 <div className="gc-row">
                   <span>{t.totalGSwapped}</span>
                   <span>
-                    {history.filter((h) => h.kind !== 'onramp').reduce((sum, item) => sum + (item.amountInG || 0), 0).toLocaleString()} G$
+                    {shownHistory.filter((h) => h.kind !== 'onramp').reduce((sum, item) => sum + (item.amountInG || 0), 0).toLocaleString()} G$
                   </span>
                 </div>
                 <div className="gc-row">
                   <span>{t.totalNairaReceived}</span>
                   <span>
                     {(() => {
-                      const total = history.filter((h) => h.kind !== 'onramp').reduce((sum, item) => {
+                      const total = shownHistory.filter((h) => h.kind !== 'onramp').reduce((sum, item) => {
                         const naira = item.nairaAmount ?? (item.steps?.paidInNaira === 'completed' ? getHistoryNaira(item, pendingQuote?.ngnPerUsdt ?? liveNgnRate) ?? 0 : 0);
                         return sum + (Number.isFinite(naira) ? naira : 0);
                       }, 0);
@@ -1810,14 +2110,14 @@ export function App({
                 <div className="gc-lab">{t.whatStatusesMean}</div>
                 <div className="gc-st">
                   <b className="gc-st__num">1</b>
-                  <span className="gc-sm"><u>On its way</u>: {t.statusOnItsWayExplanation.replace(/^[^:]*:\s*/, '')}</span>
+                  <span className="gc-sm"><u>Processing</u>: {t.statusOnItsWayExplanation.replace(/^[^:]*:\s*/, '')}</span>
                 </div>
                 <div className="gc-st">
                   <b className="gc-st__num">2</b>
                   <span className="gc-sm"><u>Paid</u>: {t.statusPaidExplanation.replace(/^[^:]*:\s*/, '')}</span>
                 </div>
               </div>
-              <div className="gc-card gc-card--mint">
+              <div className="gc-card">
                 <div className="gc-lab">{t.receiptsTitle}</div>
                 <div className="gc-sm" style={{ marginTop: '4px' }}>
                   {t.receiptsExplanation}
@@ -1827,20 +2127,14 @@ export function App({
           )}
         </aside>
         )}
+        </>
+        )}
       </main>
 
       {pendingQuote && (
         <ConfirmModal
           isOpen={true}
-          stage={confirmStage}
-          result={confirmResult}
-          onFinish={() => {
-            // Settled: back to a fresh cash-out page. Otherwise hand over to the payout tracker.
-            if (confirmResult?.settled) setTrackerData(null);
-            setConfirmResult(null);
-            setPendingQuote(null);
-          }}
-          onClose={() => { setPendingQuote(null); setPendingSwapResult(null); setConfirmResult(null); setConfirmStage(null); }}
+          onClose={() => { setPendingQuote(null); setPendingSwapResult(null); setConfirmStage(null); }}
           onConfirm={handleConfirmSwap}
           onRefresh={handleRefreshQuote}
           onRetryPayout={pendingSwapResult ? handleRetryPayout : undefined}
@@ -1855,42 +2149,45 @@ export function App({
           errorMessage={swapError}
           hasConfirmedSwap={!!pendingSwapResult}
           networkFee={networkFee}
+          onFreeFee={freeFeeOn ? () => setFreeFeeOpen('review') : undefined}
+          feeCovered={feeCovered}
+          bonusOffer={bonusState === 'offer'}
         />
       )}
 
-      <footer className="mt-auto flex justify-between items-center w-full bg-white border-t-4 border-[#111] px-6 py-4 text-xs">
-        <span className="font-bold text-[#111]">{t.footerText}</span>
+      <footer className="gc-dfoot mt-auto flex justify-between items-center w-full bg-white border-t-4 border-[#e1ddfe] px-6 py-4 text-xs">
+        <span className="font-bold text-[#1c1434]">{t.footerText}</span>
         <div className="flex items-center gap-4">
           <a
             href={BLOCKSCOUT_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[#111] hover:text-[#111]/80 text-decoration-none font-bold"
+            className="text-[#1c1434] hover:text-[#1c1434]/80 text-decoration-none font-bold"
           >
             {t.contractLinkText}
           </a>
-          <span className="text-[#111] font-bold">·</span>
+          <span className="text-[#1c1434] font-bold">·</span>
           <a
             href="https://gooddollar.org"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[#111] hover:text-[#111]/80 text-decoration-none font-bold"
+            className="text-[#1c1434] hover:text-[#1c1434]/80 text-decoration-none font-bold"
           >
             {t.goodDollarLinkText}
           </a>
-          <span className="text-[#111] font-bold">·</span>
-          <a href="/about" target="_blank" rel="noopener noreferrer" className="text-[#111] hover:text-[#111]/80 text-decoration-none font-bold">About</a>
-          <span className="text-[#111] font-bold">·</span>
-          <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-[#111] hover:text-[#111]/80 text-decoration-none font-bold">Privacy</a>
-          <span className="text-[#111] font-bold">·</span>
-          <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-[#111] hover:text-[#111]/80 text-decoration-none font-bold">Terms</a>
+          <span className="text-[#1c1434] font-bold">·</span>
+          <a href="/about" target="_blank" rel="noopener noreferrer" className="text-[#1c1434] hover:text-[#1c1434]/80 text-decoration-none font-bold">About</a>
+          <span className="text-[#1c1434] font-bold">·</span>
+          <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-[#1c1434] hover:text-[#1c1434]/80 text-decoration-none font-bold">Privacy</a>
+          <span className="text-[#1c1434] font-bold">·</span>
+          <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-[#1c1434] hover:text-[#1c1434]/80 text-decoration-none font-bold">Terms</a>
         </div>
       </footer>
       {/* ── End Desktop Layout ── */}
       </div>
 
       {/* ── Mobile Shell ── */}
-      <div className="gc--mobile-shell md:!hidden w-full bg-[#d4c5fb] relative">
+      <div className={`gc--mobile-shell md:!hidden w-full bg-[#f5f4fd] relative${showWelcome ? ' gc--mobile-shell--welcome' : ''}`}>
         {/* Debug Panel - Only visible in development */}
         {isDemoMode && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug') && (
           <div className="fixed bottom-24 right-2 z-[100] bg-black/80 text-white p-2 rounded-lg text-xs">
@@ -1908,7 +2205,9 @@ export function App({
         {mobileView === 'cashout' ? (
           <MobileCashOut
             balanceG={balanceG}
-            ngnPerUsdt={liveNgnRate ?? pendingQuote?.ngnPerUsdt ?? 1452.6}
+            ngnPerUsdt={liveNgnRate ?? (IS_DEMO_MODE ? 1452.6 : null)}
+            payoutPaused={!IS_DEMO_MODE && liveNgnRate === null && ngnRateFailed}
+            onRetryPrice={() => setNgnRateTick((n) => n + 1)}
             onClose={() => setMobileView('home')}
             onReview={async function review(amountG: number, nairaEstimate: number | null, usdtEstimate: number): Promise<void> {
               if (needsVerifying(() => void review(amountG, nairaEstimate, usdtEstimate), 'cashout')) return;
@@ -1918,7 +2217,7 @@ export function App({
                 const amountWei = gToWei(amountG);
                 quote = LIVE_QUOTES ? await getLiveNetQuote(amountWei) : getNetQuote({ amountIn: amountWei });
                 if (LIVE_QUOTES && Number(quote.usdtOut) / 1e6 < MIN_NET_USDT_REQUIRED) {
-                  setWalletMessage(`Minimum cash out is about ${getMinimumCashOutG().toLocaleString()} G$. Your amount is a little below it.`);
+                  setWalletMessage(`Minimum cash out is ${getMinimumCashOutG().toLocaleString()} G$.`);
                   return;
                 }
               } catch {
@@ -1943,8 +2242,12 @@ export function App({
                 : null
             }
             usdtEstimate={pendingQuote?.quote ? Number(pendingQuote.quote.usdtOut) / 1e6 : null}
+            usdtMin={pendingQuote?.quote ? Number(computeOneTapMinOut(pendingQuote.quote)) / 1e6 : null}
             oneTap={ONE_TAP_ENABLED}
             networkFee={networkFee}
+            onFreeFee={freeFeeOn ? () => setFreeFeeOpen('review') : undefined}
+            feeCovered={feeCovered}
+            bonusOffer={bonusState === 'offer'}
             ngnPerUsd={pendingQuote?.ngnPerUsdt ?? liveNgnRate}
             onBack={() => setMobileView('cashout')}
             onConfirm={async () => {
@@ -1987,6 +2290,7 @@ export function App({
                 ← Back to home
               </button>
               <CashOutTracker
+                autoEmail={signInEmail}
                 txHash={trackerData.txHash}
                 usdtReceived={trackerData.usdtReceived}
                 amountGSwapped={trackerData.amountGSwapped}
@@ -2004,7 +2308,6 @@ export function App({
                 onDone={() => {
                   setTrackerData(null);
                   setPendingQuote(null);
-                  setConfirmResult(null);
                   setMobileView('home');
                 }}
               />
@@ -2028,16 +2331,14 @@ export function App({
         ) : mobileView === 'success' ? (
           <MobileSuccessView
             nairaEstimate={
-              pendingQuote?.quote && pendingQuote.ngnPerUsdt
+              paidNaira() ??
+              (pendingQuote?.quote && pendingQuote.ngnPerUsdt
                 ? nairaFromUsdt(Number(pendingQuote.quote.usdtOut) / 1e6, pendingQuote.ngnPerUsdt)
-                : trackerData?.ngnPerUsdt
-                ? nairaFromUsdt(trackerData.usdtReceived, trackerData.ngnPerUsdt)
-                : null
+                : null)
             }
             onClose={() => {
               setTrackerData(null);
               setPendingQuote(null);
-              setConfirmResult(null);
               setMobileView('home');
             }}
             onViewTransaction={() => {
@@ -2061,6 +2362,7 @@ export function App({
                 onRetry={handleFinishPendingPayout}
                 onCancel={() => {
                   dismissSwap(pendingSwapResult.txHash);
+                  setOkNotice(`Stopped. Your $${pendingSwapResult.usdtReceived.toFixed(2)} stays in your wallet as dollars.`);
                   setPendingSwapResult(null);
                   clearPendingPayout();
                   setMobileView('home');
@@ -2072,50 +2374,60 @@ export function App({
           </div>
         ) : mobileView === 'history' ? (
           <MobileHistoryView
-            history={history}
+            history={shownHistory}
             ngnPerUsdt={liveNgnRate}
             walletAddress={walletAddress}
             onClose={() => setMobileView('home')}
             onNavigate={(tab) => setMobileView(tab)}
           />
+        ) : showWelcome ? (
+          <WelcomeScreen variant="phone" {...welcomeProps} />
+        ) : opening ? (
+          openingShownAt !== null ? <OpeningWallet variant="phone" address={lastWalletAtStart} /> : <div className="gc-open" />
         ) : (
           <>
-            {/* Mobile Header */}
-            <div className="gc-top">
-              <div className="flex items-center gap-2">
-                <span className="gc-logo text-[#111]">GoodCash</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  className="gc-chip text-[#111]"
-                  onClick={walletAddress ? () => setWalletSheetOpen(true) : handleConnectWallet}
-                >
-                  {walletAddress ? walletAddress.slice(0, 6) + '…' + walletAddress.slice(-4) + ' ▾' : 'Connect wallet'}
-                </button>
-              </div>
-            </div>
-
-            {/* Mobile Content */}
+            {/* Phone Home: the balance on full-width purple sand (wallet and help at its top), then the round buttons */}
             <div className="gc-col">
-              {strip}
               <ReadinessCard
+                variant="phoneHero"
+                topBar={
+                  <>
+                    <button
+                      type="button"
+                      className="gc-phero__wallet gc-hit"
+                      onClick={walletAddress ? () => setWalletSheetOpen(true) : () => void handleConnectWallet()}
+                    >
+                      <span className="gc-phero__avatar"><Icon name="user" size={18} /></span>
+                      {walletAddress ? <>{walletAddress.slice(0, 6) + '…' + walletAddress.slice(-4)}<Icon name="chevronDown" size={16} /></> : 'Connect wallet'}
+                    </button>
+                    <button type="button" className="gc-phero__help gc-hit" aria-label="Help and more" onClick={() => setMoreTick((n) => n + 1)}>
+                      <Icon name="question" size={22} />
+                    </button>
+                  </>
+                }
                 balanceG={balanceG}
                 dailyClaimG={123.48}
                 onCashOutClick={() => setMobileView('cashout')}
                 onAddClick={ADDG_ENABLED ? () => handleAddClick() : undefined}
-                  language={language}
+                onClaimClick={claimCard && claimShown ? goToClaim : undefined}
+                claimNextAt={claimNextAt}
+                onHistoryClick={() => setMobileView('history')}
+                language={language}
                 isStale={balanceIsStale}
                 ngnPerUsdt={liveNgnRate}
+                celoShort={celoShort}
+                onFreeFee={freeFeeOn ? () => setFreeFeeOpen('home') : undefined}
+                onAddCelo={ADDG_ENABLED && !isDemoMode ? () => handleAddClick('celo') : undefined}
+                onSeeCosts={() => setCostsTick((n) => n + 1)}
               />
-              <HomeLinks language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} />
-              <div className="gc-sm" style={{ textAlign: 'center', marginTop: 4 }}>
-                <a href="/about" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>About</a>
-                {' · '}
-                <a href="/privacy" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>Privacy</a>
-                {' · '}
-                <a href="/terms" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>Terms</a>
-              </div>
+              <BonusRow state={bonusState} onCashOut={() => { setCurrentTab('cashout'); setMobileView('cashout'); }} />
+              {strip}
+              {inviteCard}
+              {claimCard}
+              {showFaster && <GetFasterCard onOpen={() => setFasterOpen(true)} />}
+              <RecentActivity history={shownHistory} ngnPerUsdt={liveNgnRate} limit={3} title="Recent" onSeeAll={() => setMobileView('history')} />
+              <HomeLinks language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} openMore={moreTick} />
+{/* About, Privacy and Terms are in the More sheet on phones (and in the footer on desktop) */}
             </div>
 
             {/* Bottom Navigation */}

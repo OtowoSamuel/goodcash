@@ -33,7 +33,7 @@ export function buildFvLink(input: { address: string; signature: string; nonce: 
 }
 
 /** What the customer was about to do when they went to verify, so we can take them straight back to it. */
-export type VerifyIntent = 'cashout' | 'add-g' | 'add-celo' | 'vote';
+export type VerifyIntent = 'cashout' | 'add-g' | 'add-celo' | 'vote' | 'claim';
 const PENDING_KEY = 'goodcash_verify_pending';
 const RETURN_FLAG = 'gdverify';
 /** A trip to GoodDollar older than this is treated as abandoned */
@@ -128,7 +128,7 @@ export function takeVerifyReturn(wallet: string, deps: { href?: string; storage?
 export function verifyStartError(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e);
   if (msg === 'NO_WALLET') return 'Connect your wallet first, then try again.';
-  if (msg === 'WRONG_ACCOUNT') return 'Your wallet switched to a different account. Switch back to the account you signed in with, then try again.';
+  if (msg === 'WRONG_ACCOUNT') return 'Your wallet has a different account open. Switch to the one GoodCash shows.';
   if (/reject|denied|cancel/i.test(msg)) return 'You cancelled in your wallet. Tap Verify with GoodDollar to try again.';
   return 'We could not start verification. Please try again.';
 }

@@ -1,0 +1,117 @@
+<title>Buttons that fit, and a real loading state</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
+<style>
+/* Board: wallet sheet buttons and the cash out amount while it loads. Tokens from apps/web/src/styles.css (.gc). Phone width 360px, as measured on the live build. */
+:root { --page:#f5f4fd; --ink:#1c1434; --muted:#5c5670; --pu:#7145d2; --pu-text:#5b39a9; --line:#ebe8fe; --line-strong:#d8d1fd; --board:#e9e6fb; --frame:#1c1434; --font:Manrope, system-ui, sans-serif; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --board:#1b1730; --frame:#000; color-scheme:dark } }
+:root[data-theme="dark"] { --board:#1b1730; --frame:#000; color-scheme:dark }
+* { box-sizing:border-box }
+body { margin:0; background:var(--board); font-family:var(--font); color:var(--ink); padding-left:max(16px, env(safe-area-inset-left,0px)); padding-right:max(16px, env(safe-area-inset-right,0px)); padding-block:28px 48px; }
+.wrap { max-width:1200px; margin:0 auto; display:flex; flex-direction:column; gap:22px; }
+.head, .notes { background:#fff; border-radius:20px; padding:18px 22px; max-width:820px; line-height:1.5; }
+.head h1 { margin:0 0 6px; font-size:24px; font-weight:800; }
+.head p, .notes p { margin:0; color:var(--muted); }
+h2 { margin:10px 0 0; font-size:20px; font-weight:800; }
+.row { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; }
+.col { display:flex; flex-direction:column; gap:10px; width:330px; max-width:100%; }
+.tag { align-self:flex-start; font-size:12px; font-weight:800; padding:5px 12px; border-radius:999px; background:#fff; color:var(--pu-text); }
+.tag--new { background:var(--pu); color:#fff; }
+.phone { background:var(--frame); border-radius:34px; padding:10px; }
+.screen { background:#8f86ad; border-radius:26px; overflow:hidden; min-height:470px; display:flex; flex-direction:column; justify-content:flex-end; padding:12px; color:var(--ink); }
+.screen.light { background:var(--page); justify-content:flex-start; padding:14px; }
+.sheet { background:#fff; border-radius:24px; padding:18px 16px 16px; display:flex; flex-direction:column; gap:12px; }
+.top { display:flex; justify-content:space-between; align-items:center; }
+.top b { font-size:20px; font-weight:800; }
+.x { width:36px; height:36px; border-radius:50%; background:#f1effd; display:grid; place-items:center; font-weight:700; }
+.addr { background:var(--page); border-radius:16px; padding:12px 14px; display:flex; gap:10px; align-items:center; }
+.addr small { display:block; color:var(--muted); font-size:12px; font-weight:600; }
+.addr span { font:12px ui-monospace, Menlo, monospace; word-break:break-all; }
+.copy { background:#ebe8fe; color:var(--pu-text); font-weight:800; font-size:13px; padding:8px 13px; border-radius:999px; }
+.sm { font-size:13px; color:var(--muted); line-height:1.4; }
+.hr { height:1px; background:var(--line); margin:2px -16px; }
+/* Buttons: now */
+.b-old { height:58px; border-radius:999px; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:17px; padding:0; white-space:nowrap; }
+.b-old.sm2 { height:48px; font-size:14px; }
+/* Buttons: new rule */
+.btn { height:52px; border-radius:999px; display:flex; align-items:center; justify-content:center; gap:8px; font-weight:700; font-size:16px; padding:0 20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pri { background:var(--pu); color:#fff; }
+.sec { background:#fff; color:var(--ink); border:1px solid var(--line-strong); }
+.btn svg { width:18px; height:18px; flex:none; }
+/* Cash out card */
+.card { background:#fff; border-radius:20px; padding:16px; display:flex; flex-direction:column; gap:6px; }
+.lab { font-size:13px; color:var(--muted); font-weight:600; }
+.big { font-size:34px; font-weight:800; letter-spacing:-.02em; line-height:1.1; }
+.pill { align-self:flex-start; background:#d9f9e8; color:#0b6b3f; font-weight:700; font-size:12.5px; padding:4px 10px; border-radius:999px; }
+.amt-row { display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:44px; }
+.sk { display:block; border-radius:10px; background:linear-gradient(90deg,#ebe8fe 0%,#f6f4ff 50%,#ebe8fe 100%); background-size:200% 100%; animation:shine 1.4s linear infinite; }
+@keyframes shine { from { background-position:200% 0 } to { background-position:-200% 0 } }
+@media (prefers-reduced-motion: reduce) { .sk { animation:none } }
+.edge { outline:2px dashed #e5484d; outline-offset:-2px; }
+.mark { color:#c0262d; font-weight:800; font-size:12.5px; }
+</style>
+<div class="wrap">
+  <div class="head">
+    <h1>Buttons that fit, and a real loading state</h1>
+    <p>Two fixes. 1) Buttons: one size everywhere (52px, 16px text, 20px side padding), short labels that never touch the edges. 2) Cash out: while the naira amount is being worked out, a soft shimmer bar sits where the number will be, instead of the words "Working it out…" in giant type.</p>
+  </div>
+
+  <h2>1. Your wallet (phone, 360px)</h2>
+  <div class="row">
+    <div class="col">
+      <span class="tag">Now</span>
+      <div class="phone"><div class="screen"><div class="sheet">
+        <div class="top"><b>Your wallet</b><span class="x">✕</span></div>
+        <div class="addr"><div style="flex:1;min-width:0"><small>Connected</small><span>0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF</span></div><span class="copy">Copy</span></div>
+        <div class="b-old sec edge">Send to another wallet</div>
+        <div class="sm">This only signs you out here. Your money stays in your wallet.</div>
+        <div class="hr"></div>
+        <div class="b-old sm2 sec">Disconnect wallet</div>
+      </div></div></div>
+      <div class="notes"><p><span class="mark">Problems:</span> Send is bigger than Disconnect (58px and 17px vs 48px and 14px). No side padding, so on a small phone the words touch the edge. The note about signing out sits under Send, not under Disconnect.</p></div>
+    </div>
+    <div class="col">
+      <span class="tag tag--new">New</span>
+      <div class="phone"><div class="screen"><div class="sheet">
+        <div class="top"><b>Your wallet</b><span class="x">✕</span></div>
+        <div class="addr"><div style="flex:1;min-width:0"><small>Connected</small><span>0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF</span></div><span class="copy">Copy</span></div>
+        <div class="btn pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg>Send G$</div>
+        <div class="hr"></div>
+        <div class="btn sec">Disconnect wallet</div>
+        <div class="sm" style="text-align:center">This only signs you out here. Your money stays in your wallet.</div>
+      </div></div></div>
+      <div class="notes"><p>"Send G$" is short and matches the screen it opens ("Send G$"). Purple, because it is the main thing to do here. Both buttons are the same height and text size. The sign-out note moves under Disconnect, where it belongs.</p></div>
+    </div>
+  </div>
+
+  <h2>2. Cash out amount while it loads (phone)</h2>
+  <div class="row">
+    <div class="col">
+      <span class="tag">Now</span>
+      <div class="phone"><div class="screen light">
+        <div class="card">
+          <span class="lab">You receive at today's rate</span>
+          <div class="amt-row"><span class="big" style="font-size:30px">Working it out…</span></div>
+          <span class="pill">Paid to your bank</span>
+        </div>
+      </div></div>
+      <div class="notes"><p><span class="mark">Problem:</span> words in the space for money, in the biggest type on the screen. It reads like an answer, not like loading, and nearly fills the line.</p></div>
+    </div>
+    <div class="col">
+      <span class="tag tag--new">New</span>
+      <div class="phone"><div class="screen light">
+        <div class="card">
+          <span class="lab">You receive at today's rate</span>
+          <div class="amt-row" role="status" aria-label="Working out the naira amount"><span class="sk" style="width:150px;height:34px"></span></div>
+          <span class="pill">Paid to your bank</span>
+        </div>
+      </div></div>
+      <div class="notes"><p>A shimmer bar the size of the number. The amount fades in on the same spot, so nothing jumps. Screen readers still hear "Working out the naira amount". The shimmer stops for people who turn off motion. Same on the laptop cash out card, which today shows a spinner with the same words.</p></div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <b>The button rule, for every screen</b>
+    <p>Height 52px. Text 16px, bold 700. At least 20px space left and right. One line only: if a label would not fit, it is shortened, never squeezed. Labels of 1 to 3 words ("Send G$", "Review", "Cash out"). The main action is purple, the others are white with a thin border. Money in a button label stays short: "Send 210,308 G$", not "Send 210,308.12 G$".</p>
+  </div>
+</div>

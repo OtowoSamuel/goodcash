@@ -101,17 +101,17 @@ export const VerifyReturn: React.FC<Props> = ({ wallet, intent, recheck, onDone,
         onClose={onDone}
         footer={
           <div style={{ display: 'flex', gap: 10, width: '100%', flexWrap: 'wrap' }}>
-            <button type="button" onClick={onVote} className="gc-btn gc-btn--yellow gc-hit" style={{ height: 46, flex: '1 1 160px' }}>
+            <button type="button" onClick={onVote} className="gc-btn gc-btn--yellow gc-hit" style={{ flex: '1 1 160px' }}>
               Vote for GoodCash
             </button>
-            <button type="button" onClick={onDone} className="gc-btn gc-btn--white gc-hit" style={{ height: 46, flex: '1 1 160px' }}>
+            <button type="button" onClick={onDone} className="gc-btn gc-btn--white gc-hit" style={{ flex: '1 1 160px' }}>
               Skip for now
             </button>
           </div>
         }
       >
         <p style={{ margin: '0 0 10px' }}>
-          <b>Optional:</b> support GoodCash in GoodBuilders. Verified GoodDollar members vote on which projects get funding, and one tap gives GoodCash all your voting points.
+          <b>Optional:</b> support GoodCash by voting. It&apos;s free.
         </p>
         <p style={{ margin: 0 }}>Voting uses points, not G$. Only a small network fee is paid, in CELO. You can skip this and go straight on.</p>
       </Modal>
@@ -127,10 +127,10 @@ export const VerifyReturn: React.FC<Props> = ({ wallet, intent, recheck, onDone,
       footer={
         timedOut ? (
           <div style={{ display: 'flex', gap: 10, width: '100%', flexWrap: 'wrap' }}>
-            <button type="button" onClick={tryAgain} disabled={busy} className="gc-btn gc-btn--yellow gc-hit" style={{ height: 46, flex: '1 1 160px' }}>
+            <button type="button" onClick={tryAgain} disabled={busy} className="gc-btn gc-btn--yellow gc-hit" style={{ flex: '1 1 160px' }}>
               {busy ? 'Check your wallet…' : 'Try again'}
             </button>
-            <button type="button" onClick={() => { setPhase('checking'); setRound((r) => r + 1); }} disabled={busy} className="gc-btn gc-btn--white gc-hit" style={{ height: 46, flex: '1 1 160px' }}>
+            <button type="button" onClick={() => { setPhase('checking'); setRound((r) => r + 1); }} disabled={busy} className="gc-btn gc-btn--white gc-hit" style={{ flex: '1 1 160px' }}>
               Check again
             </button>
           </div>
@@ -143,7 +143,7 @@ export const VerifyReturn: React.FC<Props> = ({ wallet, intent, recheck, onDone,
         </p>
       ) : (
         <p role="status" style={{ margin: 0 }}>
-          Welcome back. We are checking with GoodDollar that your face check went through. This usually takes under a minute; we check every 10 seconds.
+          Welcome back. Checking your face check with GoodDollar. This takes under a minute.
           <span style={{ display: 'block', marginTop: 8, fontSize: 13, opacity: 0.75 }}>Check {attempt} of {tries}</span>
         </p>
       )}

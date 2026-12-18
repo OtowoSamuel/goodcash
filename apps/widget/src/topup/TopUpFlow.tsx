@@ -1,17 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GOODCASH_CSS, themeVars, type GoodCashTheme } from '@goodcash/react';
 import { TEST_WALLET, type GoodCash, type TopUp, type TopUpAsset, type TopUpQuote } from '@goodcash/sdk';
-import { createOrder, fetchInstitutions, fetchOrderLimit, findStuckOrder, formatNaira, ONRAMP_MIN_NAIRA, isAdultDate, makeAppApi, relayStatus, reportArrived, verifyAccountName, type Institution, type OnrampOrder } from './api';
-import { MIN_DOLLARS_ATOMIC, convertibleDollars, signAndStart, walletStepMessage, type Eip1193 } from './chain';
+import { createOrder, fetchInstitutions, formatNaira, ONRAMP_MIN_NAIRA, isAdultDate, makeAppApi, verifyAccountName, type Institution, type OnrampOrder } from './api';
 
 export type TopUpEventType = 'topup.created' | 'topup.paid_in' | 'topup.delivered' | 'topup.failed';
 
 interface Props {
   client: GoodCash;
   theme: GoodCashTheme;
-  /** The customer's wallet and its provider (live mode). Test mode needs neither. */
+  /** The customer's wallet (live mode). Test mode needs none. Nothing is signed: the G$ arrives in it by itself. */
   wallet?: string;
-  provider?: Eip1193;
   apiBase: string;
   defaultNaira?: string;
   defaultAsset?: TopUpAsset;
@@ -20,7 +18,7 @@ interface Props {
   onClose: () => void;
 }
 
-type Stage = 'amount' | 'details' | 'pay' | 'collect' | 'working' | 'done' | 'failed';
+type Stage = 'amount' | 'details' | 'pay' | 'working' | 'done' | 'failed';
 const STEP_NAMES = ['Amount', 'Details', 'Pay', 'Get it'];
 const stepOf = (s: Stage) => (s === 'amount' ? 0 : s === 'details' ? 1 : s === 'pay' ? 2 : 3);
 const LABEL: Record<TopUpAsset, string> = { g: 'G$', celo: 'CELO' };
@@ -37,8 +35,8 @@ function amountText(n: number, asset: TopUpAsset): string {
   return asset === 'celo' ? `${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} CELO` : `${Math.floor(n).toLocaleString('en-US')} G$`;
 }
 
-/** Add G$ (or CELO) with naira: amount, details, pay by bank transfer, then one tap in the wallet. */
-export function TopUpFlow({ client, theme, wallet, provider, apiBase, defaultNaira, defaultAsset, partnerRef, onEvent, onClose }: Props) {
+/** Add G$ (or CELO) with naira: amount, details, pay by bank transfer, then it arrives in the wallet by itself. */
+export function TopUpFlow({ client, theme, wallet, apiBase, defaultNaira, defaultAsset, partnerRef, onEvent, onClose }: Props) {
   ensureStyles();
   const test = client.mode === 'test';
   const api = useMemo(() => makeAppApi(apiBase), [apiBase]);
@@ -62,13 +60,14 @@ export function TopUpFlow({ client, theme, wallet, provider, apiBase, defaultNai
   const [naming, setNaming] = useState(false);
   const [idType, setIdType] = useState<'BVN' | 'NIN'>('BVN');
   const [idNumber, setIdNumber] = useState('');
+  /** The BVN or NIN is hidden as it is typed */
+  const [showId, setShowId] = useState(false);
   const [birthDate, setBirthDate] = useState('');
   const [agree, setAgree] = useState(false);
   const [now, setNow] = useState(Date.now());
   const seen = useRef<Set<string>>(new Set());
-  const stageRef = useRef<Stage>('amount');
-  stageRef.current = stage;
-  const resumeChecked = useRef('');
+  /** The naira arrived: a failure after this is the swap service sending the dollars back to the wallet */
+  const paidRef = useRef(false);
 
   const amount = Math.floor(Number(naira.replace(/,/g, '')) || 0);
   const dark = theme.mode === 'dark' || (theme.mode === 'auto' && typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches);
@@ -80,26 +79,6 @@ export function TopUpFlow({ client, theme, wallet, provider, apiBase, defaultNai
     seen.current.add(once);
     onEvent(type, t);
   };
-
-  // A paid order whose last step never ran (they reloaded, or paid on another device): the money is waiting in their
-  // wallet, so bring that step back. Checked once per wallet, from History (the same source the GoodCash app uses).
-  useEffect(() => {
-    if (test || !who || stage !== 'amount' || resumeChecked.current === who) return;
-    resumeChecked.current = who;
-    let live = true;
-    findStuckOrder(api, who)
-      .then((s) => {
-        if (!live || !s || stageRef.current !== 'amount') return;
-        setAsset(s.asset);
-        setNaira(String(s.naira));
-        setOrder({ orderId: s.orderId, status: 'settled', bank: { institution: '', accountIdentifier: '', accountName: '' }, amountToTransfer: String(s.naira), validUntil: '' });
-        setStage('collect');
-      })
-      .catch(() => undefined); // History not reachable: the normal screen stays
-    return () => {
-      live = false;
-    };
-  }, [test, who, stage, api]);
 
   // The price, as the customer types
   useEffect(() => {
@@ -151,8 +130,9 @@ export function TopUpFlow({ client, theme, wallet, provider, apiBase, defaultNai
         (t) => {
           setTopUp(t);
           if (t.status === 'paid_in') {
+            paidRef.current = true;
             emit('topup.paid_in', t);
-            setStage((s) => (s === 'pay' ? (test ? 'working' : 'collect') : s));
+            setStage((s) => (s === 'pay' ? 'working' : s));
           }
           if (t.status === 'delivered') {
             emit('topup.paid_in', t);
@@ -228,38 +208,6 @@ export function TopUpFlow({ client, theme, wallet, provider, apiBase, defaultNai
     }
   };
 
-  const collect = async () => {
-    if (!provider || !order) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const limit = await fetchOrderLimit(api, order.orderId);
-      const have = await convertibleDollars(who, async () => limit);
-      // An app that signs for the customer is told this order and its maximum with the signing request
-      (provider as { setOrder?: (o: { orderId: string; maxUsdc: string }) => void }).setOrder?.({ orderId: order.orderId, maxUsdc: limit ?? '' });
-      if (have < MIN_DOLLARS_ATOMIC) throw new Error('Your money has not shown up in your wallet yet. Please wait a minute and try again.');
-      const { requestId } = await signAndStart(provider, who, have, asset, api.post, order.orderId);
-      setStage('working');
-      for (let i = 0; i < 120; i++) {
-        const st = await relayStatus(api, requestId).catch(() => 'pending');
-        if (st === 'success') {
-          void reportArrived(api, order.orderId, requestId).catch(() => undefined);
-          // A finished earlier order has no top-up to follow, so nothing else will move the screen on
-          if (!topUp) setStage('done');
-          break;
-        }
-        if (st === 'failure' || st === 'refund') throw new Error('That did not go through. Your money is safe in your wallet. Please try again.');
-        await new Promise((r) => setTimeout(r, 4000));
-      }
-    } catch (e) {
-      setStage('collect');
-      const msg = (e as Error).message;
-      setError(/has not shown up|did not go through/.test(msg) ? msg : walletStepMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const detailsOk = !!bank && !!acctName && /^\d{11}$/.test(idNumber) && isAdultDate(birthDate) && agree;
   const what = LABEL[asset];
   const shownBanks = banks.filter((b) => b.name.toLowerCase().includes(search.trim().toLowerCase())).slice(0, 40);
@@ -269,7 +217,7 @@ export function TopUpFlow({ client, theme, wallet, provider, apiBase, defaultNai
     <div className="gcw" style={vars} data-goodcash-topup="">
       <div className="gcw-top">
         <h2 className="gcw-h">
-          {stage === 'done' ? 'All done' : stage === 'failed' ? 'This did not finish' : stage === 'collect' ? `Get your ${what}` : stage === 'working' ? `Getting your ${what}` : `Add ${what}`}
+          {stage === 'done' ? 'All done' : stage === 'failed' ? 'This did not finish' : stage === 'working' ? `Getting your ${what}` : `Add ${what}`}
         </h2>
         <button type="button" className="gcw-x" aria-label="Close" onClick={onClose}>
           ✕
@@ -377,12 +325,20 @@ export function TopUpFlow({ client, theme, wallet, provider, apiBase, defaultNai
                 </button>
               ))}
             </div>
-            <input id="gcw-id" className="gcw-input" inputMode="numeric" autoComplete="off" maxLength={11} value={idNumber} onChange={(e) => setIdNumber(e.target.value.replace(/\D/g, ''))} placeholder="11 digits" />
+            <div style={{ position: 'relative' }}>
+              <input id="gcw-id" className="gcw-input" type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" data-1p-ignore data-lpignore="true" maxLength={11} value={idNumber} onChange={(e) => setIdNumber(e.target.value.replace(/\D/g, ''))} placeholder="11 digits" style={{ paddingRight: 72, WebkitTextSecurity: showId ? 'none' : 'disc' } as React.CSSProperties} />
+              <button type="button" onClick={() => setShowId((v) => !v)} aria-label={showId ? 'Hide ID number' : 'Show ID number'} aria-pressed={showId} style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', minHeight: 44, minWidth: 56, padding: '0 10px', background: 'none', border: 0, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', color: 'inherit' }}>
+                {showId ? 'Hide' : 'Show'}
+              </button>
+            </div>
             <label className="gcw-lab" htmlFor="gcw-dob">
               Date of birth
             </label>
             <input id="gcw-dob" className="gcw-input" type="date" autoComplete="off" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
             {birthDate && !isAdultDate(birthDate) && <p className="gcw-err">You must be 18 or older to use this.</p>}
+            <p className="gcw-sub" data-testid="id-privacy-note">
+              <b>What happens to your {idType}:</b> it goes only to the company that takes your naira, for this one payment. GoodCash does not keep it.
+            </p>
           </div>
           <label className="gcw-sub">
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> The name on my {idType} matches the bank account I will pay from, and I will pay from that account only.
@@ -430,27 +386,13 @@ export function TopUpFlow({ client, theme, wallet, provider, apiBase, defaultNai
         </>
       )}
 
-      {stage === 'collect' && (
-        <>
-          <div className="gcw-card gcw-card--ok">
-            <b>Your {order ? formatNaira(Number(order.amountToTransfer)) : 'money'} has arrived!</b>
-            <p className="gcw-sub">It is waiting for you. Tap "Get my {what}" to receive it in your wallet. Your {what} is only added after you tap.</p>
-          </div>
-          <p className="gcw-note">Your wallet will ask you to approve once. It costs you nothing. Please keep this page open until it is done.</p>
-          {error && <p className="gcw-err">{error}</p>}
-          <button type="button" className="gcw-btn" disabled={busy} onClick={collect}>
-            {busy ? 'Please wait…' : `Get my ${what}`}
-          </button>
-        </>
-      )}
-
       {stage === 'working' && (
         <div className="gcw-card gcw-card--ok" role="status" aria-live="polite">
           <div className="gcw-row">
             <span className="gcw-spin" aria-hidden />
             <b>{order ? `Turning your ${formatNaira(Number(order.amountToTransfer))} into ${what}…` : `Turning your money into ${what}…`}</b>
           </div>
-          <p className="gcw-sub">Almost there. It takes about a minute. Please keep this page open.</p>
+          <p className="gcw-sub">It goes to your wallet by itself, usually in a few minutes. Nothing to tap. You can close this page.</p>
         </div>
       )}
 
@@ -470,7 +412,14 @@ export function TopUpFlow({ client, theme, wallet, provider, apiBase, defaultNai
         <>
           <div className="gcw-card" role="alert">
             <b>{topUp?.status === 'expired' ? 'The payment window closed.' : 'This top-up did not finish.'}</b>
-            <p className="gcw-sub">If you sent a bank transfer, it is refunded to your bank account. Nothing was added to your wallet.</p>
+            {!test && paidRef.current && topUp?.status === 'failed' ? (
+              <p className="gcw-sub">
+                Your money is safe. It went back to your wallet as dollars. Message GoodCash on{' '}
+                <a href="https://t.me/+-WdbjuIWbwMxNGM0" target="_blank" rel="noreferrer">Telegram</a> and we&apos;ll sort it out.
+              </p>
+            ) : (
+              <p className="gcw-sub">If you sent a bank transfer, it is refunded to your bank account. Nothing was added to your wallet.</p>
+            )}
           </div>
           <button type="button" className="gcw-btn" onClick={onClose}>
             Close

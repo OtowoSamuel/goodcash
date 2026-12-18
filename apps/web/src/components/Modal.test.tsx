@@ -4,13 +4,18 @@ import '@testing-library/jest-dom';
 import { Modal } from './Modal';
 
 describe('Modal frame', () => {
-  it('is centred on screen and dims the page behind it', () => {
+  it('uses the Purple sand frame: tinted backdrop, white card, a heading and a round close button', () => {
     render(<Modal label="Example" title="Example" onClose={() => {}}>body</Modal>);
     const overlay = screen.getByRole('dialog');
-    expect(overlay.className).toMatch(/items-center/);
-    expect(overlay.className).toMatch(/justify-center/);
-    expect(overlay.className).not.toMatch(/items-end/);
-    expect(overlay.style.background).toMatch(/rgba\(17, 17, 17/);
+    expect(overlay.className).toMatch(/gc-modal-backdrop/);
+    expect(overlay.querySelector('.gc-modal.gc-modal--md')).not.toBeNull();
+    expect(screen.getByRole('heading', { name: 'Example' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Close' }).querySelector('svg')).not.toBeNull();
+  });
+
+  it('long pop-ups can be wider', () => {
+    render(<Modal label="Long" title="Long" size="lg" onClose={() => {}}>body</Modal>);
+    expect(screen.getByRole('dialog').querySelector('.gc-modal--lg')).not.toBeNull();
   });
 
   it('keeps the title and the footer buttons in view, and closes from ✕, backdrop and Escape', () => {

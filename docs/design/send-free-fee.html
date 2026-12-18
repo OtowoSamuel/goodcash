@@ -1,0 +1,143 @@
+<title>Send G$: the network fee is free</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
+<style>
+/* Board: the Send G$ pop-up for a verified person with no CELO. Live layout from SendModal.tsx and styles.css (.gc), phone 360px, button system of 16 Dec 2026. Fee measured 16 Dec: 216k gas at 202 gwei = 0.044 CELO, about N3. */
+:root { --page:#f5f4fd; --ink:#1c1434; --muted:#5c5670; --pu:#7145d2; --pu-text:#5b39a9; --lav:#ebe8fe; --line:#ebe8fe; --line-strong:#d8d1fd; --mint:#d9f9e8; --mint-ink:#0b6b3f; --board:#e9e6fb; --frame:#1c1434; --font:Manrope, system-ui, sans-serif; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --board:#1b1730; --frame:#000; color-scheme:dark } }
+:root[data-theme="dark"] { --board:#1b1730; --frame:#000; color-scheme:dark }
+* { box-sizing:border-box }
+body { margin:0; background:var(--board); font-family:var(--font); color:var(--ink); padding-left:max(16px, env(safe-area-inset-left,0px)); padding-right:max(16px, env(safe-area-inset-right,0px)); padding-block:28px 48px; }
+.wrap { max-width:1200px; margin:0 auto; display:flex; flex-direction:column; gap:22px; }
+.panel { background:#fff; border-radius:20px; padding:18px 22px; max-width:860px; line-height:1.5; }
+.panel h1 { margin:0 0 6px; font-size:24px; font-weight:800; }
+.panel p { margin:0; color:var(--muted); }
+h2 { margin:10px 0 0; font-size:20px; font-weight:800; }
+.row { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; }
+.col { display:flex; flex-direction:column; gap:10px; width:330px; max-width:100%; }
+.tag { align-self:flex-start; font-size:12px; font-weight:800; padding:5px 12px; border-radius:999px; background:#fff; color:var(--pu-text); }
+.tag--new { background:var(--pu); color:#fff; }
+.phone { background:var(--frame); border-radius:34px; padding:10px; }
+.screen { background:#8f86ad; border-radius:26px; min-height:560px; display:flex; flex-direction:column; justify-content:flex-end; padding:10px; color:var(--ink); }
+.modal { background:#fff; border-radius:24px; display:flex; flex-direction:column; overflow:hidden; }
+.body { padding:18px 18px 14px; display:flex; flex-direction:column; gap:10px; }
+.top { display:flex; justify-content:space-between; align-items:center; }
+.top b { font-size:20px; font-weight:800; }
+.x { width:34px; height:34px; border-radius:50%; background:#f1effd; display:grid; place-items:center; font-size:14px; }
+.lab { font-size:13.5px; color:var(--muted); font-weight:600; }
+.field { border:1px solid var(--line-strong); border-radius:18px; padding:12px 12px 12px 14px; display:flex; align-items:center; gap:8px; font-size:14px; }
+.field .mono { flex:1; font:12.5px ui-monospace, Menlo, monospace; }
+.field .amt { flex:1; font-size:26px; font-weight:800; }
+.chip { background:var(--lav); color:var(--pu-text); font-weight:800; font-size:13px; padding:7px 12px; border-radius:999px; }
+.sm { font-size:13.5px; color:var(--muted); line-height:1.45; }
+.note { background:var(--page); border-radius:14px; padding:12px 14px; font-size:13.5px; line-height:1.45; }
+.rows { background:var(--page); border-radius:16px; padding:6px 14px; }
+.r { display:flex; justify-content:space-between; gap:10px; padding:8px 0; font-size:14px; border-bottom:1px solid #e9e5fb; }
+.r:last-child { border-bottom:0; }
+.r b { font-weight:800; text-align:right; }
+.free { display:inline-flex; align-items:center; gap:6px; background:var(--mint); color:var(--mint-ink); font-weight:800; font-size:12.5px; padding:3px 10px; border-radius:999px; }
+.foot { border-top:1px solid var(--line); padding:12px 18px 16px; display:flex; flex-direction:column; gap:10px; }
+.btn { height:52px; border-radius:999px; display:flex; align-items:center; justify-content:center; gap:8px; font-weight:700; font-size:16px; padding:0 20px; white-space:nowrap; }
+.pri { background:var(--pu); color:#fff; }
+.sec { background:#fff; color:var(--ink); border:1px solid var(--line-strong); }
+.busy { background:var(--lav); color:var(--pu-text); }
+.spin { width:16px; height:16px; border-radius:50%; border:2.5px solid #cfc5fb; border-top-color:var(--pu); }
+.steps { display:flex; flex-direction:column; gap:8px; }
+.st { display:flex; align-items:center; gap:10px; font-size:14px; }
+.st i { width:22px; height:22px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-size:12px; font-weight:800; flex:none; }
+.st .ok { background:var(--mint); color:var(--mint-ink); }
+.st .now { background:var(--lav); color:var(--pu-text); }
+.st .wait { background:#f1effd; color:#a29bbd; }
+.st.dim { color:#a29bbd; }
+.cap { font-size:13px; color:var(--muted); line-height:1.45; }
+table { border-collapse:collapse; width:100%; font-size:14px; margin-top:8px; }
+td { padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+td:first-child { font-weight:700; width:190px; }
+</style>
+<div class="wrap">
+  <div class="panel">
+    <h1>Send G$: the network fee is free</h1>
+    <p>Today a person with no CELO cannot send G$: they are told to add CELO with naira. New: GoodCash pays the network fee (about ₦3 a send) from the same tank as the free cash out fee. Same layout as today, only the fee line and the button change.</p>
+  </div>
+
+  <h2>1. Writing the send (no CELO in the wallet)</h2>
+  <div class="row">
+    <div class="col">
+      <span class="tag">Now</span>
+      <div class="phone"><div class="screen"><div class="modal">
+        <div class="body">
+          <div class="top"><b>Send G$</b><span class="x">✕</span></div>
+          <span class="lab">To</span>
+          <div class="field"><span class="mono">0x8700…f676</span><span class="chip">Paste</span></div>
+          <span class="lab">Amount</span>
+          <div class="field"><span class="amt">2,000</span><b>G$</b><span class="chip">All</span></div>
+          <div class="note">You need a little CELO for the network fee (0.044 CELO, ₦3).</div>
+        </div>
+        <div class="foot"><span class="btn sec">Add CELO with naira</span></div>
+      </div></div></div>
+      <p class="cap">Stuck: they have to buy CELO first, for a ₦3 fee.</p>
+    </div>
+    <div class="col">
+      <span class="tag tag--new">New</span>
+      <div class="phone"><div class="screen"><div class="modal">
+        <div class="body">
+          <div class="top"><b>Send G$</b><span class="x">✕</span></div>
+          <span class="lab">To</span>
+          <div class="field"><span class="mono">0x8700…f676</span><span class="chip">Paste</span></div>
+          <span class="lab">Amount</span>
+          <div class="field"><span class="amt">2,000</span><b>G$</b><span class="chip">All</span></div>
+          <div class="rows"><div class="r"><span>Network fee</span><span class="free">Free</span></div></div>
+        </div>
+        <div class="foot"><span class="btn pri">Review</span></div>
+      </div></div></div>
+      <p class="cap">The fee line says Free. Review works as for anyone with CELO.</p>
+    </div>
+  </div>
+
+  <h2>2. Check and send, then sending</h2>
+  <div class="row">
+    <div class="col">
+      <span class="tag tag--new">New: check</span>
+      <div class="phone"><div class="screen"><div class="modal">
+        <div class="body">
+          <div class="top"><b>Check and send</b><span class="x">✕</span></div>
+          <div class="rows">
+            <div class="r"><span>To</span><b style="font:12.5px ui-monospace,Menlo,monospace">0x8700 1a2b … f676</b></div>
+            <div class="r"><span>Amount</span><b>2,000 G$</b></div>
+            <div class="r"><span>Network fee</span><span class="free">Free, paid by GoodCash</span></div>
+          </div>
+          <div class="sm">Sends can't be undone. Check the wallet address.</div>
+        </div>
+        <div class="foot"><span class="btn pri">Send 2,000 G$</span><span class="btn sec">Back</span></div>
+      </div></div></div>
+    </div>
+    <div class="col">
+      <span class="tag tag--new">New: sending</span>
+      <div class="phone"><div class="screen"><div class="modal">
+        <div class="body">
+          <div class="top"><b>Check and send</b><span class="x" style="opacity:.4">✕</span></div>
+          <div class="steps">
+            <div class="st"><i class="ok">✓</i>Network fee added</div>
+            <div class="st"><i class="now">2</i><b>Confirm the send in your wallet</b></div>
+            <div class="st dim"><i class="wait">3</i>Sent</div>
+          </div>
+          <div class="sm">Email wallets do both steps by themselves. Other wallets ask once to sign a free message (no cost), then once to send.</div>
+        </div>
+        <div class="foot"><span class="btn busy"><span class="spin"></span>Confirm in your wallet…</span><span class="btn sec" style="opacity:.5">Back</span></div>
+      </div></div></div>
+      <p class="cap">While the fee arrives (a few seconds) the button says "Getting the network fee…". If the fee can't be given (tank empty, daily limit reached, not verified), the screen goes back to today's "Add CELO with naira".</p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <b>Who gets it, and the limits</b>
+    <table>
+      <tr><td>Who</td><td>People verified with GoodDollar whose wallet is short of CELO for this send.</td></tr>
+      <tr><td>How much</td><td>Just enough for one send, from today's fee (about 0.044 CELO, ₦3).</td></tr>
+      <tr><td>Limit per person</td><td>5 free sends a day.</td></tr>
+      <tr><td>Limit for everyone</td><td>200 free sends a day (about ₦600), kept apart from the 80 free cash out fees.</td></tr>
+      <tr><td>Tank safety</td><td>Same reserve as today: the tank never goes below it. The person signs a free message, so nobody can ask on someone else's behalf.</td></tr>
+      <tr><td>Not verified</td><td>Sees today's screen: add a little CELO with naira.</td></tr>
+    </table>
+  </div>
+</div>

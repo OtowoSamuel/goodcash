@@ -1,11 +1,13 @@
-/** Look and feel. The default is GoodCash's own sticker-pop style; every colour can be changed. */
+/** Look and feel. The default is GoodCash's own Purple sand style; every colour can be changed. */
 export interface GoodCashTheme {
   /** Page/panel background */
   background?: string;
   /** Cards and inputs */
   surface?: string;
-  /** Text and borders */
+  /** Text */
   ink?: string;
+  /** Borders and dividers */
+  line?: string;
   /** Main buttons */
   accent?: string;
   /** Text on main buttons */
@@ -23,25 +25,27 @@ export interface GoodCashTheme {
 }
 
 export const LIGHT: Required<Omit<GoodCashTheme, 'mode'>> = {
-  background: '#cdb8ff',
+  background: '#f5f4fd',
   surface: '#ffffff',
-  ink: '#111111',
-  accent: '#7b39fc',
+  ink: '#1c1434',
+  line: '#d8d1fd',
+  accent: '#7145d2',
   accentInk: '#ffffff',
-  highlight: '#ffd23f',
-  success: '#8cf0c0',
-  radius: 18,
-  font: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Inter, Arial, sans-serif',
+  highlight: '#ebe8fe',
+  success: '#d9f9e8',
+  radius: 20,
+  font: 'Manrope, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Inter, Arial, sans-serif',
 };
 
 export const DARK: Partial<GoodCashTheme> = {
-  background: '#1c1533',
-  surface: '#2a2246',
-  ink: '#f5f1ff',
-  accent: '#9b6bff',
+  background: '#161127',
+  surface: '#231c3d',
+  ink: '#f1eefb',
+  line: '#3a3058',
+  accent: '#7145d2',
   accentInk: '#ffffff',
-  highlight: '#ffd23f',
-  success: '#5fd6a0',
+  highlight: '#2f2650',
+  success: '#1d4636',
 };
 
 export function themeVars(t: GoodCashTheme = {}, dark = false): Record<string, string> {
@@ -50,6 +54,7 @@ export function themeVars(t: GoodCashTheme = {}, dark = false): Record<string, s
     '--gcw-bg': base.background,
     '--gcw-surface': base.surface,
     '--gcw-ink': base.ink,
+    '--gcw-line': base.line,
     '--gcw-accent': base.accent,
     '--gcw-accent-ink': base.accentInk,
     '--gcw-highlight': base.highlight,

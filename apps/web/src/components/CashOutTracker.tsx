@@ -1,9 +1,10 @@
 import { isPaidOutStatus } from '../lib/useOffRamp';
 import { startPolling } from '../lib/polling';
-import { nairaFromUsdt } from '../lib/units';
+import { GOODCASH_FEE_PERCENT, nairaFromUsdt } from '../lib/units';
 import { friendlyPayError, hasInjectedWallet, PLACEHOLDER_DEPOSIT_ADDRESS } from '../lib/router';
 import { getWalletLink, openWalletApp } from '../lib/walletLink';
 import { reportIssue } from '../lib/diag';
+import { maskEmail } from '../lib/magicWallet';
 import { ORDERS_API_BASE } from '../lib/rate';
 import { SupportModal } from './SupportModal';
 import React, { useState, useEffect, useRef } from 'react';
@@ -23,7 +24,7 @@ import {
 function payoutStageText(status?: string): string {
   switch (status) {
     case 'initiated':
-      return "We haven't seen your payment yet. It can take a minute or two to show up after you send it.";
+      return 'Waiting for your payment. It can take a minute or two to show.';
     case 'deposited':
     case 'pending':
       return 'We have your payment. Your bank payout is being arranged.';
@@ -72,9 +73,15 @@ export interface CashOutTrackerProps {
   // Callbacks
   onDone: () => void;
   onCancel?: () => void;
+  /** Paid screen: start another cash out */
+  onAgain?: () => void;
+  /** When this cash out was made (from History), for the date on Paying and the receipt */
+  startedAt?: number | null;
   /** The payment window closed (or the order can't be paid): leave so a fresh payout can be offered. */
   onOrderClosed?: () => void;
   onSettled?: (info: { orderId: string; nairaAmount: number | null }) => void;
+  /** Email wallets: the email they signed in with. They get the "naira sent" email without typing it. */
+  autoEmail?: string | null;
   language?: Language;
 }
 
@@ -91,9 +98,6 @@ const iconProps = {
   'aria-hidden': true,
   style: { flex: 'none' },
 };
-const RefreshIcon = () => (
-  <svg {...iconProps}><path d="M20 11a8 8 0 0 0-14.5-4M4 4v4h4" /><path d="M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4" /></svg>
-);
 const WarnIcon = () => (
   <svg {...iconProps}><path d="M12 4 2.5 20h19L12 4Z" /><path d="M12 10v4M12 17.5v.01" /></svg>
 );
@@ -124,8 +128,11 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
   delayedTimeoutMinutes = 15,
   onDone,
   onCancel,
+  onAgain,
+  startedAt = null,
   onOrderClosed,
   onSettled,
+  autoEmail = null,
   language,
 }) => {
   const {
@@ -165,7 +172,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
         validUntil:
           initialOrder.validUntil ?? new Date(Date.now() + 15 * 60 * 1000).toISOString(),
         status: (initialOrder.status as OffRampStatus) ?? 'initiated',
-        paymentReference: initialOrder.paymentReference ?? `PAY-NGN-${txHash.slice(2, 8).toUpperCase()}`,
+        paymentReference: initialOrder.paymentReference ?? null,
       };
     }
     return {
@@ -182,7 +189,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
       transactionFee: '0.00',
       validUntil: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
       status: 'initiated',
-      paymentReference: `PAY-NGN-${txHash.slice(2, 8).toUpperCase()}`,
+      paymentReference: null,
     };
   });
 
@@ -446,8 +453,11 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
   });
   const [notifyState, setNotifyState] = useState<'idle' | 'sending' | 'done' | 'error'>('idle');
 
-  const handleNotify = async () => {
-    const email = notifyEmail.trim();
+  // Email wallets: signed up with the email they signed in with, unless they choose another one
+  const [useOtherEmail, setUseOtherEmail] = useState(false);
+  const autoOn = !!autoEmail && !useOtherEmail;
+  const handleNotify = async (typed?: string) => {
+    const email = (typed ?? notifyEmail).trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
       setNotifyState('error');
       return;
@@ -510,116 +520,190 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
   };
 
   const emailPrompt = (
-  <div className="gc-note" style={{ textAlign: 'left', marginBottom: 16 }}>
-    {notifyState === 'done' ? (
-      <><b>We'll email you</b> the moment your naira is sent. You can close the app.</>
-    ) : (
-      <>
-        <b>Don't want to wait here?</b> We'll email you when your naira is sent.
-        <div className="flex gap-2" style={{ marginTop: 8 }}>
-          <input
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            aria-label="Email me when it's sent"
-            value={notifyEmail}
-            onChange={(e) => { setNotifyEmail(e.target.value); if (notifyState === 'error') setNotifyState('idle'); }}
-            placeholder="you@example.com"
-                    className="min-w-0 flex-1 rounded-xl border-[2.5px] border-[#111] bg-white px-3 py-2 text-sm font-bold text-[#111] outline-none"
-          />
-          <button type="button" onClick={handleNotify} disabled={notifyState === 'sending'} className="gc-pill gc-pill--on gc-hit" style={{ flex: 'none' }}>
-            {notifyState === 'sending' ? 'Saving…' : 'Email me'}
+    <div className="gc-card gc-trk__email">
+      {autoOn && notifyState !== 'error' ? (
+        <span>
+          {notifyState === 'done' ? <>We&apos;ll email you at <b>{maskEmail(autoEmail!)}</b> when it&apos;s sent.</> : 'Setting up your email…'}{' '}
+          <button
+            type="button"
+            className="gc-linkbtn gc-hit"
+            onClick={() => {
+              setUseOtherEmail(true);
+              setNotifyEmail('');
+              setNotifyState('idle');
+            }}
+          >
+            Use another email
           </button>
-        </div>
-        {notifyState === 'error' && (
-                  <div role="alert" style={{ color: '#b00020', marginTop: 6 }}>Please enter a valid email address and try again.</div>
-        )}
-      </>
-    )}
-  </div>
+        </span>
+      ) : notifyState === 'done' ? (
+        <span><b>We'll email you</b> the moment your naira is sent. You can close the app.</span>
+      ) : (
+        <>
+          <b>Want an email when it is sent?</b>
+          <div className="gc-trk__emailrow">
+            <input
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              aria-label="Email me when it's sent"
+              value={notifyEmail}
+              onChange={(e) => { setNotifyEmail(e.target.value); if (notifyState === 'error') setNotifyState('idle'); }}
+              placeholder="you@example.com"
+              className="gc-field"
+            />
+            <button type="button" onClick={() => void handleNotify()} disabled={notifyState === 'sending'} className="gc-btn gc-btn--white gc-hit">
+              {notifyState === 'sending' ? 'Saving…' : 'Email me'}
+            </button>
+          </div>
+          {notifyState === 'error' && (
+            <div role="alert" className="gc-sm" style={{ color: '#b00020' }}>Please enter a valid email address and try again.</div>
+          )}
+        </>
+      )}
+    </div>
   );
 
   const explorerUrl = `https://celo.blockscout.com/tx/${txHash}`;
   const orderId = localOrder.orderId;
-  const bankReference = localOrder.paymentReference || `PAY-NGN-${txHash.slice(2, 8).toUpperCase()}`;
+  // Only the partner's own reference is ever shown; with none, the row is left out.
+  const bankReference = localOrder.paymentReference || null;
 
-  const stepState = (n: 1 | 2 | 3 | 4): 'done' | 'current' | 'wait' => {
-    if (n === 1) return 'done';
-    if (n === 4) return currentStep === 4 ? 'done' : 'wait';
-    return currentStep > n ? 'done' : currentStep === n ? 'current' : 'wait';
-  };
-  const timeline: { n: 1 | 2 | 3 | 4; label: string }[] = [
-    { n: 1, label: '1 G$ converted' },
-    { n: 2, label: '2 Confirm payment' },
-    { n: 3, label: '3 Paying to your bank' },
-    { n: 4, label: '4 Done' },
+  const when = startedAt ? new Date(startedAt) : null;
+  const clock = when ? `${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}` : null;
+  const doneText = clock ? `Done, ${clock}` : 'Done';
+  type StepLook = 'done' | 'current' | 'wait';
+  const timeline: { n: number; label: string; st: StepLook; sub: string }[] = [
+    { n: 1, label: 'G$ changed to dollars', st: 'done', sub: doneText },
+    {
+      n: 2,
+      label: 'Payment sent',
+      st: currentStep > 2 ? 'done' : currentStep === 2 ? 'current' : 'wait',
+      sub: currentStep > 2 ? (depositSent ? doneText : 'Done') : 'Waiting for you to confirm',
+    },
+    {
+      n: 3,
+      label: 'Sent to your bank',
+      st: currentStep === 4 ? 'done' : currentStep === 3 ? 'current' : 'wait',
+      sub:
+        currentStep !== 3 ? 'Waiting'
+        : localOrder.status === 'initiated' ? payoutStageText(localOrder.status)
+        : waitedMinutes !== null && waitedMinutes >= 1 ? `Usually a few minutes. Waiting ${waitedMinutes} min so far.`
+        : 'Usually a few minutes',
+    },
   ];
-  const stateText = { done: 'Done', current: 'In progress', wait: 'Waiting' } as const;
-  const failureCard = 'gc-card';
+  const failureCard = 'gc-card gc-trk__alert';
   const failureBtns = 'gc-btn gc-hit';
   const failureBtnsAlt = 'gc-btn gc-btn--white gc-hit';
+  const nairaText = nairaEstimate !== null ? `₦${Math.round(nairaEstimate).toLocaleString('en-US')}` : null;
+  const last4 = accountNumber ? accountNumber.replace(/\D/g, '').slice(-4) : '';
+  const bankLine = [bankName, last4 ? `•••• ${last4}` : ''].filter(Boolean).join(' ');
+  const statusTag =
+    currentStep === 4 ? { text: 'Paid', cls: 'gc-trk__tag--paid' }
+    : currentStep === 3 ? { text: 'Processing', cls: 'gc-trk__tag--wait' }
+    : { text: 'One last step', cls: '' };
+  const TickIcon = () => (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9.9997 15.1709L19.1921 5.97852L20.6063 7.39273L9.9997 17.9993L3.63574 11.6354L5.04996 10.2212L9.9997 15.1709Z" /></svg>
+  );
+
+  const [shared, setShared] = useState(false);
+  const handleShare = async () => {
+    const text = [`GoodCash receipt: ${nairaText ?? 'naira'} sent${bankLine ? ` to ${bankLine}` : ' to bank'}.`, txHash ? `Proof: ${explorerUrl}` : ''].filter(Boolean).join('\n');
+    try {
+      if (navigator.share) {
+        await navigator.share({ text });
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      setShared(true);
+      setTimeout(() => setShared(false), 2500);
+    } catch {
+      // closed the share sheet, or copying is not allowed here
+    }
+  };
+
+  // Sign the email wallet up once the bank payout has started (a real order exists by then)
+  useEffect(() => {
+    if (!autoOn || notifyState !== 'idle' || currentStep !== 3 || activeFailure) return;
+    void handleNotify(autoEmail!);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoOn, notifyState, currentStep, activeFailure]);
 
   return (
-    <div className="gc-tracker flex flex-col gap-3 w-full max-w-xl mx-auto animate-fade-in" aria-live="polite">
-      {/* Headline */}
-      <div>
-        <div className="gc-title gc-title--status">{currentStep === 4 ? 'All done' : 'On its way'}</div>
-        <p className="gc-sm" style={{ margin: '2px 0 0', color: '#222' }}>
-          We’ll update this page as each step finishes.
-        </p>
-      </div>
-
-      {/* Amount */}
+    <div className="gc-tracker gc-trk animate-fade-in" aria-live="polite">
+      <div className="gc-trk__main">
+      {/* Status */}
       {currentStep !== 4 && (
-      <div className="gc-card gc-card--mint">
-        <div className="gc-lab">You get about</div>
-        <div className="gc-big">
-          ≈ ₦{nairaEstimate !== null ? nairaEstimate.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}
-        </div>
-        <div className="gc-sm">
-          {orderNairaEstimate !== null ? 'Set by your payout order' : 'Final amount is set when the payout completes'}
-        </div>
-      </div>
-      )}
+        <div className="gc-card gc-trk__status">
+          <span className={`gc-trk__tag ${statusTag.cls}`}>{statusTag.text}</span>
+          <h2 className="gc-trk__title gc-title--status">
+            {currentStep === 3 ? (nairaText ? `Paying ${nairaText} to your bank` : 'Paying to your bank') : currentStep === 2 && !activeFailure ? 'Confirm the payment' : 'Processing'}
+          </h2>
+          {bankLine && <p className="gc-trk__sub">{bankLine}{accountHolderName ? `, ${accountHolderName}` : ''}</p>}
+          {(currentStep !== 3 || !bankLine) && (
+            <p className="gc-trk__sub">
+              {currentStep === 3 ? payoutStageText(localOrder.status) : 'We’ll update this page as each step finishes.'}
+            </p>
+          )}
 
-      {/* Timeline */}
-      <div className="gc-card">
-        {timeline.map((step, idx) => {
-          const st = stepState(step.n);
-          const last = idx === timeline.length - 1;
-          const nextDone = !last && stepState(timeline[idx + 1].n) !== 'wait';
-          return (
-            <div className="gc-tl" key={step.n}>
-              <div className="gc-tl__col">
-                <i className={`gc-dot ${st === 'done' ? 'gc-dot--done' : st === 'current' ? 'gc-dot--current' : ''}`} />
-                {!last && <i className={`gc-ln ${nextDone ? '' : 'gc-ln--wait'}`} />}
+          {/* Timeline */}
+          <ol className="gc-trk__steps">
+            {timeline.map((step, idx) => {
+              const st = step.st;
+              const last = idx === timeline.length - 1;
+              return (
+                <li className={`gc-trk__step gc-trk__step--${st}`} key={step.n}>
+                  <span className="gc-trk__rail">
+                    <span className="gc-trk__dot">{st === 'done' ? <TickIcon /> : st === 'current' ? <ClockIcon /> : null}</span>
+                    {!last && <span className="gc-trk__line" />}
+                  </span>
+                  <span className="gc-trk__steptext">
+                    <b>{step.label}</b>
+                    <span>{step.sub}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+
+          {currentStep === 3 && !activeFailure && (
+            <>
+              <div className="gc-trk__note">
+                Banks can take up to 20 minutes. You can leave this page. It shows in History when paid.
               </div>
-              <div className="gc-tl__step">
-                <b>{step.label}</b>
-                <p style={last ? { margin: 0 } : undefined}>{stateText[st]}</p>
+              <div className="gc-trk__actions">
+                <button type="button" onClick={() => void checkNow()} disabled={refreshing} className="gc-btn gc-hit">
+                  {refreshing ? 'Checking…' : 'Check again'}
+                </button>
+                <button type="button" onClick={onDone} className="gc-btn gc-btn--white gc-hit">Back to Home</button>
               </div>
-            </div>
-          );
-        })}
-      </div>
+              {checkFailed ? (
+                <div className="gc-sm" role="status" style={{ color: '#b00020' }}>We couldn't check just now. Please try again in a moment.</div>
+              ) : checkedAt ? (
+                <div className="gc-sm" role="status" style={{ opacity: 0.8 }}>Checked just now. Still waiting for your bank.</div>
+              ) : null}
+            </>
+          )}
+        </div>
+      )}
 
       {/* FAILURE STATES */}
       {activeFailure === 'expired' && (
-        <div className={failureCard} style={{ background: '#ffd23f' }}>
+        <div className={failureCard} style={{ background: '#fff1bf' }}>
           <div className="gc-lab" style={{ display: 'flex', alignItems: 'center', gap: 6 }}><WarnIcon /> payment window expired</div>
           <p className="gc-sm" style={{ margin: '6px 0' }}>
-            The payment window closed before the payment arrived. Nothing was taken. Please do not send anything to the old address.
+            Time ran out before your payment arrived. Nothing was taken. Don't send to the old address.
           </p>
           {/^[0-9a-f-]{36}$/i.test(orderId) && <div className="gc-note" style={{ marginBottom: 10 }}>Order ID: <b>{orderId}</b></div>}
           <div className="flex flex-col gap-2">
             <button type="button" onClick={() => setSupportOpen(true)} className={failureBtns}>Contact support</button>
-            <button type="button" onClick={onDone} className={failureBtnsAlt}>Back to Dashboard</button>
+            <button type="button" onClick={onDone} className={failureBtnsAlt}>Back to Home</button>
           </div>
         </div>
       )}
 
       {activeFailure === 'refunded' && (
-        <div className={failureCard} style={{ background: '#ff9b9b' }}>
+        <div className={failureCard} style={{ background: '#ffe1e1' }}>
           <div className="gc-lab" style={{ display: 'flex', alignItems: 'center', gap: 6 }}><UndoIcon /> order refunded</div>
           <p className="gc-sm" style={{ margin: '6px 0' }}>
             This order was refunded to your Celo wallet. Any deposited funds have been returned.
@@ -627,16 +711,16 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
           {/^[0-9a-f-]{36}$/i.test(orderId) && <div className="gc-note" style={{ marginBottom: 10 }}>Order ID: <b>{orderId}</b></div>}
           <div className="flex flex-col gap-2">
             <button type="button" onClick={() => setSupportOpen(true)} className={failureBtns}>Contact support</button>
-            <button type="button" onClick={onDone} className={failureBtnsAlt}>Back to Dashboard</button>
+            <button type="button" onClick={onDone} className={failureBtnsAlt}>Back to Home</button>
           </div>
         </div>
       )}
 
       {activeFailure === 'delayed' && (
-        <div className={failureCard} style={{ background: '#ffd23f' }}>
+        <div className={failureCard} style={{ background: '#fff1bf' }}>
           <div className="gc-lab" style={{ display: 'flex', alignItems: 'center', gap: 6 }}><ClockIcon /> Payment sent but naira not received after {delayedTimeoutMinutes} minutes</div>
           <p className="gc-sm" style={{ margin: '6px 0' }}>
-            Your payment is safe and was received. The bank payout is taking longer than usual. It normally takes a few minutes, but it can take up to about 20 minutes. If it is still not there soon, tap Contact support and we will look into it straight away.
+            We have your payment. Your bank is slower than usual (up to 20 minutes). Still nothing? Tap Contact support.
           </p>
           {/^[0-9a-f-]{36}$/i.test(orderId) && <div className="gc-note" style={{ marginBottom: 10 }}>Order ID: <b>{orderId}</b></div>}
           <div className="flex flex-col gap-2">
@@ -648,27 +732,22 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
 
       {/* STEP CONTENT */}
       {!activeFailure && currentStep === 1 && (
-        <div className="gc-card gc-card--mint" style={{ textAlign: 'center' }}>
-          <div className="gc-big" style={{ fontSize: 20 }}>
-            ✓ Converted {amountGSwapped.toLocaleString()} G$ to dollars
-          </div>
-          <div className="gc-sm">Preparing off-ramp transfer...</div>
+        <div className="gc-card gc-trk__note" style={{ textAlign: 'center' }}>
+          <b>Converted {amountGSwapped.toLocaleString()} G$ to dollars</b>
+          <div className="gc-sm">Getting your bank payout ready…</div>
         </div>
       )}
 
       {!activeFailure && currentStep === 2 && (
-        <>
+        <div className="gc-card gc-trk__pay">
           {userSent && !paymentConfirmed && (
-            <div className="gc-note" role="status" style={{ background: '#ffd23f' }}>
-              <b>Checking for your payment…</b> If you already sent it, you don't need to do anything. It can take a minute or two to show up here.
+            <div className="gc-note" role="status" style={{ background: '#fff1bf' }}>
+              <b>Checking for your payment…</b> Already sent it? Just wait a minute or two.
             </div>
           )}
           {onSendDeposit && (
-            <div className="gc-card gc-card--mint">
-              <div className="gc-lab">One last step</div>
-              <p className="gc-sm" style={{ margin: '6px 0 0' }}>
-                Confirm the payment in your wallet and your naira is on its way to your bank.
-              </p>
+            <div className="gc-trk__note">
+              Confirm the payment in your wallet and your naira is on its way to your bank.
             </div>
           )}
           {onSendDeposit && (
@@ -682,7 +761,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
                 </button>
               )}
               {sendError && (
-                <div className="gc-note" role="alert" style={{ background: '#ff9b9b', overflowWrap: 'anywhere' }}>{sendError}</div>
+                <div className="gc-note" role="alert" style={{ background: '#ffe1e1', overflowWrap: 'anywhere' }}>{sendError}</div>
               )}
               {orderClosed && onOrderClosed && (
                 <button type="button" onClick={onOrderClosed} className="gc-btn gc-btn--white gc-hit">Start a fresh payout</button>
@@ -690,13 +769,13 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
             </>
           )}
           {addressReady ? (
-          <details open={!onSendDeposit} className="gc-fold" style={onSendDeposit ? { marginTop: 4, paddingTop: 10, borderTop: '2px dashed #9b86d6' } : undefined}>
+          <details open={!onSendDeposit} className="gc-fold" style={onSendDeposit ? { marginTop: 4, paddingTop: 10, borderTop: '1px solid #ebe8fe' } : undefined}>
             <summary className="gc-sm gc-hit" style={{ display: onSendDeposit ? 'block' : 'none', cursor: 'pointer', textDecoration: 'underline', textAlign: 'center', padding: '4px 0' }}>
               Having trouble? Pay manually instead
             </summary>
-          <div className="gc-card">
+          <div className="gc-trk__manual">
             <div className="gc-row" style={{ marginBottom: 8 }}>
-              <div className="gc-lab">Deposit Instructions</div>
+              <div className="gc-lab">Pay manually</div>
               <span className="gc-pill gc-pill--yellow">Expires in {formatCountdown(secondsRemaining)}</span>
             </div>
             <p className="gc-sm" style={{ margin: '0 0 10px' }}>
@@ -709,7 +788,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
                 <span>Amount to send</span>
                 <span><b>{localOrder.amountToSend} USDT</b></span>
               </div>
-              <div className="gc-row"><span>Network</span><span>Celo Network</span></div>
+              <div className="gc-row"><span>Network</span><span>Celo</span></div>
               <div className="gc-row"><span>Sender fee</span><span>{localOrder.senderFee} USDT</span></div>
               <div className="gc-row"><span>Transaction fee</span><span>{localOrder.transactionFee} USDT</span></div>
               <div className="gc-row">
@@ -734,13 +813,13 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
 
             {localOrder.memo && (
               <div className="gc-note" style={{ marginBottom: 10 }}>
-                <div className="gc-lab" style={{ marginBottom: 4 }}>Deposit Memo / Reference</div>
+                <div className="gc-lab" style={{ marginBottom: 4 }}>Memo or reference</div>
                 <span className="font-mono" style={{ fontSize: 12 }}>{localOrder.memo}</span>
               </div>
             )}
 
-            <div className="gc-note" style={{ background: '#ffd23f' }}>
-              <b>Warning:</b> A smaller amount is refunded. Please send the exact amount specified.
+            <div className="gc-note" style={{ background: '#fff1bf' }}>
+              <b>Please send the exact amount.</b> A smaller amount is refunded.
             </div>
           </div>
 
@@ -753,7 +832,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
           ) : (
             (loadFailed || !onSendDeposit) && (
               loadFailed ? (
-                <div className="gc-note" role="alert" style={{ background: '#ff9b9b' }}>
+                <div className="gc-note" role="alert" style={{ background: '#ffe1e1' }}>
                   <b>We couldn't load your payment.</b> Nothing was sent. Check your connection and try again.
                   <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
                     <button type="button" className="gc-pill gc-pill--white gc-hit" onClick={() => { setLoadFailed(false); setLoadTry((n) => n + 1); }}>Try again</button>
@@ -774,85 +853,85 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
               I've sent it →
             </button>
           )}
-        </>
-      )}
-
-      {!activeFailure && currentStep === 3 && (
-        <div className="gc-card" style={{ textAlign: 'center' }}>
-          <div className="w-10 h-10 rounded-full border-4 border-[#7b39fc] border-t-transparent animate-spin mx-auto mb-3" />
-          <h3 className="gc-big" style={{ fontSize: 22 }}>Paying to your bank</h3>
-          <p className="gc-sm" style={{ margin: '6px 0 4px' }}>{payoutStageText(localOrder.status)}</p>
-          <p className="gc-sm" style={{ margin: '0 0 10px', opacity: 0.85 }}>
-            Usually a few minutes. Sometimes up to 20.
-            {waitedMinutes !== null && waitedMinutes >= 1 ? ` Waiting ${waitedMinutes} min so far.` : ''}
-          </p>
-          {emailPrompt}
-          <div className="gc-cost" style={{ textAlign: 'left', marginBottom: 12 }}>
-            <div className="gc-row"><span>Destination Bank:</span><span>{bankName}</span></div>
-            <div className="gc-row"><span>Account Number:</span><span className="font-mono">{accountNumber}</span></div>
-            <div className="gc-row"><span>Beneficiary:</span><span>{accountHolderName}</span></div>
-          </div>
-          <div className="gc-sm" style={{ textAlign: 'center', margin: '0 0 8px', opacity: 0.8 }}>This page updates by itself. You only need to refresh if it seems stuck.</div>
-          <button type="button" onClick={() => void checkNow()} disabled={refreshing} className="gc-btn gc-btn--white gc-hit" style={{ gap: 8 }}>
-            <RefreshIcon /> {refreshing ? 'Checking…' : 'Refresh status'}
-          </button>
-          {checkFailed ? (
-            <div className="gc-sm" role="status" style={{ textAlign: 'center', marginTop: 8, color: '#b00020' }}>We couldn't check just now. Please try again in a moment.</div>
-          ) : checkedAt ? (
-            <div className="gc-sm" role="status" style={{ textAlign: 'center', marginTop: 8, opacity: 0.8 }}>Checked just now. Still waiting for your bank.</div>
-          ) : null}
         </div>
       )}
 
       {!activeFailure && currentStep === 4 && (
-        <>
-          <div className="gc-hero" style={{ height: 120, margin: 0, borderRadius: 18, border: '2.5px solid #111' }}>
-            <div className="absolute left-1/2 top-0 w-[138px] -translate-x-1/2">
-              <i className="gc-c1" style={{ width: 44, height: 44, left: 38, top: 24 }} />
-              <i className="gc-c1" style={{ width: 30, height: 30, left: 98, top: 62 }} />
-              <i className="gc-c1" style={{ width: 22, height: 22, left: 4, top: 66 }} />
-            </div>
+        <div className="gc-card gc-trk__paid">
+          <span className="gc-trk__ok" aria-hidden="true">
+            <svg width="38" height="38" viewBox="0 0 24 24"><path fill="currentColor" d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22ZM17.4571 9.45711L11 15.9142L6.79289 11.7071L8.20711 10.2929L11 13.0858L16.0429 8.04289L17.4571 9.45711Z" /></svg>
+          </span>
+          <span className="gc-trk__paidlab">{t?.nairaDelivered || 'Your naira has been sent to your bank'}</span>
+          <span className="gc-trk__paidamt gc-big--success">{nairaText ?? '—'}</span>
+          {(bankLine || when) && <span className="gc-trk__sub">{[bankLine, when ? `${when.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(',', '')}, ${clock}` : ''].filter(Boolean).join(' · ')}</span>}
+          <span className="gc-trk__tag gc-trk__tag--paid">Paid</span>
+          <div className="gc-trk__acts">
+            <button type="button" onClick={() => void handleShare()} className="gc-trk__act">
+              <span className="gc-trk__acticon"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13 14H11C7.54202 14 4.53953 15.9502 3.03239 18.8107C3.01093 18.5433 3 18.2729 3 18C3 12.4772 7.47715 8 13 8V2.5L23.5 11L13 19.5V14ZM11 12H15V15.3078L20.3214 11L15 6.69224V10H13C10.5795 10 8.41011 11.0749 6.94312 12.7735C8.20873 12.2714 9.58041 12 11 12Z" /></svg></span>
+              <span role="status">{shared ? 'Receipt copied' : 'Share receipt'}</span>
+            </button>
+            <a href={explorerUrl} target="_blank" rel="noopener noreferrer" className="gc-trk__act">
+              <span className="gc-trk__acticon"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1L20.2169 2.82598C20.6745 2.92766 21 3.33347 21 3.80217V13.7889C21 15.795 19.9974 17.6684 18.3282 18.7812L12 23L5.6718 18.7812C4.00261 17.6684 3 15.795 3 13.7889V3.80217C3 3.33347 3.32553 2.92766 3.78307 2.82598L12 1ZM12 3.04879L5 4.60434V13.7889C5 15.1263 5.6684 16.3752 6.7812 17.1171L12 20.5963L17.2188 17.1171C18.3316 16.3752 19 15.1263 19 13.7889V4.60434L12 3.04879ZM16.4524 8.22183L17.8666 9.63604L11.5026 16L7.25999 11.7574L8.67421 10.3431L11.5019 13.1709L16.4524 8.22183Z" /></svg></span>
+              See proof
+            </a>
+            <button type="button" onClick={() => setSupportOpen(true)} className="gc-trk__act">
+              <span className="gc-trk__acticon"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.29117 20.8242L2 22L3.17581 16.7088C2.42544 15.3056 2 13.7025 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C10.2975 22 8.6944 21.5746 7.29117 20.8242ZM7.58075 18.711L8.23428 19.0605C9.38248 19.6745 10.6655 20 12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 13.3345 4.32549 14.6175 4.93949 15.7657L5.28896 16.4192L4.63416 19.3658L7.58075 18.711Z" /></svg></span>
+              Get help
+            </button>
           </div>
-          <div className="gc-card" style={{ textAlign: 'center', marginTop: -6 }}>
-            <div className="gc-ok">✓</div>
-            <div className="gc-big gc-big--success">{t?.nairaDelivered || 'Naira Delivered!'}</div>
-            <div className="gc-sm">{t?.paidToYourBank || 'paid to your bank'}</div>
+          <div className="gc-trk__end">
+            <button type="button" onClick={onDone} className="gc-btn gc-hit">{t?.doneButton || 'Done'}</button>
+            {onAgain && <button type="button" onClick={onAgain} className="gc-btn gc-btn--white gc-hit">Cash out again</button>}
           </div>
-          <div className="gc-card gc-cost">
-            <div className="gc-row">
-              <span>Bank Reference:</span>
-              <span className="font-mono">{bankReference || 'PAY-NGN-' + txHash.slice(2, 8).toUpperCase()}</span>
-            </div>
-            <div className="gc-row"><span>Transaction receipt</span>
-              <a href={explorerUrl} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>View on Explorer ↗</a>
-            </div>
-          </div>
-          <button type="button" onClick={onDone} className="gc-btn gc-hit">
-            {t?.doneButton || 'Done'}
-          </button>
-        </>
+        </div>
       )}
-
-      {/* DETAILS CARD */}
-      <div className="gc-card gc-cost">
-        <div className="gc-lab" style={{ marginBottom: 2 }}>Details</div>
-        <div className="gc-row">
-          <span>Transaction:</span>
-          <span className="font-mono truncate" style={{ maxWidth: 200, fontSize: 12 }}>{txHash}</span>
-        </div>
-        <div className="gc-row">
-          <span>Explorer Link:</span>
-          <a href={explorerUrl} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>
-            View on Celo Explorer ↗
-          </a>
-        </div>
-        {/^[0-9a-f-]{36}$/i.test(orderId) && (
-          <div className="gc-row">
-            <span>Order ID:</span>
-            <span className="font-mono select-all" style={{ fontSize: 12 }}>{orderId}</span>
-          </div>
-        )}
+      {onCancel && currentStep < 3 && (
+        <button onClick={onCancel} className="gc-btn gc-btn--white gc-hit">
+          Cancel and start new cash out
+        </button>
+      )}
       </div>
+
+      <aside className="gc-trk__side">
+        {/* DETAILS CARD */}
+        <div className="gc-card gc-cost gc-trk__details">
+          <div className="gc-trk__h">{currentStep === 4 ? 'Receipt' : 'Details'}</div>
+          {currentStep === 4 ? (
+            <>
+              {amountGSwapped > 0 && (
+                <>
+                  <div className="gc-row"><span>You sent</span><span>{amountGSwapped.toLocaleString()} G$</span></div>
+                  <div className="gc-row"><span>GoodDollar contribution (10%)</span><span>{Math.floor(amountGSwapped * 0.1).toLocaleString('en-US')} G$</span></div>
+                </>
+              )}
+              {GOODCASH_FEE_PERCENT > 0 && nairaEstimate !== null && (
+                <div className="gc-row"><span>GoodCash fee ({GOODCASH_FEE_PERCENT}%)</span><span>₦{Math.max(1, Math.round((nairaEstimate * GOODCASH_FEE_PERCENT) / 100)).toLocaleString('en-US')}</span></div>
+              )}
+              <div className="gc-row"><span>Amount sent</span><span>{nairaText ?? '—'}</span></div>
+              {bankLine && <div className="gc-row"><span>Paid to</span><span>{bankLine}</span></div>}
+              {bankReference ? (
+                <div className="gc-row"><span>Bank reference</span><span className="font-mono">{bankReference}</span></div>
+              ) : /^[0-9a-f-]{36}$/i.test(orderId) ? (
+                <div className="gc-row"><span>Order reference</span><span className="font-mono select-all" title={orderId}>{orderId.slice(0, 8)}…{orderId.slice(-4)}</span></div>
+              ) : null}
+            </>
+          ) : (
+            <>
+              {when && <div className="gc-row"><span>Date</span><span>{when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}, {clock}</span></div>}
+              {amountGSwapped > 0 && <div className="gc-row"><span>You gave</span><span>{amountGSwapped.toLocaleString()} G$</span></div>}
+              <div className="gc-row"><span>You receive</span><span>{nairaText ?? '—'}</span></div>
+              {txHash && <div className="gc-row"><span>Transaction</span><a href={explorerUrl} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>View on explorer</a></div>}
+              {currentStep < 3 && /^[0-9a-f-]{36}$/i.test(orderId) && (
+                <div className="gc-row"><span>Order ID</span><span className="font-mono truncate select-all gc-trk__id" title={orderId}>{orderId}</span></div>
+              )}
+              {orderNairaEstimate === null && (
+                <div className="gc-sm" style={{ marginTop: 8, color: '#5c5670' }}>Final amount is set when the payout completes</div>
+              )}
+            </>
+          )}
+        </div>
+        {currentStep === 3 && !activeFailure && emailPrompt}
+      </aside>
 
       {supportOpen && (
         <SupportModal
@@ -867,12 +946,6 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
             naira: nairaEstimate !== null ? `₦${Math.round(nairaEstimate).toLocaleString()}` : undefined,
           }}
         />
-      )}
-
-      {onCancel && currentStep < 3 && (
-        <button onClick={onCancel} className="gc-btn gc-btn--white gc-hit">
-          Cancel and start new cash out
-        </button>
       )}
     </div>
   );

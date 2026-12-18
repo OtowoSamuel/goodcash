@@ -1,0 +1,143 @@
+<title>One button system for GoodCash</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
+<style>
+/* Board: audit of every reachable button (90 buttons, 13 screens, phone 360px and laptop 1440px, measured on the dev build 16 Dec 2026) and the fixes. Tokens from apps/web/src/styles.css (.gc). */
+:root { --page:#f5f4fd; --ink:#1c1434; --muted:#5c5670; --pu:#7145d2; --pu-text:#5b39a9; --lav:#ebe8fe; --line:#ebe8fe; --line-strong:#d8d1fd; --board:#e9e6fb; --frame:#1c1434; --red:#c0262d; --font:Manrope, system-ui, sans-serif; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --board:#1b1730; --frame:#000; color-scheme:dark } }
+:root[data-theme="dark"] { --board:#1b1730; --frame:#000; color-scheme:dark }
+* { box-sizing:border-box }
+body { margin:0; background:var(--board); font-family:var(--font); color:var(--ink); padding-left:max(16px, env(safe-area-inset-left,0px)); padding-right:max(16px, env(safe-area-inset-right,0px)); padding-block:28px 48px; }
+.wrap { max-width:1200px; margin:0 auto; display:flex; flex-direction:column; gap:22px; }
+.panel { background:#fff; border-radius:20px; padding:18px 22px; max-width:900px; line-height:1.5; }
+.panel h1 { margin:0 0 6px; font-size:24px; font-weight:800; }
+.panel p { margin:0; color:var(--muted); }
+h2 { margin:10px 0 0; font-size:20px; font-weight:800; }
+table { border-collapse:collapse; width:100%; font-size:14px; margin-top:10px; }
+th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { font-size:12.5px; color:var(--muted); font-weight:700; }
+td b { font-weight:800; }
+.bad { color:var(--red); font-weight:700; }
+.row { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; }
+.col { display:flex; flex-direction:column; gap:10px; width:440px; max-width:100%; }
+.col.ph { width:330px; }
+.tag { align-self:flex-start; font-size:12px; font-weight:800; padding:5px 12px; border-radius:999px; background:#fff; color:var(--pu-text); }
+.tag--new { background:var(--pu); color:#fff; }
+.modal { background:#fff; border-radius:24px; padding:20px 22px; display:flex; flex-direction:column; gap:12px; box-shadow:0 20px 50px rgba(52,28,120,.18); }
+.mhead { display:flex; justify-content:space-between; align-items:center; }
+.mhead b { font-size:19px; font-weight:800; }
+.x { width:34px; height:34px; border-radius:50%; background:#f1effd; display:grid; place-items:center; font-size:14px; }
+.note { background:var(--page); border-radius:14px; padding:12px 14px; font-size:14px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.lab { font-size:13px; font-weight:700; }
+.link { background:var(--page); border-radius:14px; padding:12px 14px; font:13px ui-monospace, Menlo, monospace; word-break:break-all; }
+.linkrow { background:var(--page); border-radius:14px; padding:8px 8px 8px 14px; display:flex; align-items:center; gap:10px; }
+.linkrow span { flex:1; min-width:0; font:13px ui-monospace, Menlo, monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.foot { border-top:1px solid var(--line); margin:4px -22px 0; padding:14px 22px 0; display:flex; flex-direction:column; gap:10px; }
+.btn { display:flex; align-items:center; justify-content:center; gap:8px; border-radius:999px; font-weight:700; padding:0 20px; white-space:nowrap; }
+.pri { background:var(--pu); color:#fff; }
+.sec { background:#fff; color:var(--ink); border:1px solid var(--line-strong); }
+.soft { background:var(--lav); color:var(--pu-text); font-weight:800; }
+.h40 { height:40px; font-size:14px; padding:0 16px; } .h42 { height:42px; font-size:16px; } .h46 { height:46px; font-size:16px; } .h48 { height:48px; font-size:15px; } .h52 { height:52px; font-size:16px; } .h58 { height:58px; font-size:17px; } .h44 { height:44px; font-size:15px; }
+.dim { opacity:.55; }
+.phone { background:var(--frame); border-radius:34px; padding:10px; }
+.screen { background:var(--page); border-radius:26px; padding:14px 14px 16px; display:flex; flex-direction:column; gap:10px; }
+.keys { display:grid; grid-template-columns:repeat(3,1fr); }
+.keys span { display:grid; place-items:center; font-size:22px; font-weight:800; }
+.k44 span { height:44px; } .k56 span { height:56px; }
+.amt { background:#fff; border-radius:20px; padding:14px; border:1.5px solid var(--pu); }
+.amt small { color:var(--muted); font-size:13px; font-weight:600; } .amt b { display:block; font-size:34px; font-weight:800; }
+.mark { outline:2px dashed var(--red); outline-offset:3px; }
+.cap { font-size:13px; color:var(--muted); line-height:1.45; }
+</style>
+<div class="wrap">
+  <div class="panel">
+    <h1>One button system for GoodCash</h1>
+    <p>I measured every button I could reach: 90 buttons on 13 screens, on a 360px phone and a 1440px laptop. Tapping is fine everywhere (small chips and icons get a 44px touch area). The real problem is that main buttons come in six heights (42, 44, 46, 48, 52, 58px), so screens feel uneven. Below: one rule, and the screens it fixes.</p>
+  </div>
+
+  <div class="panel">
+    <b>The rule</b>
+    <table>
+      <tr><th>Kind</th><th>Phone</th><th>Laptop</th><th>Use</th></tr>
+      <tr><td><b>Main button</b> (purple)</td><td>52px, 16px text</td><td>48px, 15px text</td><td>The one thing to do next. One per screen or pop-up.</td></tr>
+      <tr><td><b>Second button</b> (white, thin border)</td><td>Same as main</td><td>Same as main</td><td>Back, Cancel, Disconnect, Copy link. Always under the main one.</td></tr>
+      <tr><td><b>Small button</b> (lavender)</td><td>40px, 14px text</td><td>36px, 14px text</td><td>An action inside a card or a row: Vote, Copy, Paste, Max.</td></tr>
+      <tr><td><b>Chips and icons</b></td><td colspan="2">Look small, 44px touch area (already so)</td><td>Filters, 25% / Max, close, eye, help.</td></tr>
+    </table>
+    <p style="margin-top:10px">Every button: at least 20px space left and right (16px for small ones), one line, 1 to 3 words. Buttons in a footer fill its width.</p>
+  </div>
+
+  <h2>1. Invite friends (laptop pop-up)</h2>
+  <div class="row">
+    <div class="col">
+      <span class="tag">Now: three sizes in one pop-up</span>
+      <div class="modal">
+        <div class="mhead"><b>Invite friends</b><span class="x">✕</span></div>
+        <div class="note"><span><b>Vote for GoodCash.</b> It's free.</span><span class="btn pri h52 mark">Vote</span></div>
+        <span class="lab">Your link</span>
+        <div class="link">https://goodcash.xyz/?ref=0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef</div>
+        <span class="btn sec h42 mark">Copy link</span>
+        <div class="foot"><span class="btn pri h46 mark">Share my link</span></div>
+      </div>
+      <p class="cap"><span class="bad">52px, 42px and 46px</span> in one pop-up. A big purple Vote competes with Share, the real main action. Copy link floats away from the link it copies.</p>
+    </div>
+    <div class="col">
+      <span class="tag tag--new">New</span>
+      <div class="modal">
+        <div class="mhead"><b>Invite friends</b><span class="x">✕</span></div>
+        <div class="note"><span><b>Vote for GoodCash.</b> It's free.</span><span class="btn soft h40">Vote</span></div>
+        <span class="lab">Your link</span>
+        <div class="linkrow"><span>goodcash.xyz/?ref=0xdead…beef</span><span class="btn soft h40">Copy</span></div>
+        <div class="foot"><span class="btn pri h48">Share my link</span></div>
+      </div>
+      <p class="cap">One main button (Share). Vote and Copy become small lavender buttons inside their rows, like Copy in "Your wallet". The link sits on one line next to its Copy button.</p>
+    </div>
+  </div>
+
+  <h2>2. Cash out (phone)</h2>
+  <div class="row">
+    <div class="col ph">
+      <span class="tag">Now</span>
+      <div class="phone"><div class="screen">
+        <div class="amt"><small>You give</small><b>0</b></div>
+        <div class="keys k44 mark"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>.</span><span>0</span><span>⌫</span></div>
+        <span class="btn pri h58 dim mark">Review</span>
+      </div></div>
+      <p class="cap">Keys are only <span class="bad">44px</span> tall with lots of empty space below them, so it is easy to hit the wrong number. Review is <span class="bad">58px and 17px</span>, bigger than every other button.</p>
+    </div>
+    <div class="col ph">
+      <span class="tag tag--new">New</span>
+      <div class="phone"><div class="screen">
+        <div class="amt"><small>You give</small><b>0</b></div>
+        <div class="keys k56"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>.</span><span>0</span><span>⌫</span></div>
+        <span class="btn pri h52 dim">Review</span>
+      </div></div>
+      <p class="cap">Keys 56px tall, like Cash App and OPay number pads (they fit: the screen had the room). Review is the standard 52px.</p>
+    </div>
+  </div>
+
+  <h2>3. Cash out (laptop)</h2>
+  <div class="row">
+    <div class="col">
+      <span class="tag">Now</span>
+      <div class="modal" style="box-shadow:none">
+        <div class="row" style="gap:10px"><span class="btn sec h48" style="flex:1;justify-content:space-between;font-weight:600">Choose your bank <span>⌄</span></span><span class="btn sec h48" style="flex:1;justify-content:flex-start;font-weight:500;color:var(--muted)">10-digit account number</span></div>
+        <span class="btn pri h44 dim mark">Review</span>
+      </div>
+      <p class="cap">Review is <span class="bad">44px</span>, shorter than the 48px fields right above it.</p>
+    </div>
+    <div class="col">
+      <span class="tag tag--new">New</span>
+      <div class="modal" style="box-shadow:none">
+        <div class="row" style="gap:10px"><span class="btn sec h48" style="flex:1;justify-content:space-between;font-weight:600">Choose your bank <span>⌄</span></span><span class="btn sec h48" style="flex:1;justify-content:flex-start;font-weight:500;color:var(--muted)">10-digit account number</span></div>
+        <span class="btn pri h48 dim">Review</span>
+      </div>
+      <p class="cap">48px, the same as the fields. Lines up.</p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <b>Already fine, no change</b>
+    <p>Button order (main on top, Back or Cancel under it) is the same in every pop-up. Chips (All, Paid, 25%, Max) and icon buttons (close, eye, help) look small but each has a 44px touch area. The menu rows under More are 47px and easy to tap. Also in this update: Check and send's Send and Back fill the footer width instead of sitting on the left (already built, waiting for deploy).</p>
+  </div>
+</div>

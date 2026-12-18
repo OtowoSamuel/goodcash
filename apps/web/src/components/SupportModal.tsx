@@ -100,10 +100,10 @@ export const SupportModal: React.FC<SupportModalProps> = ({ context, defaultTopi
       z={70}
       footer={
         <>
-          <button type="button" onClick={send} disabled={busy} className={`gc-btn gc-hit ${busy ? 'gc-btn--dis' : ''}`} style={{ height: 46, width: 'auto', flex: '1 1 0', minWidth: 0 }}>
+          <button type="button" onClick={send} disabled={busy} className={`gc-btn gc-hit ${busy ? 'gc-btn--dis' : ''}`} style={{ width: 'auto', flex: '1 1 0', minWidth: 0 }}>
             {busy ? 'Sending…' : 'Send message'}
           </button>
-          <button type="button" onClick={onClose} className="gc-btn gc-btn--white gc-hit" style={{ height: 46, width: 'auto', flex: '1 1 0', minWidth: 0 }}>
+          <button type="button" onClick={onClose} className="gc-btn gc-btn--white gc-hit" style={{ width: 'auto', flex: '1 1 0', minWidth: 0 }}>
             Cancel
           </button>
         </>
@@ -137,7 +137,7 @@ export const SupportModal: React.FC<SupportModalProps> = ({ context, defaultTopi
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="w-full rounded-xl border-[2.5px] border-[#111] bg-white px-4 py-3 text-base font-bold text-[#111] outline-none"
+              className="w-full rounded-xl border border-[#e1ddfe] bg-white px-4 py-3 text-base font-bold text-[#1c1434] outline-none"
             />
           </div>
 
@@ -150,7 +150,7 @@ export const SupportModal: React.FC<SupportModalProps> = ({ context, defaultTopi
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder="For example: I confirmed the payment an hour ago and my bank hasn't received anything."
-              className="w-full rounded-xl border-[2.5px] border-[#111] bg-white px-4 py-3 text-base font-semibold text-[#111] outline-none"
+              className="w-full rounded-xl border border-[#e1ddfe] bg-white px-4 py-3 text-base font-semibold text-[#1c1434] outline-none"
               style={{ resize: 'vertical', minHeight: 96 }}
             />
           </div>
@@ -164,15 +164,15 @@ export const SupportModal: React.FC<SupportModalProps> = ({ context, defaultTopi
                 <div className="gc-row" key={k}><span>{k}</span><span className="font-mono" style={{ fontSize: 12 }}>{v}</span></div>
               ))}
               <p className="gc-sm" style={{ margin: '6px 0 0', fontSize: 11, color: '#444' }}>
-                Your bank details are never sent. These details let us find your cash out and check it on the blockchain.
+                We never send your bank details. This helps us find your cash out.
               </p>
             </div>
           </details>
 
-          {problem && <div className="gc-note" role="alert" style={{ background: '#ff9b9b' }}>{problem}</div>}
+          {problem && <div className="gc-note" role="alert" style={{ background: '#ffe1e1' }}>{problem}</div>}
           {unreachable && (
             <div className="gc-sm" role="status" style={{ textAlign: 'center' }}>
-              We couldn't reach support just now. Your message wasn't lost: tap Send again in a minute.
+              Couldn't reach support. Your message is kept. Tap Send again in a minute.
             </div>
           )}
     </Modal>

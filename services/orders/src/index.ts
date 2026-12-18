@@ -9,18 +9,31 @@
  *   POST /webhooks/paycrest    Receive and verify Paycrest status webhooks
  */
 
-import { checkRelayQuote } from '@goodcash/core';
+import { recordSend, listSends, type SentDeps } from './sentHistory';
+import { giveSendFee, sendFeeStatus, type SendFeeEnv } from './sendFee';
+import { priceLooksWrong, readRelayWatch, watchRelay } from './relayWatch';
+import { getDepositAddress, readDepositState, type DepositState } from './depositAddress';
+import { onrampMaxNaira, readOnrampWatch, watchOnrampPrice } from './onrampWatch';
+import { activeCampaigns, recordCampaignTap } from './campaigns';
+import { explorerUrl } from './explorer';
+import { watchPayoutPrice, payoutHealth } from './payoutWatch';
 import { handleStats } from './stats';
+import { giveCashOutFee, cashOutFeeStatus, type CashOutFeeEnv } from './cashOutFee';
+import { bonusFor, payFirstCashOutBonus, type BonusEnv } from './bonus';
+import { handleTelegramWebhook, runTelegramSchedule, WEBHOOK_PATH as TELEGRAM_WEBHOOK_PATH } from './telegram';
 import { countTopUpSafely } from './topupStats';
 import { handleVerified, verifiedGate } from './verified';
+import { handleReferralStats } from './referralStats';
 import { z } from 'zod';
 import { handleV1, isV1Path, partnerOrderUpdated, runPartnerSchedule, type V1Deps } from './v1';
 import { processLiveApprovals } from './v1/liveKeys';
 import { clearWorkIfIdle, markWork, shouldList } from './v1/work';
 import { claimLock } from './lock';
-import { inviterFrom, isWallet, qualifyReferralSafely, referralSummary } from './referral';
+import { askClaimGas } from './claimGas';
+import { checkWaitingFriends, inviterFrom, isWallet, joinReferral, liveChain, payRewards, referralSummary, rpcFor, type ReferralEnv } from './referral';
+import { recordClaim, type ClaimRecordEnv } from './claimRecord';
 import { parseRegisterBody, registerWithFlowState } from './vote';
-import { giveVoteFee, tankStatus, type TankEnv } from './voteTank';
+import { giveVoteFee, tankStatusInfo, tankStatus, type TankEnv } from './voteTank';
 
 // The lock service (a Durable Object class) must be exported from the worker's entry file
 export { KeyLock } from './lock';
@@ -50,8 +63,19 @@ export interface Env {
   RATE_LIMITER_READ?: { limit: (opts: { key: string }) => Promise<{ success: boolean }> };   // looser, for status polling
   RATE_LIMITER_STRICT?: { limit: (opts: { key: string }) => Promise<{ success: boolean }> }; // tight, for email-sending endpoints
   RATE_LIMITER?: { limit: (opts: { key: string }) => Promise<{ success: boolean }> }; // Cloudflare rate-limit binding (no storage writes)
+  CASHOUT_FEE_ENABLED?: string;   // Cash Out Week: "true" lets verified people ask for the cash out network fee (cashOutFee.ts)
+  CASHOUT_FEE_UNTIL?: string;
+  BONUS_ENABLED?: string;         // Cash Out Week: "true" pays the first cash out bonus (bonus.ts)
+  BONUS_G?: string;
+  BONUS_START?: string;
+  BONUS_END?: string;
+  BONUS_MAX?: string;
+  TELEGRAM_BOT_TOKEN?: string;    // GoodCash Support bot token (secret). See telegram.ts
+  TELEGRAM_BOT_ENABLED?: string;  // "true" turns the Telegram bot on
+  TELEGRAM_OWNER_ID?: string;     // The founder's Telegram id: only they get the private count
   RESEND_FROM?: string;           // Sender for customer emails, e.g. "GoodCash <hello@goodcash.xyz>" (needs a verified domain)
   BLOCKSCOUT_URL?: string;        // Indexer used to find a wallet's swaps (default celo.blockscout.com)
+  BLOCKSCOUT_API_KEY?: string;    // Secret: free key from dev.blockscout.com, so Cloudflare's shared addresses are not limited
   VERIFY_SWAP_ONCHAIN?: string;   // "false" disables swap-proof checks (tests/local only)
   RATE_LIMIT_MAX?: string;        // Requests per window per IP
   RATE_LIMIT_WINDOW_SECONDS?: string;
@@ -68,6 +92,10 @@ export interface Env {
   VOTE_TANK_CELO?: string;        // Top-up size in CELO (default 0.1)
   VOTE_TANK_DAILY_CAP?: string;   // Top-ups per day (default 30)
   VOTE_TANK_RESERVE_CELO?: string; // The tank never goes below this (default 0.3)
+  CLAIM_GAS_ENABLED?: string; // "false" stops asking GoodDollar's faucet for claim fees (src/claimGas.ts)
+  REFERRAL_PAY_ENABLED?: string; // "true": referral rewards are paid automatically (src/referral.ts)
+  REFERRAL_KEY?: string; // Secret: the referral wallet's private key
+  REFERRAL_DAILY_G?: string; // Most G$ of referral rewards paid per day (default 100,000)
   RATE_LIMITER_PARTNER?: { limit: (opts: { key: string }) => Promise<{ success: boolean }> }; // per partner, all requests
 }
 
@@ -82,7 +110,8 @@ const DEFAULT_ALLOWED_ORIGINS = [
 
 // Celo mainnet contracts used for swap-proof verification.
 const CELO_USDT = '0x48065fbbE25f71c9282ddf5e1cD6D6a887483d5e'.toLowerCase();
-const DEFAULT_ROUTER_ADDRESS = '0xa4338586d4b2f0e1641c54b8cf0d53cd06b5c407'.toLowerCase();
+/** The retired original router. Read only to show people their own past cash outs (the last was 8 Nov 2026). Never used for new ones. */
+const RETIRED_ROUTER_V1 = '0xa4338586d4b2f0e1641c54b8cf0d53cd06b5c407';
 const CASH_OUT_TOPIC = '0xfd08ba0cf09cbb75e5d99933b03678a9b307c9a4839063749004850da25931dc';
 /** keccak256("CashOutPaid(address,address,uint256,uint256,uint256,uint256,uint8,bytes32)"): the one-tap router's event */
 const CASH_OUT_PAID_TOPIC = '0xf76a7b57d20e27c73ccada71d551173e9a82e46372f8dedf840cb08ad5ea60d7';
@@ -475,7 +504,9 @@ async function verifySwapOnChain(
   if (!receipt) return err('Swap transaction not found', 400);
   if (receipt.status !== '0x1') return err('Swap transaction did not succeed', 400);
 
-  const router = (env.ROUTER_ADDRESS || DEFAULT_ROUTER_ADDRESS).toLowerCase();
+  // The three-step flow is retired: with no router set, no new order is made from it
+  const router = env.ROUTER_ADDRESS?.toLowerCase();
+  if (!router) return err('This way of cashing out has stopped. Please cash out in the GoodCash app.', 410);
   const log = receipt.logs?.find(
     (entry) =>
       entry.address?.toLowerCase() === router &&
@@ -533,20 +564,20 @@ function statusMovesBackwards(current: string | undefined, next: string): boolea
 /** The "your naira is sent" email, in GoodCash's look. Inline styles only, because email apps ignore the rest. */
 function paidEmailHtml(orderId: string, naira: string | null): string {
   const ref = orderId.slice(0, 8);
-  return `<!doctype html><html><body style="margin:0;padding:0;background:#cdb8ff;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#cdb8ff;padding:28px 12px;">
+  return `<!doctype html><html><body style="margin:0;padding:0;background:#f5f4fd;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f4fd;padding:28px 12px;">
 <tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;">
-<tr><td style="padding:0 4px 14px;font-family:Arial,Helvetica,sans-serif;font-size:24px;font-weight:900;color:#111;letter-spacing:-0.5px;"><img src="https://goodcash.xyz/email-logo.png" width="44" height="44" alt="" style="vertical-align:middle;border:0;margin-right:10px;">GoodCash</td></tr>
-<tr><td style="background:#ffffff;border:3px solid #111;border-radius:22px;box-shadow:5px 5px 0 #111;padding:26px 22px;text-align:center;font-family:Arial,Helvetica,sans-serif;color:#111;">
-<div style="display:inline-block;width:54px;height:54px;line-height:54px;border-radius:50%;background:#8cf0c0;border:3px solid #111;font-size:28px;font-weight:900;">&#10003;</div>
-<div style="font-size:12px;font-weight:800;letter-spacing:1.5px;margin-top:14px;">CASH OUT COMPLETE</div>
-<div style="font-size:40px;font-weight:900;line-height:1.1;margin:8px 0 4px;">${naira ? naira : 'Your naira'}</div>
-<div style="font-size:16px;font-weight:700;">${naira ? 'has been sent to your bank' : 'has been sent to your bank'}</div>
-<div style="font-size:14px;line-height:1.5;margin:16px 0 20px;color:#333;">It can take a few minutes to show up in your account.</div>
-<a href="https://goodcash.xyz" style="display:inline-block;background:#7b39fc;color:#ffffff;text-decoration:none;font-weight:900;font-size:16px;padding:14px 26px;border:3px solid #111;border-radius:16px;box-shadow:3px 3px 0 #111;">Open GoodCash</a>
+<tr><td style="padding:0 4px 14px;font-family:Manrope,Arial,Helvetica,sans-serif;font-size:24px;font-weight:800;color:#1c1434;letter-spacing:-0.3px;">GoodCash</td></tr>
+<tr><td style="background:#ffffff;border:0;border-radius:22px;padding:28px 24px;text-align:center;font-family:Manrope,Arial,Helvetica,sans-serif;color:#1c1434;">
+<div style="display:inline-block;width:54px;height:54px;line-height:54px;border-radius:50%;background:#d9f9e8;color:#0b6b3f;font-size:28px;font-weight:800;">&#10003;</div>
+<div style="font-size:14px;font-weight:600;color:#5c5670;margin-top:14px;">Cash out complete</div>
+<div style="font-size:40px;font-weight:700;line-height:1.1;margin:8px 0 4px;">${naira ? naira : 'Your naira'}</div>
+<div style="font-size:16px;font-weight:600;">${naira ? 'has been sent to your bank' : 'has been sent to your bank'}</div>
+<div style="font-size:14px;line-height:1.5;margin:16px 0 22px;color:#5c5670;">It can take a few minutes to show up in your account.</div>
+<a href="https://goodcash.xyz" style="display:inline-block;background:#7145d2;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 28px;border:0;border-radius:999px;">Open GoodCash</a>
 </td></tr>
-<tr><td style="padding:16px 8px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#2b1d55;text-align:center;">
+<tr><td style="padding:16px 8px 0;font-family:Manrope,Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#5c5670;text-align:center;">
 Reference: ${ref}<br>Not there after an hour? Open GoodCash, go to History, tap your cash out and choose Contact support.
 </td></tr>
 </table></td></tr></table></body></html>`;
@@ -583,7 +614,7 @@ async function sendPaidEmailIfRequested(orderId: string, env: Env): Promise<void
       body: JSON.stringify({
         from: env.RESEND_FROM || 'GoodCash <onboarding@resend.dev>',
         to: [email],
-        subject: naira ? `Your ${naira} is on its way to your bank` : 'Your naira is on its way to your bank',
+        subject: naira ? `Your ${naira} has been sent to your bank` : 'Your naira has been sent to your bank',
         html: paidEmailHtml(orderId, naira),
         text: [
           'Good news: your GoodCash cash out is complete.',
@@ -684,7 +715,7 @@ interface ScanTarget {
 function scanTargets(env: Env): ScanTarget[] {
   const targets: ScanTarget[] = [
     {
-      router: (env.ROUTER_ADDRESS || DEFAULT_ROUTER_ADDRESS).toLowerCase(),
+      router: (env.ROUTER_ADDRESS || RETIRED_ROUTER_V1).toLowerCase(),
       topic0: CASH_OUT_TOPIC,
       deployBlock: ROUTER_DEPLOY_BLOCK,
       stateKey: (w) => `wscan:${w}`,
@@ -802,12 +833,11 @@ async function getWalletSwapRows(wallet: string, env: Env): Promise<SwapRow[]> {
   // Last resort: the public block explorer (tight limits, so only when the node failed)
   if (!rows) {
     try {
-      const router = (env.ROUTER_ADDRESS || DEFAULT_ROUTER_ADDRESS).toLowerCase();
-      const base = env.BLOCKSCOUT_URL || 'https://celo.blockscout.com';
+      const router = (env.ROUTER_ADDRESS || RETIRED_ROUTER_V1).toLowerCase();
       const topic1 = `0x${'0'.repeat(24)}${w.slice(2)}`;
       const res = await fetch(
-        `${base}/api?module=logs&action=getLogs&fromBlock=${ROUTER_DEPLOY_BLOCK}&toBlock=latest` +
-          `&address=${router}&topic0=${CASH_OUT_TOPIC}&topic1=${topic1}&topic0_1_opr=and`
+        explorerUrl(env, `/api?module=logs&action=getLogs&fromBlock=${ROUTER_DEPLOY_BLOCK}&toBlock=latest` +
+          `&address=${router}&topic0=${CASH_OUT_TOPIC}&topic1=${topic1}&topic0_1_opr=and`)
       );
       if (!res.ok) throw new Error(`indexer ${res.status}`);
       const payload = (await res.json()) as { result?: unknown };
@@ -1020,6 +1050,17 @@ async function handleSwapOrder(txHash: string, env: Env): Promise<Response> {
  * Every GoodCash swap this wallet has made, with the payout status of each, so the same wallet shows
  * the same History on any phone or laptop. Public swap data plus order status only: no bank details.
  */
+function sentDeps(env: Env): SentDeps {
+  return {
+    rpc: (method, params) => rpcCall(env, method, params),
+    store: {
+      get: (k) => env.ORDER_STORE.get(k),
+      put: (k, v, o) => env.ORDER_STORE.put(k, v, o),
+      list: (o) => env.ORDER_STORE.list(o) as Promise<{ keys: Array<{ name: string }>; list_complete?: boolean; cursor?: string }>,
+    },
+  };
+}
+
 async function handleWalletHistory(request: Request, env: Env): Promise<Response> {
   const limited = await checkRateLimit(request, env, 'history');
   if (limited) return limited;
@@ -1098,7 +1139,7 @@ async function handleWalletHistory(request: Request, env: Env): Promise<Response
       ...(naira ? { naira } : {}),
     });
   }
-  return json({ swaps: out, onramps: await listWalletOnramps(wallet, env), complete: (rows as { complete?: boolean }).complete !== false });
+  return json({ swaps: out, onramps: await listWalletOnramps(wallet, env), sends: await listSends(wallet, sentDeps(env)).catch(() => []), complete: (rows as { complete?: boolean }).complete !== false });
 }
 
 // ---------------------------------------------------------------------------
@@ -1229,6 +1270,10 @@ async function createPaycrestOrderRaw(
       const errText = await res.text();
       // Sanitise: do not forward raw Paycrest error which may contain internal details
       console.error(`[orders] Paycrest error ${res.status} (order amount ${input.amount}): ${safePartnerError(errText)}`);
+      // Low liquidity: the partner has no provider for this size right now. Never tell the customer to go bigger.
+      if (/no provider|liquidity/i.test(errText)) {
+        return { response: err("Our bank partner can't send this much right now. Nothing was sent. Please try a smaller amount, or try again later.", 400) };
+      }
       // A refusal of the order itself (not an outage) usually means it is too small for the partner: say so plainly
       if (res.status === 400 || res.status === 422) {
         return { response: err('The payout partner could not take an order this small. Please try a slightly larger amount.', 400) };
@@ -1471,7 +1516,6 @@ async function handleWebhook(request: Request, env: Env, waitUntil?: (p: Promise
   if (status === 'settled' && (await env.ORDER_STORE.get(`onramp:${id}`))) {
     await updateOnrampHistory(env, id, { stage: 'done' });
     await countTopUpSafely(env.ORDER_STORE, id, env.STATS_EXCLUDE_WALLETS);
-    await qualifyReferralSafely(env.ORDER_STORE, id);
     await maybeSendOnrampReady(id, env);
     return new Response('OK', { status: 200 });
   }
@@ -2004,10 +2048,30 @@ async function handleOnrampQuote(request: Request, env: Env): Promise<Response> 
   if (wallet && !/^0x[0-9a-fA-F]{40}$/.test(wallet)) return err('Invalid wallet address', 400);
 
   const unavailable = () => err('Adding G$ is not available right now. Please try again later.', 503);
+  const label = ONRAMP_ASSETS[asset].label;
+  const paused = () => err(`Adding ${label} with naira is paused right now. Please try again later. Nothing has been taken.`, 503);
+
+  // What the two partners can take right now (onrampWatch.ts, relayWatch.ts)
+  const [onrampWatch, relayWatch] = await Promise.all([readOnrampWatch(env.ORDER_STORE), readRelayWatch(env.ORDER_STORE)]);
+  const watch = relayWatch?.[asset] ?? null;
+  const maxNaira = onrampMaxNaira(onrampWatch);
+  /** The least naira the swap can take, at this naira rate (null when the swap has no floor) */
+  const swapFloor = (r: number) => (watch?.minUsd != null ? Math.ceil(((watch.minUsd + ONRAMP_FEE_RESERVE_USDT) * r) / 100) * 100 : null);
+  /** True when no amount fits both the naira partner's most and the swap's least */
+  const nothingFits = (r: number) => maxNaira !== null && (maxNaira < ONRAMP_MIN_NAIRA || (swapFloor(r) ?? 0) > maxNaira);
 
   // 1. What the partner charges for dollars on Base (naira per dollar)
   const rate = await fetchOnrampRate(naira, env);
-  if (rate === null) return unavailable();
+  if (rate === null) {
+    // No naira provider for this amount: say what does work, instead of a vague message
+    const r = onrampWatch?.rate ?? null;
+    if (onrampWatch?.health === 'down' || r === null || nothingFits(r)) return onrampWatch ? paused() : unavailable();
+    if (maxNaira !== null && naira > maxNaira) {
+      return json({ error: `For now, the most you can add is ₦${maxNaira.toLocaleString('en-US')}. Bigger amounts can't be added at the moment.`, maxNaira }, 400);
+    }
+    return unavailable();
+  }
+  if (nothingFits(rate)) return paused();
 
   // 2. Dollars that actually reach the customer's wallet after the partner fee
   const usdtDelivered = naira / rate - ONRAMP_FEE_RESERVE_USDT;
@@ -2023,7 +2087,7 @@ async function handleOnrampQuote(request: Request, env: Env): Promise<Response> 
   try {
     const res = await fetch('https://api.relay.link/quote/v2', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      headers: relayHeaders(env),
       body: JSON.stringify({
         user: from,
         recipient: from,
@@ -2046,6 +2110,17 @@ async function handleOnrampQuote(request: Request, env: Env): Promise<Response> 
   if (!out?.amount) return unavailable();
   const gOut = Number(BigInt(out.amount)) / 1e18;
   const minOut = relay.details?.currencyOut?.minimumAmount ? Number(BigInt(relay.details.currencyOut.minimumAmount)) / 1e18 : gOut * 0.99;
+  // Relay keeps quoting even when it cannot deliver (relayWatch.ts): refuse before the customer pays any naira
+  if (watch?.health === 'down') return paused();
+  const tooSmall = watch?.minUsd != null && usdtDelivered < watch.minUsd;
+  if (tooSmall || priceLooksWrong(gOut / usdtDelivered, watch?.refPerUsd ?? null)) {
+    if (watch?.minUsd != null && usdtDelivered < watch.minUsd) {
+      const least = Math.max(minNaira, Math.ceil(((watch.minUsd + ONRAMP_FEE_RESERVE_USDT) * rate) / 100) * 100);
+      return json({ error: `For now, the least you can add is ₦${least.toLocaleString('en-US')}. Smaller amounts can't be turned into ${label} at the moment.`, minNaira: least }, 400);
+    }
+    console.error(`[onramp] ${label} price looks wrong: ${Math.round(gOut / usdtDelivered)} per dollar, normal ${Math.round(watch?.refPerUsd ?? 0)}`);
+    return paused();
+  }
   const feeUsd = Number(relay.fees?.relayer?.amountUsd ?? 0) + Number(relay.fees?.gas?.amountUsd ?? 0) + Number(relay.fees?.app?.amountUsd ?? 0);
   return json({
     naira,
@@ -2125,8 +2200,27 @@ async function handleCreateOnrampOrder(request: Request, env: Env): Promise<Resp
 
   // The most this order's conversion may ever use: what the order is expected to deliver (see /relay/quote)
   const orderRate = await fetchOnrampRate(input.naira, env);
-  if (orderRate === null) return err('Adding G$ is not available right now. Please try again later.', 503);
+  if (orderRate === null) {
+    return (await readOnrampWatch(env.ORDER_STORE))?.health === 'down'
+      ? err('Adding G$ with naira is paused right now. Please try again later. Nothing has been taken.', 503)
+      : err('Adding G$ is not available right now. Please try again later.', 503);
+  }
   const maxUsdc = onrampMaxUsdc(input.naira, orderRate);
+  const asset = parseAsset(input.asset);
+
+  // No signature (depositAddress.ts): the dollars go to a one-time Relay address that can only deliver to this wallet
+  // Never to the wallet itself: that would leave dollars the customer could only move with the old signature
+  let deposit: { address: string; requestId: string };
+  try {
+    const d = await getDepositAddress(env, { wallet: input.wallet, asset, amountUsdc: maxUsdc });
+    const watched = (await readRelayWatch(env.ORDER_STORE).catch(() => null))?.[asset] ?? null;
+    const perUsd = Number(d.amountOut) / 1e18 / (Number(maxUsdc) / 1e6);
+    if (watched && priceLooksWrong(perUsd, watched.refPerUsd)) throw new Error(`price looks wrong: ${Math.round(perUsd)} per dollar`);
+    deposit = { address: d.address, requestId: d.requestId };
+  } catch (e) {
+    console.error('[onramp] no deposit address:', (e as Error)?.message);
+    return err('Adding G$ is not available right now. Please try again later. Nothing has been taken.', 503);
+  }
 
   const reference = generateRef('goodcash-in');
   const paycrestBody = {
@@ -2145,7 +2239,7 @@ async function handleCreateOnrampOrder(request: Request, env: Env): Promise<Resp
         },
       },
     },
-    destination: { type: 'crypto', currency: 'USDC', recipient: { address: input.wallet, network: 'base' } },
+    destination: { type: 'crypto', currency: 'USDC', recipient: { address: deposit.address, network: 'base' } },
     reference,
   };
 
@@ -2175,7 +2269,6 @@ async function handleCreateOnrampOrder(request: Request, env: Env): Promise<Resp
     console.error('[onramp] unexpected partner response shape');
     return err('We could not start this order. Please try again.', 502);
   }
-  const asset = parseAsset(input.asset);
   const createdAt = Date.now();
   await env.ORDER_STORE.put(
     `onramp:${order.id}`,
@@ -2185,10 +2278,14 @@ async function handleCreateOnrampOrder(request: Request, env: Env): Promise<Resp
       asset,
       createdAt,
       usdc: maxUsdc.toString(),
+      deposit: deposit.address,
+      depositRequest: deposit.requestId,
       ...(inviterFrom(input.ref) ? { ref: inviterFrom(input.ref) } : {}),
     }),
     { expirationTtl: 14 * 24 * 3600 }
   );
+  // The scheduled job finishes no-signature orders (History, "arrived" email) even when the app is closed
+  await env.ORDER_STORE.put(`onrampdirect:${order.id}`, '1', { expirationTtl: 4 * 24 * 3600 }).catch(() => undefined);
   // History is a convenience. The order already exists at the partner, so a storage hiccup here must never turn into
   // an error for the customer (they would think nothing was created and might pay twice).
   try {
@@ -2211,236 +2308,16 @@ async function handleCreateOnrampOrder(request: Request, env: Env): Promise<Resp
       amountToTransfer: pa.amountToTransfer,
       validUntil: pa.validUntil,
       maxUsdc: maxUsdc.toString(),
+      // The G$ arrives by itself: the app shows no "Get my G$" step
+      auto: true,
     },
     201
   );
 }
 
-// The swap service is reached through us, so its key (if any) stays secret and this is not an open relay:
-// only the one fixed swap (dollars on Base -> G$ on Celo, to the customer's own wallet) can be asked for.
+// The swap service's key (if any) stays on the server
 function relayHeaders(env: Env): Record<string, string> {
   return { 'Content-Type': 'application/json', Accept: 'application/json', ...(env.RELAY_API_KEY ? { 'x-api-key': env.RELAY_API_KEY } : {}) };
-}
-
-const RelayQuoteSchema = z.object({
-  wallet: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
-  amount: z.string().regex(/^\d{1,12}$/), // USDC, 6 decimals
-  asset: z.enum(['g', 'celo']).optional(),
-  /** The naira order being converted. Its own delivered dollars are the most that may be converted. */
-  orderId: z.string().regex(/^[0-9a-f-]{36}$/),
-});
-
-async function handleRelayQuote(request: Request, env: Env): Promise<Response> {
-  const limited = await checkRateLimit(request, env, 'relay');
-  if (limited) return limited;
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return err('Invalid JSON body');
-  }
-  const parsed = RelayQuoteSchema.safeParse(body);
-  if (!parsed.success || BigInt(parsed.data.amount) < 500_000n) return err('Some details were missing or not right. Please try again.');
-
-  // Only this order's own dollars may be converted: never the rest of the wallet, never another order's
-  const asset = parseAsset(parsed.data.asset);
-  const amount = BigInt(parsed.data.amount);
-  const cap = await onrampOrderCap(parsed.data.orderId, env).catch(() => null);
-  if (!cap) return err('We could not find this order. Please try again.', 404);
-  if (cap.wallet !== parsed.data.wallet.toLowerCase() || cap.asset !== asset) return err('Some details were missing or not right. Please try again.');
-  if (amount > cap.maxUsdc) {
-    console.error(`[relay] quote refused: ${amount} is more than the ${cap.maxUsdc} this order delivers`);
-    return err('Some details were missing or not right. Please try again.');
-  }
-  // One conversion per order: a second tap must not convert more of the wallet's dollars
-  const held = await conversionHeld(env, parsed.data.orderId);
-  if (held) return err(held, 409);
-
-  try {
-    const res = await fetch('https://api.relay.link/quote/v2', {
-      method: 'POST',
-      headers: relayHeaders(env),
-      body: JSON.stringify({
-        user: parsed.data.wallet,
-        recipient: parsed.data.wallet,
-        originChainId: 8453,
-        originCurrency: BASE_USDC,
-        destinationChainId: 42220,
-        destinationCurrency: ONRAMP_ASSETS[parseAsset(parsed.data.asset)].address,
-        tradeType: 'EXACT_INPUT',
-        amount: parsed.data.amount,
-        usePermit: true,
-      }),
-    });
-    if (!res.ok) {
-      console.error(`[relay] quote ${res.status}`);
-      return err('Could not get a price right now. Please try again.', 502);
-    }
-    const quote = (await res.json()) as Parameters<typeof checkRelayQuote>[0];
-    // Our own check of what the customer would be asked to sign, before it leaves the server
-    try {
-      checkRelayQuote(quote, { wallet: parsed.data.wallet, amount, asset });
-    } catch (e) {
-      console.error('[relay] quote refused:', (e as Error).message);
-      return err('Could not get a price right now. Please try again.', 502);
-    }
-    // Remember which order, wallet, asset and amount this price was for, so the signed answer can only be used for that
-    const quoted = (quote as { requestId?: string }).requestId;
-    if (typeof quoted !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(quoted)) {
-      console.error('[relay] quote had no usable request id');
-      return err('Could not get a price right now. Please try again.', 502);
-    }
-    const binding: QuoteBinding = { orderId: parsed.data.orderId, wallet: parsed.data.wallet.toLowerCase(), asset, amount: amount.toString(), at: Date.now() };
-    await env.ORDER_STORE.put(`onrampq:${quoted.toLowerCase()}`, JSON.stringify(binding), { expirationTtl: 3600 });
-    return json(quote);
-  } catch (e) {
-    console.error('[relay] quote failed:', e);
-    return err('Could not get a price right now. Please try again.', 503);
-  }
-}
-
-const RelayExecuteSchema = z.object({
-  signature: z.string().regex(/^0x[0-9a-fA-F]{130,}$/),
-  requestId: z.string().regex(/^0x[0-9a-fA-F]{64}$/),
-  kind: z.literal('eip3009'),
-  api: z.enum(['swap', 'bridge', 'user-swap']).optional(),
-  /** The order this signature is for. Required: it must be the order the price was quoted for. */
-  orderId: z.string().regex(/^[0-9a-f-]{36}$/),
-});
-
-/** What a price was quoted for. Stored at quote time, checked again when the signed answer comes back. */
-interface QuoteBinding {
-  orderId: string;
-  wallet: string;
-  asset: OnrampAsset;
-  amount: string;
-  at: number;
-}
-
-/** A conversion attempt on an order: reserved BEFORE the swap service is asked, kept if its answer is unclear. */
-interface ConversionMarker {
-  requestId: string;
-  at: number;
-}
-
-/** A signed permit stops working within 30 minutes (the guard enforces this); a little longer here for clock drift. */
-const PERMIT_VALID_MS = 35 * 60_000;
-const UNCLEAR_MESSAGE = 'We could not confirm whether this went through. Your money has not been lost. Please wait a few minutes and check History before trying again.';
-
-function parseConversionMarker(raw: string | null): ConversionMarker | null {
-  if (!raw) return null;
-  // The first version stored just the request id
-  if (/^0x[0-9a-fA-F]{64}$/.test(raw)) return { requestId: raw, at: 0 };
-  try {
-    const m = JSON.parse(raw) as Partial<ConversionMarker>;
-    return typeof m.requestId === 'string' && /^0x[0-9a-fA-F]{64}$/.test(m.requestId) ? { requestId: m.requestId, at: Number(m.at) || 0 } : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Whether this order already has a conversion that is done or may still be going through. Null means free to start one.
- * A previous attempt only stops counting when the swap service says it failed or was refunded, or when it never
- * showed up and the signed permit has run out (so it can no longer be used).
- */
-async function conversionHeld(env: Env, orderId: string, sameRequestId?: string): Promise<string | null> {
-  const marker = parseConversionMarker(await env.ORDER_STORE.get(`onrampconv:${orderId}`));
-  if (!marker) return null;
-  if (sameRequestId && marker.requestId.toLowerCase() === sameRequestId.toLowerCase()) return null;
-  let st = 'unknown';
-  try {
-    const sres = await fetch(`https://api.relay.link/intents/status/v3?requestId=${marker.requestId}`, { headers: relayHeaders(env) });
-    if (sres.ok) st = String(((await sres.json()) as { status?: string }).status ?? 'unknown');
-  } catch {
-    // no answer counts as not finished
-  }
-  if (st === 'failure' || st === 'refund') return null;
-  if (st === 'success') return 'This order was already converted. Nothing more was taken.';
-  if (st !== 'pending' && Date.now() - marker.at > PERMIT_VALID_MS) return null;
-  return UNCLEAR_MESSAGE;
-}
-
-async function handleRelayExecute(request: Request, env: Env): Promise<Response> {
-  const limited = await checkRateLimit(request, env, 'relay');
-  if (limited) return limited;
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return err('Invalid JSON body');
-  }
-  const parsed = RelayExecuteSchema.safeParse(body);
-  if (!parsed.success) return err('Some details were missing or not right. Please try again.');
-  const { signature, orderId, ...rest } = parsed.data;
-
-  // The signed answer must be for a price WE quoted, for this very order
-  const rawBinding = await env.ORDER_STORE.get(`onrampq:${rest.requestId.toLowerCase()}`);
-  let binding: QuoteBinding | null = null;
-  try {
-    binding = rawBinding ? (JSON.parse(rawBinding) as QuoteBinding) : null;
-  } catch {
-    binding = null;
-  }
-  if (!binding || binding.orderId !== orderId) {
-    console.error('[relay] execute refused: request id was not quoted for this order');
-    return err('Some details were missing or not right. Nothing was taken. Please try again.', 400);
-  }
-  // Check-and-reserve as ONE step per order: only one caller at a time may look at this order's conversions and
-  // reserve an attempt, so two signatures sent at the same moment cannot both be accepted.
-  let lock: Awaited<ReturnType<typeof claimLock>>;
-  try {
-    lock = await claimLock(env, `conv:${orderId}`, 20_000);
-  } catch (e) {
-    console.error('[relay] lock service failed:', e);
-    return err('The swap could not be started. Nothing was taken. Please try again.', 503);
-  }
-  if (!lock.ok) return err(UNCLEAR_MESSAGE, 409);
-  try {
-    // Another attempt on this order that is done or may still be going through blocks this one
-    const held = await conversionHeld(env, orderId, rest.requestId);
-    if (held) return err(held, 409);
-    // Reserve the attempt BEFORE the swap service is asked. If it cannot be reserved, do not go on.
-    await env.ORDER_STORE.put(`onrampconv:${orderId}`, JSON.stringify({ requestId: rest.requestId, at: Date.now() } satisfies ConversionMarker), { expirationTtl: 14 * 24 * 3600 });
-  } catch (e) {
-    console.error('[relay] could not reserve the conversion:', e);
-    return err('The swap could not be started. Nothing was taken. Please try again.', 503);
-  } finally {
-    await lock.release();
-  }
-  try {
-    const res = await fetch(`https://api.relay.link/execute/permits?signature=${signature}`, {
-      method: 'POST',
-      headers: relayHeaders(env),
-      body: JSON.stringify(rest),
-    });
-    if (res.ok) return json(await res.json());
-    console.error(`[relay] execute ${res.status}`);
-    if (res.status >= 400 && res.status < 500) {
-      // A clear refusal: nothing was accepted, so the attempt is released
-      await env.ORDER_STORE.delete(`onrampconv:${orderId}`).catch(() => undefined);
-      return err('The swap could not be started. Nothing was taken. Please try again.', 502);
-    }
-    // The swap service failed in a way that does not say whether it took the signature: keep the reservation
-    return json({ error: UNCLEAR_MESSAGE, uncertain: true, requestId: rest.requestId }, 502);
-  } catch (e) {
-    console.error('[relay] execute failed:', e);
-    // No answer at all: it may have been accepted. Keep the reservation; the signature stops working on its own.
-    return json({ error: UNCLEAR_MESSAGE, uncertain: true, requestId: rest.requestId }, 503);
-  }
-}
-
-async function handleRelayStatus(request: Request, env: Env): Promise<Response> {
-  const requestId = new URL(request.url).searchParams.get('requestId') ?? '';
-  if (!/^0x[0-9a-fA-F]{64}$/.test(requestId)) return err('Some details were missing or not right. Please try again.');
-  try {
-    const res = await fetch(`https://api.relay.link/intents/status/v3?requestId=${requestId}`, { headers: relayHeaders(env) });
-    if (!res.ok) return err('Could not check this right now.', 502);
-    const d = (await res.json()) as { status?: string };
-    return json({ status: d.status ?? 'unknown' });
-  } catch {
-    return err('Could not check this right now.', 503);
-  }
 }
 
 /**
@@ -2649,8 +2526,7 @@ export function matchOnrampDeliveries(
 async function fetchDeliveries(wallet: string, sinceSec: number, env: Env): Promise<OnrampDelivery[] | null> {
   let items: Array<Record<string, any>>;
   try {
-    const base = env.BLOCKSCOUT_URL || 'https://celo.blockscout.com';
-    const res = await fetch(`${base}/api/v2/addresses/${wallet.toLowerCase()}/token-transfers?type=ERC-20&filter=to`, {
+    const res = await fetch(explorerUrl(env, `/api/v2/addresses/${wallet.toLowerCase()}/token-transfers?type=ERC-20&filter=to`), {
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(4000),
     });
@@ -2793,7 +2669,7 @@ async function listWalletOnramps(wallet: string, env: Env): Promise<OnrampHistor
 function onrampEmailHtml(kind: 'ready' | 'arrived', orderId: string, naira: string | null, asset: OnrampAsset = 'g'): string {
   const ref = orderId.slice(0, 8);
   const what = ONRAMP_ASSETS[asset].label;
-  const headline = kind === 'ready' ? 'YOUR MONEY IS READY' : `${what} ADDED`;
+  const headline = kind === 'ready' ? 'Your money is ready' : `${what} added`;
   const big = kind === 'ready' ? 'One last tap' : `Your ${what} is in your wallet`;
   const small =
     kind === 'ready'
@@ -2802,19 +2678,19 @@ function onrampEmailHtml(kind: 'ready' | 'arrived', orderId: string, naira: stri
       ? 'It is in your wallet now. It pays the small network fee when you cash out.'
       : 'It is in your wallet now. You can cash out any time.';
   const button = kind === 'ready' ? `Get my ${what}` : 'Open GoodCash';
-  return `<!doctype html><html><body style="margin:0;padding:0;background:#cdb8ff;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#cdb8ff;padding:28px 12px;">
+  return `<!doctype html><html><body style="margin:0;padding:0;background:#f5f4fd;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f4fd;padding:28px 12px;">
 <tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;">
-<tr><td style="padding:0 4px 14px;font-family:Arial,Helvetica,sans-serif;font-size:24px;font-weight:900;color:#111;letter-spacing:-0.5px;"><img src="https://goodcash.xyz/email-logo.png" width="44" height="44" alt="" style="vertical-align:middle;border:0;margin-right:10px;">GoodCash</td></tr>
-<tr><td style="background:#ffffff;border:3px solid #111;border-radius:22px;box-shadow:5px 5px 0 #111;padding:26px 22px;text-align:center;font-family:Arial,Helvetica,sans-serif;color:#111;">
-<div style="display:inline-block;width:54px;height:54px;line-height:54px;border-radius:50%;background:#8cf0c0;border:3px solid #111;font-size:28px;font-weight:900;">&#10003;</div>
-<div style="font-size:12px;font-weight:800;letter-spacing:1.5px;margin-top:14px;">${headline}</div>
-<div style="font-size:30px;font-weight:900;line-height:1.15;margin:8px 0 10px;">${big}</div>
-<div style="font-size:15px;line-height:1.5;margin:0 0 20px;color:#333;">${small}</div>
-<a href="https://goodcash.xyz" style="display:inline-block;background:#7b39fc;color:#ffffff;text-decoration:none;font-weight:900;font-size:16px;padding:14px 26px;border:3px solid #111;border-radius:16px;box-shadow:3px 3px 0 #111;">${button}</a>
+<tr><td style="padding:0 4px 14px;font-family:Manrope,Arial,Helvetica,sans-serif;font-size:24px;font-weight:800;color:#1c1434;letter-spacing:-0.3px;">GoodCash</td></tr>
+<tr><td style="background:#ffffff;border:0;border-radius:22px;padding:28px 24px;text-align:center;font-family:Manrope,Arial,Helvetica,sans-serif;color:#1c1434;">
+<div style="display:inline-block;width:54px;height:54px;line-height:54px;border-radius:50%;background:#d9f9e8;color:#0b6b3f;font-size:28px;font-weight:800;">&#10003;</div>
+<div style="font-size:14px;font-weight:600;color:#5c5670;margin-top:14px;">${headline}</div>
+<div style="font-size:30px;font-weight:700;line-height:1.15;margin:8px 0 10px;">${big}</div>
+<div style="font-size:15px;line-height:1.5;margin:0 0 22px;color:#5c5670;">${small}</div>
+<a href="https://goodcash.xyz" style="display:inline-block;background:#7145d2;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 28px;border:0;border-radius:999px;">${button}</a>
 </td></tr>
-<tr><td style="padding:16px 8px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#2b1d55;text-align:center;">
+<tr><td style="padding:16px 8px 0;font-family:Manrope,Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#5c5670;text-align:center;">
 Reference: ${ref}<br>Questions? Open GoodCash and choose Contact support.
 </td></tr>
 </table></td></tr></table></body></html>`;
@@ -2858,6 +2734,7 @@ async function sendOnrampEmail(kind: 'ready' | 'arrived', orderId: string, to: O
 
 /** Sends "your money is ready" once, the first time the naira order is seen as delivered. */
 async function maybeSendOnrampReady(orderId: string, env: Env): Promise<void> {
+  if ((await directOnrampMeta(orderId, env)) !== null) return; // nothing to tap: only the "arrived" email is sent
   const raw = await env.ORDER_STORE.get(`onrampnotify:${orderId}`);
   if (!raw) return;
   const n = JSON.parse(raw) as OnrampNotify;
@@ -2895,6 +2772,70 @@ async function handleOnrampNotify(orderId: string, request: Request, env: Env): 
   return new Response(null, { status: 204 });
 }
 
+/** Sends "your G$ is in your wallet" once, if the customer left an email. */
+async function sendOnrampArrivedOnce(orderId: string, env: Env): Promise<void> {
+  const raw = await env.ORDER_STORE.get(`onrampnotify:${orderId}`);
+  if (!raw) return;
+  const n = JSON.parse(raw) as OnrampNotify;
+  await env.ORDER_STORE.delete(`onrampnotify:${orderId}`); // forget first: one email only
+  await sendOnrampEmail('arrived', orderId, n, env);
+}
+
+/** A no-signature order's wallet and one-time deposit address (depositAddress.ts); null for any other order. */
+async function directOnrampMeta(orderId: string, env: Env): Promise<{ wallet: string; deposit: string } | null> {
+  try {
+    const m = JSON.parse((await env.ORDER_STORE.get(`onramp:${orderId}`)) ?? 'null') as { wallet?: string; deposit?: string } | null;
+    return m && typeof m.wallet === 'string' && typeof m.deposit === 'string' ? { wallet: m.wallet, deposit: m.deposit } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where Relay is with a no-signature order. When it has delivered, History is marked and the "arrived" email goes
+ * out once; when it sent the dollars back, History says so and the team is told in the logs.
+ */
+async function followDirectOnramp(orderId: string, meta: { wallet: string; deposit: string }, env: Env): Promise<DepositState> {
+  const st = await readDepositState(env, meta.deposit);
+  if (st.state === 'done') {
+    const row = await env.ORDER_STORE.get(onrampHistoryKey(meta.wallet, orderId));
+    const already = row ? (JSON.parse(row) as OnrampHistoryEntry).arrived === true : false;
+    if (!already) {
+      await updateOnrampHistory(env, orderId, { arrived: true, stage: 'done', ...(st.txHash ? { txHash: st.txHash } : {}) });
+      await sendOnrampArrivedOnce(orderId, env);
+    }
+    await env.ORDER_STORE.delete(`onrampdirect:${orderId}`).catch(() => undefined);
+  } else if (st.state === 'refund') {
+    if (await env.ORDER_STORE.get(`onrampdirect:${orderId}`)) {
+      console.error(`[onramp] Relay sent order ${orderId} back to the customer's wallet on Base`);
+      await updateOnrampHistory(env, orderId, { stage: 'refund' });
+      await env.ORDER_STORE.delete(`onrampdirect:${orderId}`).catch(() => undefined);
+    }
+  }
+  return st;
+}
+
+/** Scheduled: finishes no-signature orders whose dollars have reached Relay, so the email goes out with the app closed. */
+async function finishDirectOnramps(env: Env): Promise<{ checked: number; done: number }> {
+  const list = await env.ORDER_STORE.list({ prefix: 'onrampdirect:', limit: 50 });
+  let done = 0;
+  for (const k of list.keys) {
+    const orderId = k.name.slice('onrampdirect:'.length);
+    const meta = await directOnrampMeta(orderId, env);
+    if (!meta) {
+      await env.ORDER_STORE.delete(k.name).catch(() => undefined);
+      continue;
+    }
+    try {
+      const st = await followDirectOnramp(orderId, meta, env);
+      if (st.state === 'done') done += 1;
+    } catch (e) {
+      console.error('[onramp-direct] status failed:', (e as Error)?.message);
+    }
+  }
+  return { checked: list.keys.length, done };
+}
+
 const OnrampArrivedSchema = z.object({ requestId: z.string().regex(/^0x[0-9a-fA-F]{64}$/) });
 
 /** The app says the G$ swap finished; we check with the swap service ourselves before sending anything. */
@@ -2920,11 +2861,7 @@ async function handleOnrampArrived(orderId: string, request: Request, env: Env):
   } catch {
     return err('Could not check this right now.', 503);
   }
-  const raw = await env.ORDER_STORE.get(`onrampnotify:${orderId}`);
-  if (!raw) return new Response(null, { status: 204 });
-  const n = JSON.parse(raw) as OnrampNotify;
-  await env.ORDER_STORE.delete(`onrampnotify:${orderId}`); // forget first: one email only
-  await sendOnrampEmail('arrived', orderId, n, env);
+  await sendOnrampArrivedOnce(orderId, env);
   return new Response(null, { status: 204 });
 }
 
@@ -2957,11 +2894,36 @@ async function handleGetOnrampOrder(orderId: string, env: Env): Promise<Response
     }
     if (stage === 'done') {
       await countTopUpSafely(env.ORDER_STORE, orderId, env.STATS_EXCLUDE_WALLETS);
-      await qualifyReferralSafely(env.ORDER_STORE, orderId);
       await maybeSendOnrampReady(orderId, env);
     }
+    // No-signature order: once the dollars are sent, follow Relay turning them into G$
+    const direct = await directOnrampMeta(orderId, env);
+    let convert: DepositState['state'] | undefined;
+    if (direct) {
+      convert = arrived ? 'done' : 'waiting';
+      if (stage === 'done' && !arrived) {
+        try {
+          const st = await followDirectOnramp(orderId, direct, env);
+          convert = st.state;
+          if (st.state === 'done') {
+            arrived = true;
+            txHash = st.txHash ?? txHash;
+          }
+        } catch {
+          convert = 'working'; // Relay could not be read this time; the next check tries again
+        }
+      }
+    }
     const cap = await onrampOrderCap(orderId, env).catch(() => null);
-    return json({ orderId, status, stage, arrived, ...(txHash ? { txHash } : {}), ...(cap ? { maxUsdc: cap.maxUsdc.toString() } : {}) });
+    return json({
+      orderId,
+      status,
+      stage,
+      arrived,
+      ...(txHash ? { txHash } : {}),
+      ...(cap ? { maxUsdc: cap.maxUsdc.toString() } : {}),
+      ...(direct ? { auto: true, convert } : {}),
+    });
   } catch {
     return err('Could not check this order right now.', 502);
   }
@@ -3056,15 +3018,29 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
     return new Response(null, { status: 204 });
   }
 
+  // Telegram bot updates (checked with a secret header; before the rate limits, Telegram sends from few addresses)
+  if (m === 'POST' && pathname === TELEGRAM_WEBHOOK_PATH) return handleTelegramWebhook(request, env, { readMoneyPeople: () => readMoneyPeople(env) });
+
   // Read-only endpoints share a looser limit (many people sit behind one phone-network address)
-  if (m === 'GET' && (pathname === '/rates' || pathname === '/onramp/quote' || /^\/(institutions|orders|swaps\/0x)/i.test(pathname) || pathname === '/stats' || pathname === '/referral/me' || pathname === '/verified')) {
+  if (m === 'GET' && (pathname === '/rates' || pathname === '/onramp/quote' || /^\/(institutions|orders|swaps\/0x)/i.test(pathname) || pathname === '/stats' || pathname === '/referral/me' || pathname === '/referral/stats' || pathname === '/vote/tank/status' || pathname === '/verified' || pathname === '/campaigns' || pathname === '/bonus/me')) {
     const limited = await checkRateLimit(request, env, 'read', 'read');
     if (limited) return limited;
   }
 
   // Requests that carry free text can't be huge
-  if (m === 'POST' && (['/support', '/diag', '/notify', '/vote/register', '/vote/tank'].includes(pathname) || /^\/onramp\/orders\/[^/]+\/(notify|arrived)$/i.test(pathname))) {
+  if (m === 'POST' && (['/support', '/diag', '/notify', '/vote/register', '/vote/tank', '/cashout/fee', '/send/fee'].includes(pathname) || /^\/onramp\/orders\/[^/]+\/(notify|arrived)$/i.test(pathname))) {
     if (Number(request.headers.get('Content-Length') ?? '0') > 16_384) return err('Request too large', 413);
+  }
+
+  // Get G$ faster: the partner campaigns that are live now, and a count each time someone taps Open on one
+  if (m === 'GET' && pathname === '/campaigns') return json({ campaigns: activeCampaigns() }, 200, { 'Cache-Control': 'public, max-age=300' });
+  if (m === 'POST' && pathname === '/campaigns/tap') {
+    const limited = await checkRateLimit(request, env, 'ctap', 'strict');
+    if (limited) return limited;
+    if (Number(request.headers.get('Content-Length') ?? '0') > 2_048) return err('Request too large', 413);
+    const body = (await request.json().catch(() => null)) as { id?: unknown; wallet?: unknown } | null;
+    const ok = await recordCampaignTap(env.ORDER_STORE, String(body?.id ?? ''), String(body?.wallet ?? ''));
+    return ok ? new Response(null, { status: 204 }) : err('Unknown campaign or wallet', 400);
   }
 
   // POST /onramp/orders - start a naira order; GET /onramp/orders/:id - follow it
@@ -3089,7 +3065,56 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   if (m === 'GET' && pathname === '/referral/me') {
     const wallet = url.searchParams.get('wallet') ?? '';
     if (!isWallet(wallet)) return err('Invalid wallet address', 400);
-    return json(await referralSummary(env.ORDER_STORE, wallet));
+    return json(await referralSummary(env.ORDER_STORE, liveChain(env), wallet));
+  }
+
+  // GET /referral/stats - the referral campaign at a glance for the team's dashboard (totals, shortened wallets)
+  if (m === 'GET' && pathname === '/referral/stats') return handleReferralStats(env as ReferralEnv, liveChain(env));
+
+  // POST /claim/gas { wallet } - a verified person short of CELO asks GoodDollar's faucet for the claim's network fee
+  if (m === 'POST' && pathname === '/claim/gas') {
+    const limited = await checkRateLimit(request, env, 'claim-gas', 'strict');
+    if (limited) return limited;
+    let body: { wallet?: unknown };
+    try {
+      body = (await request.json()) as { wallet?: unknown };
+    } catch {
+      return err('Invalid JSON body');
+    }
+    const result = await askClaimGas(env, body?.wallet);
+    return json(result, !result.ok && result.reason === 'bad_wallet' ? 400 : !result.ok && result.reason === 'error' ? 502 : 200);
+  }
+
+  // POST /claim/record { wallet, tx } - the app reports a daily claim it just made with the Claim button in GoodCash.
+  // Recorded only when the chain shows a successful claim for that wallet, within minutes (claimRecord.ts).
+  if (m === 'POST' && pathname === '/claim/record') {
+    const limited = await checkRateLimit(request, env, 'claim-record', 'strict');
+    if (limited) return limited;
+    let body: { wallet?: unknown; tx?: unknown };
+    try {
+      body = (await request.json()) as typeof body;
+    } catch {
+      return err('Invalid JSON body');
+    }
+    const result = await recordClaim(env as ClaimRecordEnv, { wallet: body?.wallet, tx: body?.tx }, { rpc: rpcFor(env), now: Date.now });
+    return json(result, !result.ok && result.reason === 'bad_input' ? 400 : !result.ok && result.reason === 'error' ? 502 : 200);
+  }
+
+  // POST /referral/join { wallet, ref, signature, issuedAt } - a friend accepts an invite, signed by their own wallet.
+  // Only a wallet GoodDollar has not verified yet is recorded; it counts later, once verified and claimed (on the schedule).
+  if (m === 'POST' && pathname === '/referral/join') {
+    // Normal limit, not strict: many phones on one Nigerian mobile network share one address, and the signature already
+    // proves each request (strict, 5 a minute, turned friends away on 4 Dec 2026)
+    const limited = await checkRateLimit(request, env, 'referral-join');
+    if (limited) return limited;
+    let body: { wallet?: unknown; ref?: unknown; signature?: unknown; issuedAt?: unknown };
+    try {
+      body = (await request.json()) as typeof body;
+    } catch {
+      return err('Invalid JSON body');
+    }
+    const result = await joinReferral(env.ORDER_STORE, liveChain(env), { wallet: body?.wallet, ref: body?.ref, signature: body?.signature, issuedAt: body?.issuedAt });
+    return json(result, !result.ok && result.reason === 'bad_wallet' ? 400 : result.ok || result.reason !== 'error' ? 200 : 502);
   }
 
   // POST /vote/register - pass a customer's signed message to Flow State so their wallet can vote for GoodCash
@@ -3109,6 +3134,9 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   }
 
   // POST /vote/tank - give a verified person's wallet the small network fee for their vote (see voteTank.ts)
+  // GET /vote/tank/status - can the vote fee tank give fees right now; its public address and CELO (read-only)
+  if (m === 'GET' && pathname === '/vote/tank/status') return json(await tankStatusInfo(env as TankEnv));
+
   if (m === 'POST' && pathname === '/vote/tank') {
     const limited = await checkRateLimit(request, env, 'vote-tank', 'strict');
     if (limited) return limited;
@@ -3120,16 +3148,52 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
     }
     const input = parseRegisterBody(body);
     if (!input) return err('Please try again.', 400);
-    const result = await giveVoteFee(env as TankEnv, input);
+    const result = await giveVoteFee(env as TankEnv, { ...input, kind: (body as { kind?: unknown })?.kind === 'claim' ? 'claim' : 'fee' });
     return json(result, tankStatus(result));
   }
 
-  if (m === 'POST' && pathname === '/relay/quote') return handleRelayQuote(request, env);
-  if (m === 'POST' && pathname === '/relay/execute') return handleRelayExecute(request, env);
-  if (m === 'GET' && pathname === '/relay/status') {
-    const limitedRead = await checkRateLimit(request, env, 'read', 'read');
-    if (limitedRead) return limitedRead;
-    return handleRelayStatus(request, env);
+  // Cash Out Week: GoodCash pays the network fee for a cash out (once per verified person)
+  // POST /send/fee - free network fee for one G$ send (board docs/design/send-free-fee.html)
+  if (m === 'POST' && pathname === '/send/fee') {
+    const limited = await checkRateLimit(request, env, 'send-fee', 'strict');
+    if (limited) return limited;
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return err('Invalid JSON body');
+    }
+    const input = parseRegisterBody(body);
+    if (!input) return err('Please try again.', 400);
+    const result = await giveSendFee(env as unknown as SendFeeEnv, input);
+    return json(result, sendFeeStatus(result));
+  }
+
+  if (m === 'POST' && pathname === '/cashout/fee') {
+    const limited = await checkRateLimit(request, env, 'cashout-fee', 'strict');
+    if (limited) return limited;
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return err('Invalid JSON body');
+    }
+    const input = parseRegisterBody(body);
+    if (!input) return err('Please try again.', 400);
+    const result = await giveCashOutFee(env as unknown as CashOutFeeEnv, input);
+    return json(result, cashOutFeeStatus(result));
+  }
+
+  // Cash Out Week: the first cash out bonus row on Home
+  if (m === 'GET' && pathname === '/bonus/me') {
+    const wallet = url.searchParams.get('wallet') ?? '';
+    return json(await bonusFor(env as unknown as BonusEnv, wallet).catch(() => ({ state: 'none', naira: 300, endsAt: null })), 200, { 'Cache-Control': 'no-store' });
+  }
+
+  // The old Add G$ signature (USDC authorization to the swap service) is gone for good, 18 Dec 2026: the G$ now
+  // arrives by itself through a one-time deposit address (depositAddress.ts). Nothing here can ask for a signature.
+  if (pathname === '/relay/quote' || pathname === '/relay/execute' || pathname === '/relay/status') {
+    return err('Adding G$ no longer needs a signature. Your G$ arrives by itself.', 410);
   }
 
   // GET /onramp/quote?naira=5000&wallet=0x... - what naira buys in G$ (read-only)
@@ -3180,6 +3244,16 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
     return handleWalletHistory(request, env);
   }
 
+  // POST /history/send {wallet, txHash} - keep a "Sent to another wallet" row, after reading the transaction on Celo
+  if (m === 'POST' && pathname === '/history/send') {
+    const limited = await checkRateLimit(request, env, 'hsend', 'strict');
+    if (limited) return limited;
+    if (Number(request.headers.get('Content-Length') ?? '0') > 2_048) return err('Request too large', 413);
+    const body = (await request.json().catch(() => null)) as { wallet?: unknown; txHash?: unknown } | null;
+    const res = await recordSend(body?.wallet, body?.txHash, sentDeps(env));
+    return res.ok ? json({ ok: true, send: res.row }) : err(res.error, res.status);
+  }
+
   // GET /swaps/unfinished?wallet=0x... - swaps that still need a payout
   if (m === 'GET' && pathname === '/swaps/unfinished') {
     return handleUnfinishedSwaps(request, env);
@@ -3216,7 +3290,8 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
 
   // Health check
   if (m === 'GET' && pathname === '/health') {
-    return json({ ok: true, service: 'goodcash-orders', version: '1.0.0' });
+    const payouts = await payoutHealth(env).catch(() => ({ health: 'ok' as const, since: null }));
+    return json({ ok: true, service: 'goodcash-orders', version: '1.0.0', payouts: payouts.health, payoutsSince: payouts.since ? new Date(payouts.since).toISOString() : null });
   }
 
   return err('Not found', 404);
@@ -3264,10 +3339,21 @@ const v1Deps: V1Deps = {
   async onrampOrderStatus(env: Env, orderId: string) {
     const res = await handleGetOnrampOrder(orderId, env);
     if (!res.ok) return null;
-    const b = (await res.json().catch(() => null)) as { stage?: string; arrived?: boolean; txHash?: string } | null;
-    return b?.stage ? { stage: b.stage, arrived: b.arrived === true, ...(b.txHash ? { txHash: b.txHash } : {}) } : null;
+    const b = (await res.json().catch(() => null)) as { stage?: string; arrived?: boolean; txHash?: string; convert?: string } | null;
+    if (!b?.stage) return null;
+    return { stage: b.convert === 'refund' ? 'refund' : b.stage, arrived: b.arrived === true, ...(b.txHash ? { txHash: b.txHash } : {}) };
   },
 };
+
+/** People who moved money (cash out or top up), as the stats count them. Null when they cannot be read. */
+async function readMoneyPeople(env: Env): Promise<number | null> {
+  try {
+    const body = (await (await handleStats(env)).json()) as { people?: { moneyPeople?: number } };
+    return typeof body.people?.moneyPeople === 'number' ? body.people.moneyPeople : null;
+  } catch {
+    return null;
+  }
+}
 
 export default {
   async fetch(request: Request, env: Env, ctx?: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
@@ -3285,6 +3371,12 @@ export default {
       console.error('[slow-payout] check failed:', e);
     }
     try {
+      const out = await finishDirectOnramps(env);
+      if (out.done > 0) console.log(`[onramp-direct] finished ${out.done} of ${out.checked}`);
+    } catch (e) {
+      console.error('[onramp-direct] failed:', e);
+    }
+    try {
       await runPartnerSchedule(env, v1Deps);
     } catch (e) {
       console.error('[v1-schedule] failed:', e);
@@ -3300,6 +3392,41 @@ export default {
       if (out.added > 0 || out.done) console.log(`[onramp-backfill] scanned ${out.scanned}, added ${out.added}${out.done ? ', finished' : ''}`);
     } catch (e) {
       console.error('[onramp-backfill] failed:', e);
+    }
+    try {
+      const checked = await checkWaitingFriends(env.ORDER_STORE, liveChain(env));
+      if (checked.counted > 0) console.log(`[referral] counted ${checked.counted} friends`);
+      const out = await payRewards(env as ReferralEnv);
+      if (out.paid > 0 || out.check > 0) console.log(`[referral] paid ${out.paid}, to check ${out.check}`);
+    } catch (e) {
+      console.error('[referral] schedule failed:', e);
+    }
+    try {
+      const out = await payFirstCashOutBonus(env as unknown as BonusEnv);
+      if (out.paid > 0) console.log(`[bonus] paid ${out.paid} first cash out bonuses`);
+    } catch (e) {
+      console.error('[bonus] schedule failed:', e instanceof Error ? e.message : 'unknown');
+    }
+    try {
+      await runTelegramSchedule(env, 'https://api.goodcash.xyz', { readMoneyPeople: () => readMoneyPeople(env) });
+    } catch (e) {
+      console.error('[telegram] schedule failed:', e instanceof Error ? e.message : 'unknown');
+    }
+    // Last, so its 2 small requests never take room from the jobs above
+    try {
+      await watchPayoutPrice(env);
+    } catch (e) {
+      console.error('[payout-watch] failed:', e);
+    }
+    try {
+      await watchOnrampPrice(env);
+    } catch (e) {
+      console.error('[onramp-watch] failed:', e);
+    }
+    try {
+      await watchRelay(env);
+    } catch (e) {
+      console.error('[relay-watch] failed:', e);
     }
   },
 };

@@ -1,24 +1,32 @@
 import React, { useEffect, useState } from 'react';
 import { Modal } from './Modal';
 import { fetchReferralSummary, inviteLink, type ReferralSummary } from '../lib/referral';
+import { fetchPaycrestRate, getCashoutRate } from '../lib/rate';
+import { VoteNudge } from './VoteNudge';
 
 const g = (n: number) => `G$ ${Math.round(n).toLocaleString('en-US')}`;
-const naira = (n: number) => `₦${Math.round(n).toLocaleString('en-US')}`;
+/** Rounded to the nearest ₦100 so it reads as the estimate it is */
+const aboutNaira = (n: number) => `₦${(Math.round(n / 100) * 100).toLocaleString('en-US')}`;
 
-/** Invite a friend: the customer's own link, what both of them get, and how many friends have joined. */
-export const InviteModal: React.FC<{ wallet: string; onClose: () => void }> = ({ wallet, onClose }) => {
+/** Invite friends: the customer's own link, what they earn, and how their friends are doing. */
+export const InviteModal: React.FC<{ wallet: string; onClose: () => void; onVote?: () => void }> = ({ wallet, onClose, onVote }) => {
   const [info, setInfo] = useState<ReferralSummary | null>(null);
   const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [ngnPerUsdt, setNgnPerUsdt] = useState<number | null>(null);
   const link = inviteLink(wallet);
 
   useEffect(() => {
     let alive = true;
     fetchReferralSummary(wallet).then((s) => alive && setInfo(s)).catch(() => alive && setFailed(true));
+    fetchPaycrestRate().then((r) => alive && setNgnPerUsdt(r)).catch(() => undefined);
     return () => {
       alive = false;
     };
   }, [wallet]);
+
+  const rewardNaira = info && ngnPerUsdt ? getCashoutRate(info.rewardG, undefined, ngnPerUsdt).netNaira : NaN;
+  const reward = info ? `${g(info.rewardG)}${Number.isFinite(rewardNaira) ? ` (${aboutNaira(rewardNaira)})` : ''}` : '';
 
   const copy = async () => {
     try {
@@ -30,9 +38,7 @@ export const InviteModal: React.FC<{ wallet: string; onClose: () => void }> = ({
     }
   };
   const share = async () => {
-    const text = info?.open
-      ? `Add money to GoodCash for the first time and get ${g(info.friendBonusG)} free. Use my link:`
-      : 'Join me on GoodCash. Use my link:';
+    const text = 'Get free G$ every day with GoodDollar and cash it out to your bank with GoodCash. Start with my link:';
     try {
       if (navigator.share) await navigator.share({ text, url: link });
       else await copy();
@@ -43,62 +49,98 @@ export const InviteModal: React.FC<{ wallet: string; onClose: () => void }> = ({
 
   return (
     <Modal
-      label="Invite a friend"
-      title="Invite a friend"
+      label="Invite friends"
+      title="Invite friends"
       onClose={onClose}
       z={70}
       tone="white"
       footer={
-        <button type="button" className="gc-btn gc-hit" style={{ height: 46, width: '100%' }} onClick={() => void share()}>
+        <button type="button" className="gc-btn gc-hit" onClick={() => void share()}>
           Share my link
         </button>
       }
     >
-      <div className="gc-note" style={info && !info.open ? undefined : { background: '#8cf0c0' }}>
+      <div className="gc-note" >
         {info && !info.open ? (
           <>
             <b>The invite rewards have ended.</b> Thank you for sharing GoodCash. Your link still works as a normal link.
           </>
         ) : info ? (
           <>
-            <b>You both get G$.</b> When a friend uses your link and adds at least {naira(info.minNaira)} for the first time, they get{' '}
-            <b>{g(info.friendBonusG)}</b> and you get <b>{g(info.perFriendG)}</b>.
+            <b>Bring {info.perFriends} friends, get {reward}.</b> For every {info.perFriends} friends who join with your link, we send you{' '}
+            {g(info.rewardG)} automatically. You can cash it out to your bank. Nobody pays anything.
+            {info.welcomeG ? ` Each friend who counts gets ${g(info.welcomeG)} too.` : ''}
           </>
         ) : (
           <>
-            <b>You both get G$</b> when a friend uses your link and adds money for the first time.
+            <b>Bring friends to GoodCash and get G$</b> you can cash out to your bank.
           </>
         )}
       </div>
 
+      {info?.open && (
+        <div className="gc-sm" style={{ marginTop: 12 }}>
+          <div style={{ fontWeight: 800, marginBottom: 4 }}>A friend counts when they</div>
+          <ol style={{ paddingLeft: 18, margin: 0 }}>
+            <li>open your link and connect their wallet in GoodCash,</li>
+            <li>are verified with GoodDollar (already verified is fine), and</li>
+            <li>claim their free G$ in GoodCash (the Claim button on Home).</li>
+          </ol>
+          <div style={{ marginTop: 6 }}>
+            Friends who used GoodCash before they opened your link do not count. Each person counts once.
+          </div>
+          <div style={{ marginTop: 6 }}>
+            Support GoodCash by voting for us, and ask your friends to vote too (More, then Vote for GoodCash). It's free.
+          </div>
+        </div>
+      )}
+
+      {onVote && <VoteNudge wallet={wallet} onVote={onVote} style={{ marginTop: 12 }} />}
+
       <div className="gc-sm" style={{ marginTop: 12, marginBottom: 4, fontWeight: 800 }}>Your link</div>
-      <div className="gc-note" style={{ wordBreak: 'break-all', userSelect: 'all' }}>{link}</div>
-      <button type="button" className="gc-btn gc-btn--white gc-hit" style={{ height: 42, width: '100%', marginTop: 8 }} onClick={() => void copy()}>
-        {copied ? 'Copied' : 'Copy link'}
-      </button>
+      <div className="gc-note gc-copyrow gc-linkrow">
+        <span className="gc-linkrow__link" style={{ userSelect: 'all' }} title={link}>{link}</span>
+        <button type="button" className="gc-copybtn gc-hit" aria-label="Copy your link" onClick={() => void copy()}>
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+      </div>
 
       {info && (
         <div className="gc-sm" style={{ marginTop: 14 }} aria-live="polite">
-          <div style={{ marginBottom: 8 }}>
-            Friends who have added money: <b>{info.friends}</b>
-            {info.friends >= info.maxFriends ? ' (the most we can reward in this round)' : ''}
-          </div>
-          {info.earnedG > 0 && (
-            <div style={{ marginBottom: 8 }}>
-              You have earned <b>{g(info.earnedG)}</b>. We check each reward and send it to your wallet by hand, so it can take a few days.
+          {!info.verified && (
+            <div className="gc-note" style={{ marginBottom: 8 }}>
+              Verify your own wallet with GoodDollar so your friends can count for you.
             </div>
           )}
-          {info.bonusG > 0 && (
-            <div>
-              Your own bonus of <b>{g(info.bonusG)}</b> is on its way, after the same check.
+          <div style={{ marginBottom: 6 }}>
+            Friends who counted: <b>{info.friends}</b>
+            {info.maxFriends !== null ? ` of ${info.maxFriends}` : ''}
+            {info.maxFriends !== null && info.friends >= info.maxFriends ? ' (the most in this round)' : ''}
+          </div>
+          {info.waiting > 0 && (
+            <div style={{ marginBottom: 6 }}>
+              Joined, still to verify and claim: <b>{info.waiting}</b>
+            </div>
+          )}
+          {info.paidG > 0 && (
+            <div style={{ marginBottom: 6 }}>
+              Sent to your wallet: <b>{g(info.paidG)}</b>
+            </div>
+          )}
+          {info.pendingG > 0 && (
+            <div style={{ marginBottom: 6 }}>
+              Processing: <b>{g(info.pendingG)}</b>. It usually arrives within a day.
             </div>
           )}
         </div>
       )}
       {failed && <div className="gc-sm" style={{ marginTop: 12 }}>We could not load your numbers right now. Your link still works.</div>}
-      <div className="gc-sm" style={{ marginTop: 12, opacity: 0.8 }}>
-        Rewards go only to wallets verified with GoodDollar, once per person. Links made to claim rewards over and over are not paid.
-      </div>
+      {info?.open && (
+        <div className="gc-sm" style={{ marginTop: 12, opacity: 0.8 }}>
+          {info.maxFriends !== null ? `Up to ${info.maxFriends} friends each. ` : 'No limit on friends. '}Rewards run until {new Date(info.endsAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} or
+          until the reward budget is used up.
+        </div>
+      )}
     </Modal>
   );
 };

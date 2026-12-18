@@ -40,8 +40,8 @@ export default defineConfig(({ mode }) => ({
       manifest: {
         name: 'GoodCash',
         short_name: 'GoodCash',
-        theme_color: '#120e20',
-        background_color: '#120e20',
+        theme_color: '#bcaef9',
+        background_color: '#f5f4fd',
         display: 'standalone',
         scope: '/',
         start_url: '/',
@@ -59,10 +59,10 @@ export default defineConfig(({ mode }) => ({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         globIgnores: ['404.html'],
         // The About, Privacy and Terms pages are real pages, not part of the app shell
-        navigateFallbackDenylist: [/^\/(about|privacy|terms|stats)\/?$/, /^\/\.well-known\//],
+        navigateFallbackDenylist: [/^\/(about|privacy|terms|stats|referrals)\/?$/, /^\/\.well-known\//],
         runtimeCaching: [
           {
             urlPattern: ({ request, url }) => request.mode === 'navigate' || url.origin === 'https://forno.celo.org',

@@ -1,7 +1,9 @@
+import { Icon } from './Icon';
 import React, { useState } from 'react';
 import type { Language } from '../lib/i18n';
 import { getTranslations } from '../lib/i18n';
 import { ROUTER_ADDRESS, BLOCKSCOUT_URL } from './SafetyBanner';
+import { CopyButton } from './CopyButton';
 
 export interface NavbarProps {
   currentTab: 'home' | 'cashout' | 'history' | 'offramp';
@@ -9,8 +11,9 @@ export interface NavbarProps {
   walletAddress: string | null;
   onConnectWallet: () => void;
   onDisconnectWallet: () => void;
+  /** Send G$ to another wallet (email wallets only); left out hides the menu item */
+  onSend?: () => void;
   language: Language;
-  isMiniPayBlocked?: boolean;
   isDemoMode?: boolean;
 }
 
@@ -20,8 +23,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   walletAddress,
   onConnectWallet,
   onDisconnectWallet,
+  onSend,
   language,
-  isMiniPayBlocked = false,
   isDemoMode = false,
 }) => {
   const [walletMenuOpen, setWalletMenuOpen] = useState(false);
@@ -90,11 +93,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="gc-chip gc-hit"
               style={{ cursor: 'pointer' }}
             >
-              {isMiniPayBlocked
-                ? t.browserOnly
-                : walletAddress
-                ? `${shortenAddress(walletAddress)} ▾`
-                : t.connectWallet}
+              {walletAddress ? (
+                <>
+                  <span className="gc-chip__avatar"><Icon name="user" size={16} /></span>
+                  {shortenAddress(walletAddress)}
+                  <Icon name="chevronDown" size={16} />
+                </>
+              ) : t.connectWallet}
             </button>
 
             {walletMenuOpen && walletAddress && (
@@ -113,11 +118,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="gc-lab" style={{ color: '#666', marginBottom: '4px' }}>
                   {t.connectedWallet}
                 </div>
-                <div
-                  className="gc-inter"
-                  style={{ fontSize: '11px', wordBreak: 'break-all', marginBottom: '10px' }}
-                >
-                  {walletAddress}
+                <div className="gc-copyrow" style={{ marginBottom: '10px' }}>
+                  <span id="nav-wallet-addr" className="gc-copyrow__addr" style={{ fontSize: '11px' }}>{walletAddress}</span>
+                  <CopyButton text={walletAddress} selectTarget={() => document.getElementById('nav-wallet-addr')} />
                 </div>
                 <a
                   href={`https://celo.blockscout.com/address/${walletAddress}`}
@@ -128,6 +131,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   View on Blockscout ↗
                 </a>
+                {onSend && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSend();
+                      setWalletMenuOpen(false);
+                    }}
+                    className="gc-btn gc-btn--white gc-hit"
+                    style={{ height: '36px', fontSize: '13px', marginBottom: '8px' }}
+                  >
+                    Send to another wallet
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -171,11 +187,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="gc-chip gc-hit"
               style={{ cursor: 'pointer' }}
             >
-              {isMiniPayBlocked
-                ? t.browserOnly
-                : walletAddress
-                ? `${shortenAddress(walletAddress)} ▾`
-                : t.connectWallet}
+              {walletAddress ? (
+                <>
+                  <span className="gc-chip__avatar"><Icon name="user" size={16} /></span>
+                  {shortenAddress(walletAddress)}
+                  <Icon name="chevronDown" size={16} />
+                </>
+              ) : t.connectWallet}
             </button>
 
             {walletMenuOpen && walletAddress && (
@@ -194,11 +212,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="gc-lab" style={{ color: '#666', marginBottom: '4px' }}>
                   {t.connectedWallet}
                 </div>
-                <div
-                  className="gc-inter"
-                  style={{ fontSize: '11px', wordBreak: 'break-all', marginBottom: '8px' }}
-                >
-                  {walletAddress}
+                <div className="gc-copyrow" style={{ marginBottom: '8px' }}>
+                  <span id="nav-wallet-addr-2" className="gc-copyrow__addr" style={{ fontSize: '11px' }}>{walletAddress}</span>
+                  <CopyButton text={walletAddress} selectTarget={() => document.getElementById('nav-wallet-addr-2')} />
                 </div>
                 <button
                   type="button"

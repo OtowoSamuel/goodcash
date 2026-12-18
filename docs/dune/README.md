@@ -32,5 +32,5 @@ These grow as people use GoodCash.
 ## Addresses
 
 - G$ token: `0x62B8B11039FcfE5aB0C56E502b1C372A3d2a9c7A`
-- Original router: `0xA4338586d4B2f0E1641C54b8cF0d53CD06B5c407`
+- Retired original router (past cash outs only, the last on 8 Nov 2026; not controlled by GoodCash): `0xA4338586d4B2f0E1641C54b8cF0d53CD06B5c407`
 - One-tap router (owned by the GoodCash Safe): `0x546698368a246539Df5e641EdC2b79c5782ea359`

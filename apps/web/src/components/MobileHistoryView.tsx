@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { getHistoryNaira, getHistoryStatusLabel, getHistoryTitle, getSavedHistoryStatus, isListedInHistory, type SwapHistoryItem } from './HistoryCard';
+import { getHistoryNaira, getHistoryTitle, getSavedHistoryStatus, hiddenHistoryTitle, historyPill, isListedInHistory, type SwapHistoryItem } from './HistoryCard';
 import { formatNaira } from '../lib/rate';
+import { HIDDEN_AMOUNT, useHiddenBalance } from '../lib/hiddenBalance';
 import { MobileBottomNav, type MobileTab } from './MobileBottomNav';
 import { HistoryDetailModal } from './HistoryDetailModal';
 
@@ -26,6 +27,8 @@ const isPaid = (item: SwapHistoryItem) => getSavedHistoryStatus(item) === 'paid'
 export const MobileHistoryView: React.FC<MobileHistoryViewProps> = ({ history, onClose, ngnPerUsdt = null, onNavigate, walletAddress = null }) => {
   const [filter, setFilter] = useState<Filter>('all');
   const [openId, setOpenId] = useState<string | null>(null);
+  // The balance eye hides the amounts here too
+  const [hidden] = useHiddenBalance();
 
   const visible = history.filter(isListedInHistory).filter((h) =>
     filter === 'all' ? true : filter === 'paid' ? isPaid(h) : !isPaid(h)
@@ -60,14 +63,14 @@ export const MobileHistoryView: React.FC<MobileHistoryViewProps> = ({ history, o
 
         <div className="flex gap-2">
           {pill('all', 'All')}
-          {pill('onItsWay', 'On its way')}
+          {pill('onItsWay', 'Processing')}
           {pill('paid', 'Paid')}
         </div>
 
         {visible.length === 0 ? (
           <div className="gc-card gc-card--dashed" style={{ textAlign: 'center' }}>
             <div className="gc-title" style={{ fontSize: 18 }}>
-              {history.length === 0 ? 'No cash outs yet' : filter === 'onItsWay' ? 'Nothing is on its way' : filter === 'paid' ? 'No paid cash outs yet' : 'Nothing here'}
+              {history.length === 0 ? 'No cash outs yet' : filter === 'onItsWay' ? 'Nothing is processing' : filter === 'paid' ? 'No paid cash outs yet' : 'Nothing here'}
             </div>
             <div className="gc-sm" style={{ marginTop: 4 }}>
               {history.length === 0
@@ -83,14 +86,14 @@ export const MobileHistoryView: React.FC<MobileHistoryViewProps> = ({ history, o
           visible.map((item) => {
             const status = getSavedHistoryStatus(item);
             const paid = status === 'paid';
-            const onramp = item.kind === 'onramp';
+            const onramp = item.kind === 'onramp' || item.kind === 'send';
             return (
               <div
                 key={item.id}
                 className="gc-card"
                 role="button"
                 tabIndex={0}
-                aria-label={onramp ? `Open details for ${getHistoryTitle(item, ngnPerUsdt)}` : `Open details for ${item.amountInG.toLocaleString()} G$ cash out`}
+                aria-label={hidden ? `Open details for ${hiddenHistoryTitle(item)}` : onramp ? `Open details for ${getHistoryTitle(item, ngnPerUsdt)}` : `Open details for ${item.amountInG.toLocaleString()} G$ cash out`}
                 style={{ cursor: 'pointer' }}
                 onClick={() => setOpenId(item.id)}
                 onKeyDown={(e) => {
@@ -102,15 +105,15 @@ export const MobileHistoryView: React.FC<MobileHistoryViewProps> = ({ history, o
               >
                 <div className="gc-row" style={{ alignItems: 'flex-start' }}>
                   <div className="gc-big" style={{ fontSize: 22 }}>
-                    {getHistoryTitle(item, ngnPerUsdt)}
+                    {hidden ? hiddenHistoryTitle(item) : getHistoryTitle(item, ngnPerUsdt)}
                   </div>
                   <span className={`gc-pill ${paid ? 'gc-pill--mint' : status === 'onItsWay' ? 'gc-pill--yellow' : ''}`} style={{ whiteSpace: 'nowrap', flex: 'none' }}>
-                    {getHistoryStatusLabel(status)}
+                    {historyPill(item, status)}
                   </span>
                 </div>
                 <div className="gc-sm" style={{ color: '#444', marginTop: 4 }}>
                   {formatDisplayDate(item.timestamp)}
-                  {(!onramp || item.amountOutUsdt > 0) && ` · $${item.amountOutUsdt.toFixed(2)}`}
+                  {!hidden && (!onramp || item.amountOutUsdt > 0) && ` · $${item.amountOutUsdt.toFixed(2)}`}
                 </div>
                 {item.txHash ? (
                   <a
@@ -132,10 +135,10 @@ export const MobileHistoryView: React.FC<MobileHistoryViewProps> = ({ history, o
         <div className="gc-card gc-cost">
           <div className="gc-lab" style={{ marginBottom: 2 }}>Your totals</div>
           <div className="gc-row"><span>Cash outs</span><span>{cashOuts.length}</span></div>
-          <div className="gc-row"><span>G$ cashed out</span><span>{totalG.toLocaleString()} G$</span></div>
+          <div className="gc-row"><span>G$ cashed out</span><span>{hidden ? HIDDEN_AMOUNT : totalG.toLocaleString()} G$</span></div>
           <div className="gc-row">
             <span>Naira received so far</span>
-            <span>{totalNaira > 0 ? formatNaira(totalNaira) : '—'}</span>
+            <span>{hidden ? `₦${HIDDEN_AMOUNT}` : totalNaira > 0 ? formatNaira(totalNaira) : '—'}</span>
           </div>
         </div>
 
@@ -143,7 +146,7 @@ export const MobileHistoryView: React.FC<MobileHistoryViewProps> = ({ history, o
           <div className="gc-lab">What the statuses mean</div>
           <div className="gc-st">
             <span className="gc-st__num">1</span>
-            <span className="gc-sm"><u>On its way</u>: your G$ was converted and your bank is being paid.</span>
+            <span className="gc-sm"><u>Processing</u>: your G$ was converted and your bank is being paid.</span>
           </div>
           <div className="gc-st">
             <span className="gc-st__num">2</span>

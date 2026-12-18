@@ -12,8 +12,17 @@
 /stats.html
   X-Robots-Tag: noindex, nofollow
 
+/referrals
+  X-Robots-Tag: noindex, nofollow
+
+/referrals.html
+  X-Robots-Tag: noindex, nofollow
+
 /.well-known/security.txt
   Content-Type: text/plain; charset=utf-8
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+/stats.js
+  Cache-Control: no-cache

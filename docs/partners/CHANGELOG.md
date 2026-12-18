@@ -5,6 +5,9 @@ error codes); we never remove or rename them. Ignore fields you don't know. Brea
 
 ## v1 (unreleased)
 
+- **18 Dec 2026: top-ups need no signature.** The G$ or CELO now arrives in the customer's wallet by itself. The USDC
+  permit, the "Get my G$" step and the signing bridge are gone. For a top-up, `signer` and `signTypedData` are ignored;
+  pass only `wallet` to skip the connect step. Nothing else changes: same events, same webhooks.
 - Endpoints: `partner`, `limits`, `banks`, `banks/verify`, `quote`, `network-fee`, `cashouts` (create, list, get,
   report transaction), `test/cashouts/{id}/simulate`, `webhooks` (get, set, test).
 - Events: `cashout.paid`, `cashout.failed`, `cashout.refunded`, `cashout.expired`, `cashout.delayed`, `cashout.test`.
@@ -19,4 +22,10 @@ error codes); we never remove or rename them. Ignore fields you don't know. Brea
   (the most the order may convert); `signTypedData` receives them as a second argument and `widget.js` refuses a larger
   amount. Relay's two approval contracts are now published (top-ups quickstart); changes to them come with at least 7 days'
   notice here. `GoodCash.version` is `0.4.0`.
-- Packages: `@goodcash/sdk` 0.2.1, `@goodcash/react` 0.2.0, `widget.js` 0.2.0.
+- Packages: `@goodcash/sdk` 0.2.2, `@goodcash/react` 0.2.1, `widget.js` 0.4.0. See [Updating](README.md#updating).
+- 28 Nov 2026: a customer whose first GoodDollar check (3 days) ran out gets a `not_verified` message that says to verify
+  once more, instead of "only needs to be done once". Same code; only the `message` text changed. `not_verified` and
+  `verification_unavailable` are now listed in [Errors](errors.md).
+- 28 Nov 2026: `@goodcash/sdk` 0.2.2 adds `balanceG(wallet)`. `@goodcash/react` 0.2.1 and `widget.js` show the customer's
+  G$ balance on the amount step with a "Use all" link, and will not go on with more than the wallet holds. The minimum
+  (`quote.minimumG`) now matches goodcash.xyz (about 5,050 G$), raised by any partner fee.

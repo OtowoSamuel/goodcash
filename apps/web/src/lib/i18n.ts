@@ -36,7 +36,6 @@ export interface Translations {
   connectWallet: string;
   connectedWallet: string;
   disconnect: string;
-  browserOnly: string;
   howItWorks: string;
   howItWorksStep1: string;
   howItWorksStep2: string;
@@ -118,6 +117,8 @@ export interface Translations {
   maxButton: string;
   reviewCashOut: string;
   rateUnavailableTryAgain: string;
+  payoutPricePaused: string;
+  tryAgain: string;
   estimateFinalAmountNote: string;
 
   // Step 4b keys (English-only; other languages fall back via getTranslations)
@@ -152,9 +153,6 @@ export interface Translations {
   doneButton: string;
 
   // Step 10 keys (English-only; other languages fall back via getTranslations)
-  miniPayBlockedTitle: string;
-  miniPayBlockedBody1: string;
-  miniPayBlockedBody2: string;
   copyGoodCashLink: string;
   linkCopied: string;
   openInBrowser: string;
@@ -187,9 +185,9 @@ export const translations: Record<Language, Partial<Translations>> = {
     readyToCashOut: 'Ready to cash out!',
     accumulating: `Accumulating to $${minUsdt} payout minimum`,
     daysToCashOut: 'Estimated days to cash-out',
-    partnerMinNote: `Payouts need at least about $${minUsdt} worth of G$ after fees.`,
+    partnerMinNote: `Payouts need at least $${minUsdt} worth of G$ after fees.`,
     youGive: 'You give',
-    youGet: 'You get (at least)',
+    youGet: "You'll receive",
     whatItCosts: 'What it costs',
     whyExplanation: '10% protocol exit contribution to the GoodDollar reserve + network gas (<$0.001).',
     exitContributionNote: 'The 10% exit contribution is levied by the GoodDollar Reserve protocol to support ongoing UBI.',
@@ -204,7 +202,6 @@ export const translations: Record<Language, Partial<Translations>> = {
     connectWallet: 'Connect wallet',
     connectedWallet: 'Connected wallet',
     disconnect: 'Disconnect',
-    browserOnly: 'Browser only',
     howItWorks: 'How it works',
     howItWorksStep1: 'Convert your G$ to dollars on Celo.',
     howItWorksStep2: 'We send it to a payout partner.',
@@ -217,13 +214,13 @@ export const translations: Record<Language, Partial<Translations>> = {
     routeExplanation: 'Your G$ is converted to dollars, then our payout partner pays naira into your bank.',
     details: 'Details',
     goodToKnowTitle: 'Good to know',
-    goodToKnowText: `Naira payouts need at least about $${minUsdt} worth of G$. Arrival time depends on the payout partner.`,
+    goodToKnowText: `Naira payouts need at least $${minUsdt} worth of G$. Arrival time depends on the payout partner.`,
     yourTotals: 'Your totals',
     totalCashOuts: 'Cash outs',
     totalGSwapped: 'G$ cashed out',
     totalNairaReceived: 'Naira received so far',
     whatStatusesMean: 'What the statuses mean',
-    statusOnItsWayExplanation: 'On its way: your G$ was converted and your bank is being paid.',
+    statusOnItsWayExplanation: 'Processing: your G$ was converted and your bank is being paid.',
     statusPaidExplanation: 'Paid: naira sent to your bank account.',
     receiptsTitle: 'Receipts',
     receiptsExplanation: 'Every cash out has an on-chain receipt you can check on the Celo explorer.',
@@ -236,7 +233,7 @@ export const translations: Record<Language, Partial<Translations>> = {
     privacyText: 'Wallet addresses are pseudonymous personal data. GoodCash analytics are wallet-level only and never include bank details, names, phone numbers, or raw partner responses. Swaps happen on Celo; the naira payout is handled by our payout partner.',
 
     yourBalance: 'Your balance',
-    aboutNairaAfterFees: 'about {naira} after fees',
+    aboutNairaAfterFees: 'Worth {naira} after fees',
     gToGo: '{n} G$ to go',
     readyToCashOutShort: 'Ready to cash out',
     firstPayout: 'First payout',
@@ -257,7 +254,7 @@ export const translations: Record<Language, Partial<Translations>> = {
     claimed: 'Claimed',
     backToHome: 'Back to home',
     youGiveG: 'You give',
-    youReceiveAbout: 'You receive about',
+    youReceiveAbout: "You receive at today's rate",
     atLeastUsdt: 'At least {usdt} USDT',
     priceProtection: 'Price protection',
     priceProtectionExplanation: 'Protects you if the price drops while your transaction is pending.',
@@ -282,8 +279,10 @@ export const translations: Record<Language, Partial<Translations>> = {
     gAmountLabel: 'G$ amount',
     maxButton: 'MAX',
     reviewCashOut: 'Review cash out',
-    rateUnavailableTryAgain: 'Rate unavailable, try again',
-    estimateFinalAmountNote: 'Estimate. Final amount is set by our payout partner when the order is created.',
+    rateUnavailableTryAgain: "We couldn't get today's price. Please try again in a moment.",
+    payoutPricePaused: "Cash out is paused until we get today's naira price. Your G$ is safe.",
+    tryAgain: 'Try again',
+    estimateFinalAmountNote: 'The exact amount is fixed when your order is created.',
     stepReview: 'Review',
     stepSwap: 'Convert',
     stepOrder: 'Payment',
@@ -297,15 +296,15 @@ export const translations: Record<Language, Partial<Translations>> = {
     retryingPayout: 'Retrying payout…',
     refreshQuote: 'Refresh quote',
     filterAll: 'All',
-    filterOnItsWay: 'On its way',
+    filterOnItsWay: 'Processing',
     filterPaid: 'Paid',
     statusPaid: 'Paid',
-    statusOnItsWay: 'On its way',
+    statusOnItsWay: 'Processing',
     statusUnknown: 'Checking status',
     receipt: 'Receipt',
 
     // Step 8 keys
-    nairaDelivered: 'Naira Delivered!',
+    nairaDelivered: 'Your naira has been sent to your bank',
     paidToYourBank: 'paid to your bank',
     viewTransactionReceipt: 'Receipt',
     doneButton: 'Done',
@@ -314,9 +313,6 @@ export const translations: Record<Language, Partial<Translations>> = {
     noMatchingTransactions: 'No transactions match this filter.',
 
     // Step 10 keys (English-only; other languages fall back via getTranslations)
-    miniPayBlockedTitle: 'MiniPay does not support G$',
-    miniPayBlockedBody1: 'GoodCash needs a wallet that can hold G$ and complete the claim flow. MiniPay does not support G$ and cannot be used for this product.',
-    miniPayBlockedBody2: 'We do not connect the MiniPay wallet, do not show your address, and we do not run any claim or swap flow inside MiniPay.',
     copyGoodCashLink: 'Copy GoodCash link',
     linkCopied: 'Link copied',
     openInBrowser: 'Open in browser',

@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { MagicWidget } from '@magic-ext/wallet-kit';
 import { getMagic, browserHasWallet, walletsForBrowser, type MagicLoginResult } from '../lib/magicWallet';
 import { Modal } from './Modal';
 import '../magicTheme.css';
-import { connectWithWalletConnect, WALLETCONNECT_ENABLED } from '../lib/walletConnect';
+import { connectGoodWallet, connectWithWalletConnect, WALLETCONNECT_ENABLED } from '../lib/walletConnect';
 import { connectOkx, isPhoneBrowser, okxAppLink, okxProvider } from '../lib/okxWallet';
 
 interface Props {
@@ -12,20 +12,25 @@ interface Props {
   onClose: () => void;
   /** A wallet app on the customer's phone connected (straight to Celo, outside Magic's panel). */
   onWalletApp: (address: string) => void;
+  /**
+   * 'magic' opens straight at email and passkey sign-in (the Welcome screen's "Sign in with email or passkey").
+   * 'wallet' goes straight to connecting a wallet app (the Welcome screen's "Use my wallet app"), without asking again.
+   */
+  start?: 'magic' | 'wallet';
 }
 
 /**
  * The "Connect wallet" panel from Magic's Wallet Kit, shown as a pop-up. It is loaded on demand: the Magic SDK
  * must be created first (it carries the Wallet Kit extension the panel needs).
  */
-export default function MagicConnect({ onConnected, onError, onClose, onWalletApp }: Props) {
+export default function MagicConnect({ onConnected, onError, onClose, onWalletApp, start }: Props) {
   const [ready, setReady] = useState(false);
   // A browser with no wallet in it (a phone browser, or a computer without a wallet extension) first asks how to
   // connect. Magic's own wallet list only knows Ethereum, not Celo, so wallet apps connect through our own link
   // that asks for Celo. Email and passkey sign-in stay with Magic.
   // A browser with OKX Wallet in it also asks first, so OKX can be picked (Magic's own list has no OKX).
   const hasOkx = okxProvider() !== null;
-  const [choice, setChoice] = useState<'ask' | 'magic'>(() => (browserHasWallet() && !hasOkx ? 'magic' : 'ask'));
+  const [choice, setChoice] = useState<'ask' | 'magic'>(() => (start === 'magic' || (browserHasWallet() && !hasOkx) ? 'magic' : 'ask'));
   const [busy, setBusy] = useState(false);
 
   const useWalletApp = async () => {
@@ -38,6 +43,16 @@ export default function MagicConnect({ onConnected, onError, onClose, onWalletAp
     }
   };
 
+  // GoodWallet in one tap (it must open straight from the tap: see connectGoodWallet)
+  const useGoodWallet = () => {
+    if (busy) return;
+    setBusy(true);
+    connectGoodWallet().then(onWalletApp, (e) => {
+      setBusy(false);
+      onError(e);
+    });
+  };
+
   const useOkx = async () => {
     if (busy) return;
     setBusy(true);
@@ -48,6 +63,15 @@ export default function MagicConnect({ onConnected, onError, onClose, onWalletAp
       onError(e);
     }
   };
+
+  // "Use my wallet app" on the Welcome screen: open the wallet app link at once (a browser wallet uses its own list)
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (start !== 'wallet' || choice !== 'ask' || autoStarted.current || !WALLETCONNECT_ENABLED || hasOkx) return;
+    autoStarted.current = true;
+    void useWalletApp();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (choice !== 'magic') return;
@@ -72,7 +96,12 @@ export default function MagicConnect({ onConnected, onError, onClose, onWalletAp
           </button>
         )}
         {WALLETCONNECT_ENABLED && (
-          <button type="button" className={hasOkx ? 'gc-btn gc-btn--white' : 'gc-btn'} disabled={busy} onClick={useWalletApp}>
+          <button type="button" className={hasOkx ? 'gc-btn gc-btn--white' : 'gc-btn'} disabled={busy} onClick={useGoodWallet}>
+            {busy ? 'Opening your wallet…' : 'Use GoodWallet'}
+          </button>
+        )}
+        {WALLETCONNECT_ENABLED && (
+          <button type="button" className="gc-btn gc-btn--white" disabled={busy} onClick={useWalletApp}>
             {busy ? 'Opening your wallet…' : 'Use my wallet app'}
           </button>
         )}

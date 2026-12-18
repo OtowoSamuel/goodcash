@@ -13,6 +13,8 @@ interface Props {
   onVerified?: () => void;
   /** Asks again; resolves with the answer. */
   onRecheck: () => Promise<VerifiedStatus>;
+  /** GoodDollar verified them before and it ran out (the first check lasts 3 days): ask them to verify once more */
+  again?: boolean;
   /** For tests: replaces the real start (sign, then go to GoodDollar) */
   start?: (wallet: string, intent: VerifyIntent) => Promise<void>;
 }
@@ -21,7 +23,7 @@ interface Props {
  * Shown instead of adding G$ or cashing out while the wallet is not verified with GoodDollar. The wallet they are
  * already signed in with signs GoodDollar's request here, on our site, so GoodDollar never asks them to log in again.
  */
-export const VerifyGate: React.FC<Props> = ({ wallet, intent, onClose, onVerified, onRecheck, start = startGoodDollarVerification }) => {
+export const VerifyGate: React.FC<Props> = ({ wallet, intent, onClose, onVerified, onRecheck, again = false, start = startGoodDollarVerification }) => {
   const [busy, setBusy] = useState<'signing' | 'checking' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [stillNot, setStillNot] = useState(false);
@@ -52,24 +54,28 @@ export const VerifyGate: React.FC<Props> = ({ wallet, intent, onClose, onVerifie
   return (
     <Modal
       label="Verify with GoodDollar"
-      title="One quick step: verify"
+      title={again ? 'Verify once more' : 'One quick step: verify'}
       onClose={onClose}
       footer={
         <div style={{ display: 'flex', gap: 10, width: '100%', flexWrap: 'wrap' }}>
-          <button type="button" onClick={verify} disabled={busy !== null} className="gc-btn gc-btn--yellow gc-hit" style={{ height: 46, flex: '1 1 160px' }}>
+          <button type="button" onClick={verify} disabled={busy !== null} className="gc-btn gc-btn--yellow gc-hit" style={{ flex: '1 1 160px' }}>
             {busy === 'signing' ? 'Check your wallet…' : 'Verify with GoodDollar'}
           </button>
-          <button type="button" onClick={check} disabled={busy !== null} className="gc-btn gc-btn--white gc-hit" style={{ height: 46, flex: '1 1 160px' }}>
+          <button type="button" onClick={check} disabled={busy !== null} className="gc-btn gc-btn--white gc-hit" style={{ flex: '1 1 160px' }}>
             {busy === 'checking' ? 'Checking…' : "I've verified"}
           </button>
         </div>
       }
     >
       <p style={{ margin: '0 0 10px' }}>
-        Verifying with GoodDollar is part of adding G$ and cashing out. It is quick, free, and only needs to be done once.
+        {again
+          ? 'GoodDollar needs one more face check. This one lasts 6 months. Quick and free.'
+          : intent === 'claim'
+            ? 'Verifying with GoodDollar lets you claim free G$ here every day. It is quick and free.'
+            : 'Verifying with GoodDollar is part of adding G$ and cashing out. It is quick and free.'}
       </p>
       <p style={{ margin: 0 }}>
-        Your wallet will ask you to approve a free message (no money is sent). Then GoodDollar opens for a short face check, and brings you back here to carry on.
+        Approve a free message in your wallet. GoodDollar opens for a quick face check, then brings you back.
       </p>
       {busy === 'signing' && (
         <p role="status" style={{ margin: '12px 0 0', fontWeight: 600 }}>
@@ -78,7 +84,7 @@ export const VerifyGate: React.FC<Props> = ({ wallet, intent, onClose, onVerifie
       )}
       {stillNot && (
         <p role="status" style={{ margin: '12px 0 0', fontWeight: 600 }}>
-          GoodDollar does not show this wallet as verified yet. It can take a minute after you finish. Please try again shortly.
+          Not verified yet. It can take a minute after you finish. Try again soon.
         </p>
       )}
       {problem && (

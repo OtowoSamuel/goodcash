@@ -73,6 +73,32 @@ STATS_EXCLUDE_WALLETS = ""
 # It also needs the secret VOTE_TANK_KEY (the tank wallet's key, set with wrangler secret put). Without that key it stays off.
 # Set to "false" to switch it off at once.
 VOTE_TANK_ENABLED = "true"
+TELEGRAM_BOT_ENABLED = "true"
+# Cash Out Week, 10 to 15 Dec 2026 (cashOutFee.ts and bonus.ts). Lagos is UTC+1.
+# The free network fee is extended to 31 Jan 2027 (founder, 15 Dec), until cash outs move to router V3; the bonus still ends 15 Dec.
+CASHOUT_FEE_ENABLED = "true"
+CASHOUT_FEE_UNTIL = "2027-01-31T22:59:59Z"
+# Free network fee for G$ sends (founder, 16 Dec 2026): same tank and reserve, 5 a day per person, 200 a day in all
+SEND_FEE_ENABLED = "true"
+SEND_FEE_PER_PERSON = "5"
+SEND_FEE_DAILY_CAP = "200"
+CASHOUT_FEE_MIN_G = "5000"
+CASHOUT_FEE_DAILY_CAP = "80"
+BONUS_ENABLED = "true"
+BONUS_G = "1900"
+BONUS_START = "2026-12-09T16:30:00Z"
+BONUS_END = "2026-12-15T22:59:59Z"
+BONUS_MAX = "200"
+TELEGRAM_OWNER_ID = "8036138488"
+# Referral rewards (src/referral.ts): every 2 friends who are GoodDollar-verified and claim after accepting earn the
+# inviter G$ 6,500, and each friend G$ 1,000, sent automatically from the referral wallet. Checking friends always runs; PAYING needs this set to
+# "true" AND the secret REFERRAL_KEY (the referral wallet's key, set with wrangler secret put). Top that wallet up by hand.
+REFERRAL_PAY_ENABLED = "true"
+# Most G$ of rewards and welcome gifts paid in one day (about 23 counted friends)
+REFERRAL_DAILY_G = "320000"
+# Each top-up fills the wallet to this much CELO. The shared vote (GoodCash + GoodBuildIt) needs about 0.2 CELO in the
+# wallet at today's fee (about 0.1 CELO is spent, the rest stays with the voter). 0.1 was too little.
+VOTE_TANK_CELO = "0.25"
 # Partner API (/v1). On since 9 Nov 2026. Set to "false" to switch it off at once (nothing else changes).
 PARTNER_API_ENABLED = "true"
 # Naira in for partners (top-ups). Set to "false" to switch it off at once. Live mode also needs each partner switched on.

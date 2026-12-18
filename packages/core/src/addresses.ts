@@ -9,8 +9,6 @@ export const G_DOLLAR: Hex = '0x62B8B11039FcfE5aB0C56E502b1C372A3d2a9c7A';
 export const USDT: Hex = '0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e';
 export const USDM: Hex = '0x765DE816845861e75A25fCA122bb6898B8B1282a';
 
-/** The original three-step router (owner: team wallet). */
-export const ROUTER_V1: Hex = '0xA4338586d4B2f0E1641C54b8cF0d53CD06B5c407';
 /** The one-tap router customers use (owner: the GoodCash Safe; it can only pause). */
 export const ROUTER_V2: Hex = '0x546698368a246539Df5e641EdC2b79c5782ea359';
 export const GOODCASH_SAFE: Hex = '0x735Ef948F746bc141D04042d2A18aA7f967bce2f';

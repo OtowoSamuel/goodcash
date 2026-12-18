@@ -1,6 +1,6 @@
 /**
  * Sending the one cash-out transaction from any wallet: a browser/mobile wallet (EIP-1193 provider such as
- * window.ethereum, WalletConnect, Magic, MiniPay), a viem WalletClient (including server wallets with a local
+ * window.ethereum, WalletConnect, Magic), a viem WalletClient (including server wallets with a local
  * account), or your own send function (ethers, a custody API, ...).
  */
 import { CASH_OUT_PAID_TOPIC, CELO_CHAIN_HEX, CELO_CHAIN_ID, CELO_RPC_DEFAULT, provesNothingWasSent, isUserRejection, type CashOutTransaction, type Hex } from './core';

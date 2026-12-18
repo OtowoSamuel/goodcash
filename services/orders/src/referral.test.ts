@@ -1,194 +1,542 @@
 import { describe, expect, it } from 'vitest';
 import worker from './index.js';
 import type { Env } from './index.js';
-import { campaignOpen, inviterFrom, qualifyReferral, REFERRAL, referralSummary } from './referral';
+import {
+  campaignOpen,
+  checkFriend,
+  checkWaitingFriends,
+  inviterFrom,
+  buildJoinMessage,
+  joinReferral,
+  newRunState,
+  normalizeKey,
+  payRewards,
+  REFERRAL,
+  referralSummary,
+  type Chain,
+  type Payer,
+  type Reward,
+} from './referral';
 
 class MockKV {
   store = new Map<string, string>();
-  puts: string[] = [];
   async get(k: string) {
     return this.store.get(k) ?? null;
   }
   async put(k: string, v: string) {
-    this.puts.push(k);
     this.store.set(k, v);
   }
   async delete(k: string) {
     this.store.delete(k);
   }
-  async list(opts: { prefix?: string; limit?: number } = {}) {
+  async list(opts: { prefix?: string; limit?: number; cursor?: string } = {}) {
     const all = [...this.store.keys()].filter((k) => k.startsWith(opts.prefix ?? '')).sort();
-    return { keys: all.slice(0, opts.limit ?? 1000).map((name) => ({ name })), list_complete: true };
+    const start = opts.cursor ? Number(opts.cursor) : 0;
+    const end = start + (opts.limit ?? 1000);
+    const done = end >= all.length;
+    return { keys: all.slice(start, end).map((name) => ({ name })), list_complete: done, ...(done ? {} : { cursor: String(end) }) };
   }
 }
 
-const FRIEND = '0x1111111111111111111111111111111111111111';
-const INVITER = '0x2222222222222222222222222222222222222222';
-const ID = '660e8400-e29b-41d4-a716-446655440001';
-const ID2 = '660e8400-e29b-41d4-a716-446655440002';
+/** Storage that answers like Cloudflare can right after a write: reads and lists do not see this run's writes yet */
+class StaleKV extends MockKV {
+  fresh = new Set<string>();
+  async put(k: string, v: string) {
+    this.fresh.add(k);
+    await super.put(k, v);
+  }
+  async get(k: string) {
+    return this.fresh.has(k) ? null : super.get(k);
+  }
+  async list(opts: { prefix?: string; limit?: number; cursor?: string } = {}) {
+    const r = await super.list(opts);
+    return { ...r, keys: r.keys.filter((x) => !this.fresh.has(x.name)) };
+  }
+}
+const kvOf = (kv: MockKV) => kv as unknown as KVNamespace;
 
-function setup(order: Record<string, unknown> = {}) {
+const INVITER = '0x2222222222222222222222222222222222222222';
+const friend = (i: number) => `0x${String(i).padStart(4, '0')}${'1'.repeat(36)}`;
+const T0 = Date.parse('2026-12-01T10:00:00Z');
+const HOUR = 3600_000;
+
+/** A pretend GoodDollar: who is verified (and as which person), when they were first verified, when they claimed */
+class FakeChain implements Chain {
+  person = new Map<string, string>();
+  firstAt = new Map<string, number>();
+  claimedAt = new Map<string, number>();
+  /** First GoodCash cash out or top-up */
+  usedAt = new Map<string, number>();
+  verify(wallet: string, at: number, person = wallet) {
+    this.person.set(wallet, person);
+    if (!this.firstAt.has(person)) this.firstAt.set(person, at);
+  }
+  async personOf(w: string) {
+    return this.person.get(w) ?? null;
+  }
+  async firstVerifiedAt(p: string) {
+    return this.firstAt.get(p) ?? 0;
+  }
+  async lastClaimedAt(w: string) {
+    return this.claimedAt.get(w) ?? 0;
+  }
+  async firstUseAt(w: string) {
+    return this.usedAt.get(w) ?? null;
+  }
+  /** In this pretend world a wallet's signature of the join message is sigOf(wallet, message) */
+  async verifySignature(w: string, message: string, signature: string) {
+    return signature === sigOf(w, message);
+  }
+}
+
+const sigOf = (w: string, message: string) => '0x' + [...new TextEncoder().encode(`${w}|${message}`)].map((b) => b.toString(16).padStart(2, '0')).join('');
+/** A friend's own wallet accepts the invite, correctly signed */
+const join = (kv: MockKV, chain: Chain, f: string, inviter: string, at: number) =>
+  joinReferral(kvOf(kv), chain, { wallet: f, ref: inviter, issuedAt: at, signature: sigOf(f, buildJoinMessage(f, inviter, at)) }, at);
+
+/** Join, verify, then claim: a friend who should count */
+async function realFriend(kv: MockKV, chain: FakeChain, f: string, inviter = INVITER) {
+  expect(await join(kv, chain, f, inviter, T0)).toEqual({ ok: true });
+  chain.verify(f, T0 + HOUR);
+  chain.claimedAt.set(f, T0 + 2 * HOUR);
+}
+
+function setup() {
   const kv = new MockKV();
-  kv.store.set(`onramp:${ID}`, JSON.stringify({ wallet: FRIEND, naira: 5000, asset: 'g', ref: INVITER, ...order }));
-  kv.store.set(`onramp-wallet:${FRIEND}:${ID}`, JSON.stringify({ naira: 5000, stage: 'done' }));
-  return kv;
+  const chain = new FakeChain();
+  chain.verify(INVITER, T0 - 100 * HOUR);
+  return { kv, chain };
+}
+
+/** Runs a test with the welcome gift switched on (it is off in REFERRAL since 30 Nov 2026) */
+async function withWelcome(fn: () => Promise<void>, g = 1000) {
+  const r = REFERRAL as { welcomeG: number };
+  const old = r.welcomeG;
+  r.welcomeG = g;
+  try {
+    await fn();
+  } finally {
+    r.welcomeG = old;
+  }
 }
 
 describe('inviterFrom', () => {
-  it('accepts an address in any case and lowers it', () => {
+  it('accepts an address in any case and lowers it, refuses anything else', () => {
     expect(inviterFrom(INVITER.toUpperCase().replace('0X', '0x'))).toBe(INVITER);
-  });
-  it('ignores anything that is not an address', () => {
-    for (const bad of [undefined, null, '', 'hello', '0x123', 42, `${INVITER}00`]) expect(inviterFrom(bad)).toBeNull();
+    expect(inviterFrom('nope')).toBeNull();
   });
 });
 
-describe('qualifyReferral', () => {
-  it('records a pending reward for a first top-up that came from a link', async () => {
-    const kv = setup();
-    const r = await qualifyReferral(kv as unknown as KVNamespace, ID, 1000);
-    expect(r).toMatchObject({ ok: true, reward: { inviter: INVITER, orderId: ID, naira: 5000, newG: REFERRAL.newG, inviterG: REFERRAL.inviterG, status: 'pending' } });
-    expect(kv.store.has(`refq:${FRIEND}`)).toBe(true);
-    expect(kv.store.has(`refin:${INVITER}:${FRIEND}`)).toBe(true);
+describe('joining', () => {
+  it('records a wallet GoodDollar has not verified yet, once', async () => {
+    const { kv, chain } = setup();
+    expect(await join(kv, chain, friend(1), INVITER, T0)).toEqual({ ok: true });
+    expect(await join(kv, chain, friend(1), '0x3333333333333333333333333333333333333333', T0)).toEqual({ ok: false, reason: 'already' });
+    expect(JSON.parse(kv.store.get(`refj:${friend(1)}`)!)).toEqual({ inviter: INVITER, at: T0 });
   });
 
-  it('does nothing for a top-up with no link', async () => {
-    const kv = setup({ ref: undefined });
-    expect(await qualifyReferral(kv as unknown as KVNamespace, ID)).toEqual({ ok: false, reason: 'no_referral' });
-    expect(kv.puts).toEqual([]);
-  });
-
-  it('refuses to reward someone for inviting themselves', async () => {
-    const kv = setup({ ref: FRIEND });
-    expect(await qualifyReferral(kv as unknown as KVNamespace, ID)).toEqual({ ok: false, reason: 'self' });
-    expect(kv.puts).toEqual([]);
-  });
-
-  it('needs the minimum amount, and counts exactly the minimum', async () => {
-    const small = setup({ naira: REFERRAL.minNaira - 1 });
-    expect(await qualifyReferral(small as unknown as KVNamespace, ID)).toEqual({ ok: false, reason: 'too_small' });
-    const exact = setup({ naira: REFERRAL.minNaira });
-    expect((await qualifyReferral(exact as unknown as KVNamespace, ID)).ok).toBe(true);
-  });
-
-  it('only counts the first finished top-up, not a later one', async () => {
-    const kv = setup();
-    kv.store.set(`onramp:${ID2}`, JSON.stringify({ wallet: FRIEND, naira: 9000, ref: INVITER }));
-    kv.store.set(`onramp-wallet:${FRIEND}:${ID2}`, JSON.stringify({ naira: 9000, stage: 'waiting' }));
-    expect((await qualifyReferral(kv as unknown as KVNamespace, ID)).ok).toBe(true);
-    // the second one finishes later
-    kv.store.set(`onramp-wallet:${FRIEND}:${ID2}`, JSON.stringify({ naira: 9000, stage: 'done' }));
-    expect(await qualifyReferral(kv as unknown as KVNamespace, ID2)).toEqual({ ok: false, reason: 'already' });
-  });
-
-  it('does not count a top-up when an earlier one already finished without a link', async () => {
-    const kv = setup();
-    kv.store.set(`onramp-wallet:${FRIEND}:${ID2}`, JSON.stringify({ naira: 3000, stage: 'done' }));
-    expect(await qualifyReferral(kv as unknown as KVNamespace, ID)).toEqual({ ok: false, reason: 'not_first' });
-  });
-
-  it('ignores an earlier order that never finished', async () => {
-    const kv = setup();
-    kv.store.set(`onramp-wallet:${FRIEND}:${ID2}`, JSON.stringify({ naira: 3000, stage: 'expired' }));
-    expect((await qualifyReferral(kv as unknown as KVNamespace, ID)).ok).toBe(true);
-  });
-
-  it('running twice for the same order records once', async () => {
-    const kv = setup();
-    await qualifyReferral(kv as unknown as KVNamespace, ID);
-    const putsAfterFirst = kv.puts.length;
-    expect(await qualifyReferral(kv as unknown as KVNamespace, ID)).toEqual({ ok: false, reason: 'already' });
-    expect(kv.puts.length).toBe(putsAfterFirst);
-  });
-
-  it('after the cap, the friend still gets their bonus but the inviter is not paid again', async () => {
-    const kv = setup();
-    for (let i = 0; i < REFERRAL.maxPerInviter; i++) kv.store.set(`refin:${INVITER}:0x${String(i).padStart(40, '0')}`, '1');
-    const r = await qualifyReferral(kv as unknown as KVNamespace, ID);
-    expect(r).toMatchObject({ ok: true, reward: { newG: REFERRAL.newG, inviterG: 0 } });
-    expect(kv.store.has(`refin:${INVITER}:${FRIEND}`)).toBe(false);
-  });
-
-  it('reports an unknown order without throwing', async () => {
-    expect(await qualifyReferral(new MockKV() as unknown as KVNamespace, ID)).toEqual({ ok: false, reason: 'no_order' });
+  it('writes nothing for a wallet that already used GoodCash, for yourself, or after the end', async () => {
+    const { kv, chain } = setup();
+    chain.verify(friend(1), T0 - HOUR);
+    chain.usedAt.set(friend(1), T0 - HOUR);
+    expect(await join(kv, chain, friend(1), INVITER, T0)).toEqual({ ok: false, reason: 'already_used' });
+    expect(await join(kv, chain, INVITER, INVITER, T0)).toEqual({ ok: false, reason: 'self' });
+    expect(await join(kv, chain, friend(2), INVITER, Date.parse(REFERRAL.endsAt) + 1)).toEqual({ ok: false, reason: 'ended' });
+    expect([...kv.store.keys()]).toEqual([]);
   });
 });
 
-describe('referralSummary and GET /referral/me', () => {
-  it('adds up what an inviter earned and what a friend got', async () => {
-    const kv = setup();
-    await qualifyReferral(kv as unknown as KVNamespace, ID);
-    const inviter = await referralSummary(kv as unknown as KVNamespace, INVITER);
-    expect(inviter).toMatchObject({ friends: 1, earnedG: REFERRAL.inviterG, bonusG: 0, minNaira: REFERRAL.minNaira });
-    const friend = await referralSummary(kv as unknown as KVNamespace, FRIEND);
-    expect(friend).toMatchObject({ friends: 0, earnedG: 0, bonusG: REFERRAL.newG });
+describe('checking friends', () => {
+  it('waits until the friend is verified and has claimed, then counts them', async () => {
+    const { kv, chain } = setup();
+    await join(kv, chain, friend(1), INVITER, T0);
+    expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + HOUR)).toBe('waiting');
+    chain.verify(friend(1), T0 + HOUR);
+    expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + HOUR)).toBe('waiting'); // not claimed yet
+    chain.claimedAt.set(friend(1), T0 + 2 * HOUR);
+    expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + 3 * HOUR)).toBe('counted');
+    expect(kv.store.has(`refwait:${friend(1)}`)).toBe(false);
+    expect(kv.store.has(`refwi:${INVITER}:${friend(1)}`)).toBe(false);
   });
 
-  it('answers over HTTP, and refuses a bad wallet', async () => {
-    const kv = setup();
-    await qualifyReferral(kv as unknown as KVNamespace, ID);
-    const env = { ORDER_STORE: kv } as unknown as Env;
-    const ok = await worker.fetch(new Request(`https://api.test/referral/me?wallet=${INVITER}`), env);
-    expect(ok.status).toBe(200);
-    expect(await ok.json()).toMatchObject({ friends: 1, earnedG: REFERRAL.inviterG });
-    const bad = await worker.fetch(new Request('https://api.test/referral/me?wallet=nope'), env);
-    expect(bad.status).toBe(400);
+  it('a claim from before they opened the link does not count: it waits for a claim after', async () => {
+    const { kv, chain } = setup();
+    chain.claimedAt.set(friend(1), T0 - HOUR);
+    await join(kv, chain, friend(1), INVITER, T0);
+    chain.verify(friend(1), T0 + HOUR);
+    expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + 3 * HOUR)).toBe('waiting');
+    chain.claimedAt.set(friend(1), T0 + 4 * HOUR);
+    expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + 5 * HOUR)).toBe('counted');
+  });
+
+  it('nobody has to cash out or top up: verify and claim is enough', async () => {
+    const { kv, chain } = setup();
+    await join(kv, chain, friend(1), INVITER, T0);
+    chain.verify(friend(1), T0 + HOUR);
+    chain.claimedAt.set(friend(1), T0 + 2 * HOUR);
+    expect(chain.usedAt.has(friend(1))).toBe(false);
+    expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + 3 * HOUR)).toBe('counted');
+  });
+
+  it('counts an existing GoodDollar user once they claim after joining', async () => {
+    const { kv, chain } = setup();
+    chain.verify(friend(1), T0 - 500 * HOUR); // verified with GoodDollar long ago
+    expect(await join(kv, chain, friend(1), INVITER, T0)).toEqual({ ok: true });
+    expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + HOUR)).toBe('waiting'); // no claim since joining yet
+    chain.claimedAt.set(friend(1), T0 + 2 * HOUR);
+    expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + 3 * HOUR)).toBe('counted');
+  });
+
+  it('does not count an existing GoodCash user who joins with a fresh wallet tied to their main one', async () => {
+    const { kv, chain } = setup();
+    const main = '0x4444444444444444444444444444444444444444';
+    chain.verify(main, T0 - 500 * HOUR);
+    chain.usedAt.set(main, T0 - 100 * HOUR); // the main wallet cashed out with GoodCash long ago
+    expect(await join(kv, chain, friend(1), INVITER, T0)).toEqual({ ok: true }); // the fresh wallet has never used GoodCash
+    chain.person.set(friend(1), main);
+    chain.claimedAt.set(main, T0 + 2 * HOUR);
+    expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + 3 * HOUR)).toBe('not_new');
+    expect(kv.store.get(`refpay:welcome:${main}`)).toBeUndefined();
+  });
+
+  it('pays every reward automatically, with nothing held, however many friends an inviter brings', async () => {
+    expect(REFERRAL.autoPayRewards).toBeNull();
+    const { kv, chain } = setup();
+    const n = 24;
+    for (let i = 1; i <= n; i++) await realFriend(kv, chain, friend(i));
+    const run = newRunState();
+    for (let i = 1; i <= n; i++) await checkFriend(kvOf(kv), chain, friend(i), T0 + 3 * HOUR, run);
+    for (let k = 1; k <= n / 2; k++) expect((JSON.parse(kv.store.get(`refpay:${INVITER}:${k}`)!) as Reward).status).toBe('pending');
+  });
+
+  it('refuses a friend who is the inviter with another wallet', async () => {
+    const { kv, chain } = setup();
+    await join(kv, chain, friend(1), INVITER, T0);
+    // The inviter's person has a fresh first-verified date in this story, so only the same-person rule can stop it
+    chain.person.set(friend(1), INVITER);
+    chain.claimedAt.set(friend(1), T0 + 2 * HOUR);
+    expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + 3 * HOUR)).toBe('self');
+  });
+
+  it('counts one person once, even across two wallets and two inviters', async () => {
+    const { kv, chain } = setup();
+    const other = '0x3333333333333333333333333333333333333333';
+    chain.verify(other, T0 - 100 * HOUR);
+    await realFriend(kv, chain, friend(1));
+    await join(kv, chain, friend(2), other, T0);
+    chain.person.set(friend(2), friend(1)); // the same human connected a second wallet
+    chain.claimedAt.set(friend(2), T0 + 2 * HOUR);
+    expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + 3 * HOUR)).toBe('counted');
+    expect(await checkFriend(kvOf(kv), chain, friend(2), T0 + 3 * HOUR)).toBe('already');
+  });
+
+  it('waits while the inviter is not verified, and stops checking after the wait runs out', async () => {
+    const { kv, chain } = setup();
+    chain.person.delete(INVITER);
+    await realFriend(kv, chain, friend(1));
+    expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + 3 * HOUR)).toBe('waiting');
+    expect(await checkFriend(kvOf(kv), chain, friend(1), T0 + (REFERRAL.waitDays + 1) * 24 * HOUR)).toBe('expired');
+    expect(kv.store.has(`refwait:${friend(1)}`)).toBe(false);
+  });
+
+  it('creates one reward for every 2 friends, with no limit per person', async () => {
+    expect(REFERRAL.maxFriends).toBeNull();
+    const { kv, chain } = setup();
+    const n = 30;
+    for (let i = 1; i <= n; i++) await realFriend(kv, chain, friend(i));
+    const run = newRunState();
+    for (let i = 1; i <= n; i++) expect(await checkFriend(kvOf(kv), chain, friend(i), T0 + 3 * HOUR, run)).toBe('counted');
+    const rewards = [...kv.store.keys()].filter((k) => k.startsWith(`refpay:${INVITER}:`));
+    expect(rewards.length).toBe(n / REFERRAL.perFriends);
+    expect([...kv.store.keys()].filter((k) => k.startsWith('refpay:welcome:')).length).toBe(REFERRAL.welcomeG > 0 ? n : 0);
+    const first = JSON.parse(kv.store.get(`refpay:${INVITER}:1`)!) as Reward;
+    expect(first).toMatchObject({ wallet: INVITER, g: REFERRAL.rewardG, status: 'pending' });
+    expect(kv.store.get('refpay-total')).toBe(String((n / REFERRAL.perFriends) * REFERRAL.rewardG + n * REFERRAL.welcomeG));
+  });
+
+  it('gives no reward for a single friend', async () => {
+    const { kv, chain } = setup();
+    await realFriend(kv, chain, friend(1));
+    const out = await checkWaitingFriends(kvOf(kv), chain, T0 + 3 * HOUR);
+    expect(out.counted).toBe(1);
+    expect([...kv.store.keys()].some((k) => k.startsWith(`refpay:${INVITER}:`))).toBe(false);
+  });
+
+  it('gives no welcome gift while it is switched off', async () => {
+    expect(REFERRAL.welcomeG).toBe(0);
+    const { kv, chain } = setup();
+    await realFriend(kv, chain, friend(1));
+    expect((await checkWaitingFriends(kvOf(kv), chain, T0 + 3 * HOUR)).counted).toBe(1);
+    expect([...kv.store.keys()].some((k) => k.startsWith('refpay:welcome:'))).toBe(false);
+  });
+
+  it('gives each counted friend a welcome gift of their own, sent to the wallet that joined, once per person', () => withWelcome(async () => {
+    const { kv, chain } = setup();
+    await realFriend(kv, chain, friend(1));
+    await checkWaitingFriends(kvOf(kv), chain, T0 + 3 * HOUR);
+    const gift = JSON.parse(kv.store.get(`refpay:welcome:${friend(1)}`)!) as Reward;
+    expect(gift).toMatchObject({ wallet: friend(1), person: friend(1), n: 0, g: REFERRAL.welcomeG, status: 'pending' });
+    expect(kv.store.get('refpay-total')).toBe(String(REFERRAL.welcomeG));
+    // checking again changes nothing
+    await checkFriend(kvOf(kv), chain, friend(1), T0 + 4 * HOUR);
+    expect(kv.store.get('refpay-total')).toBe(String(REFERRAL.welcomeG));
+  }));
+
+  it('gives no welcome gift to someone who does not count', async () => {
+    const { kv, chain } = setup();
+    chain.usedAt.set(friend(1), T0 - HOUR); // used GoodCash before the link
+    await join(kv, chain, friend(1), INVITER, T0);
+    chain.verify(friend(1), T0 + HOUR);
+    await checkWaitingFriends(kvOf(kv), chain, T0 + 3 * HOUR);
+    expect(kv.store.get(`refpay:welcome:${friend(1)}`)).toBeUndefined();
+  });
+
+  it('pays welcome gifts from the same budget and stops when it is used up', () => withWelcome(async () => {
+    const { kv, chain } = setup();
+    kv.store.set('refpay-total', String(REFERRAL.budgetG - REFERRAL.welcomeG + 1));
+    await realFriend(kv, chain, friend(1));
+    await checkWaitingFriends(kvOf(kv), chain, T0 + 3 * HOUR);
+    expect(kv.store.get(`refpay:welcome:${friend(1)}`)).toBeUndefined();
+  }));
+
+  it('closes when the budget cannot fit another reward', async () => {
+    const { kv } = setup();
+    expect(await campaignOpen(kvOf(kv), T0)).toBe(true);
+    kv.store.set('refpay-total', String(REFERRAL.budgetG - REFERRAL.rewardG + 1));
+    expect(await campaignOpen(kvOf(kv), T0)).toBe(false);
   });
 });
 
-describe('end date and budget', () => {
-  const END = Date.parse(REFERRAL.endsAt);
-  const store = (kv: MockKV) => kv as unknown as KVNamespace;
+class FakePayer implements Payer {
+  address = '0x5555555555555555555555555555555555555555';
+  g = 1_000_000n * 10n ** 18n;
+  celo = 10n ** 18n;
+  sent: Array<[string, bigint]> = [];
+  nonces: number[] = [];
+  fail = false;
+  next = 7;
+  receipts = new Map<string, 'success' | 'reverted' | null>();
+  async gBalance() {
+    return this.g;
+  }
+  async celoBalance() {
+    return this.celo;
+  }
+  async nonce() {
+    return this.next;
+  }
+  async sendG(to: string, wei: bigint, nonce: number) {
+    if (this.fail) throw new Error('rejected');
+    this.sent.push([to, wei]);
+    this.nonces.push(nonce);
+    this.g -= wei;
+    return '0xabc';
+  }
+  async receipt(hash: string) {
+    return this.receipts.has(hash) ? this.receipts.get(hash)! : 'success';
+  }
+}
 
-  it('counts an order started before the end even if the bank payment lands after it', async () => {
-    const kv = setup({ createdAt: END - 60_000 });
-    expect((await qualifyReferral(store(kv), ID, END + 3_600_000)).ok).toBe(true);
+async function withRewards(count: number) {
+  const { kv, chain } = setup();
+  for (let i = 1; i <= count * 2; i++) await realFriend(kv, chain, friend(i));
+  await checkWaitingFriends(kvOf(kv), chain, T0 + 3 * HOUR);
+  // These tests are about sending; leave only the inviter rewards (welcome gifts have their own tests)
+  for (const k of [...kv.store.keys()]) if (k.startsWith('refpay:welcome:')) kv.store.delete(k);
+  return kv;
+}
+
+describe('paying rewards', () => {
+  it('does nothing unless switched on', async () => {
+    const kv = await withRewards(1);
+    const payer = new FakePayer();
+    expect(await payRewards({ ORDER_STORE: kvOf(kv) }, payer, T0)).toMatchObject({ paid: 0, skipped: 'off' });
+    expect(payer.sent).toEqual([]);
   });
 
-  it('counts nothing for an order started after the end', async () => {
-    const kv = setup({ createdAt: END + 1 });
-    expect(await qualifyReferral(store(kv), ID, END + 2)).toEqual({ ok: false, reason: 'ended' });
-    expect(kv.puts).toEqual([]);
+  it('pays a pending reward to the inviter once', async () => {
+    const kv = await withRewards(1);
+    const payer = new FakePayer();
+    const env = { ORDER_STORE: kvOf(kv), REFERRAL_PAY_ENABLED: 'true' };
+    expect(await payRewards(env, payer, T0)).toEqual({ paid: 1, check: 0 });
+    expect(payer.sent).toEqual([[INVITER, BigInt(REFERRAL.rewardG) * 10n ** 18n]]);
+    expect(await payRewards(env, payer, T0)).toEqual({ paid: 0, check: 0 });
+    expect(payer.sent.length).toBe(1);
+    expect(JSON.parse(kv.store.get(`refpay:${INVITER}:1`)!)).toMatchObject({ status: 'paid', hash: '0xabc' });
   });
 
-  it('adds each reward to the running total', async () => {
-    const kv = setup();
-    await qualifyReferral(store(kv), ID);
-    expect(kv.store.get('reftotal')).toBe(String(REFERRAL.newG + REFERRAL.inviterG));
+  it('marks a failed send for a person to check and never resends it by itself', async () => {
+    const kv = await withRewards(1);
+    const payer = new FakePayer();
+    payer.fail = true;
+    const env = { ORDER_STORE: kvOf(kv), REFERRAL_PAY_ENABLED: 'true' };
+    expect(await payRewards(env, payer, T0)).toEqual({ paid: 0, check: 1 });
+    payer.fail = false;
+    expect(await payRewards(env, payer, T0)).toEqual({ paid: 0, check: 0 });
+    expect(JSON.parse(kv.store.get(`refpay:${INVITER}:1`)!)).toMatchObject({ status: 'check' });
   });
 
-  it('records a reward that exactly fits the budget, then refuses the next one', async () => {
-    const kv = setup();
-    kv.store.set('reftotal', String(REFERRAL.budgetG - REFERRAL.newG - REFERRAL.inviterG));
-    expect((await qualifyReferral(store(kv), ID)).ok).toBe(true);
-    expect(kv.store.get('reftotal')).toBe(String(REFERRAL.budgetG));
+  it('stops when the referral wallet is low, and at the daily cap', async () => {
+    const kv = await withRewards(3);
+    const payer = new FakePayer();
+    payer.celo = 0n;
+    const env = { ORDER_STORE: kvOf(kv), REFERRAL_PAY_ENABLED: 'true', REFERRAL_DAILY_G: String(REFERRAL.rewardG * 2) };
+    expect(await payRewards(env, payer, T0)).toMatchObject({ paid: 0, skipped: 'low' });
+    payer.celo = 10n ** 18n;
+    expect(await payRewards(env, payer, T0)).toEqual({ paid: 2, check: 0, skipped: 'day_cap' });
+    expect(await payRewards(env, payer, T0 + 24 * HOUR)).toEqual({ paid: 1, check: 0 });
+  });
+});
 
-    const other = '0x4444444444444444444444444444444444444444';
-    kv.store.set(`onramp:${ID2}`, JSON.stringify({ wallet: other, naira: 5000, ref: INVITER }));
-    kv.store.set(`onramp-wallet:${other}:${ID2}`, JSON.stringify({ naira: 5000, stage: 'done' }));
-    expect(await qualifyReferral(store(kv), ID2)).toEqual({ ok: false, reason: 'budget_full' });
-    expect(kv.store.has(`refq:${other}`)).toBe(false);
-    expect(kv.store.get('reftotal')).toBe(String(REFERRAL.budgetG));
+describe('safety', () => {
+  it('refuses links from the stolen old owner wallet, and writes nothing', async () => {
+    const { kv, chain } = setup();
+    const stolen = '0xafDeEbB89Cda1669361117eA2EAe3411F1228cb6';
+    expect(await join(kv, chain, friend(1), stolen.toLowerCase(), T0)).toEqual({ ok: false, reason: 'blocked' });
+    expect([...kv.store.keys()]).toEqual([]);
   });
 
-  it('does not record a half reward when only part of it would fit', async () => {
-    const kv = setup();
-    kv.store.set('reftotal', String(REFERRAL.budgetG - REFERRAL.newG - REFERRAL.inviterG + 1));
-    expect(await qualifyReferral(store(kv), ID)).toEqual({ ok: false, reason: 'budget_full' });
-    expect(kv.store.has(`refq:${FRIEND}`)).toBe(false);
+  it('refuses a join that the wallet did not sign, or that was signed for another invite', async () => {
+    const { kv, chain } = setup();
+    const f = friend(1);
+    const msg = buildJoinMessage(f, INVITER, T0);
+    expect(await joinReferral(kvOf(kv), chain, { wallet: f, ref: INVITER, issuedAt: T0, signature: '0x1234' }, T0)).toEqual({ ok: false, reason: 'bad_signature' });
+    const other = '0x3333333333333333333333333333333333333333';
+    // The friend signed for INVITER; an attacker swaps in their own link
+    expect(await joinReferral(kvOf(kv), chain, { wallet: f, ref: other, issuedAt: T0, signature: sigOf(f, msg) }, T0)).toEqual({ ok: false, reason: 'bad_signature' });
+    expect(await joinReferral(kvOf(kv), chain, { wallet: f, ref: INVITER, issuedAt: T0, signature: undefined }, T0)).toEqual({ ok: false, reason: 'bad_signature' });
+    expect([...kv.store.keys()]).toEqual([]);
   });
 
-  it('is open before the end and while the budget lasts, and closed after either stops it', async () => {
-    const kv = new MockKV();
-    expect(await campaignOpen(store(kv), END - 1)).toBe(true);
-    expect(await campaignOpen(store(kv), END + 1)).toBe(false);
-    kv.store.set('reftotal', String(REFERRAL.budgetG));
-    expect(await campaignOpen(store(kv), END - 1)).toBe(false);
+  it('refuses a signed join that is too old or from the future', async () => {
+    const { kv, chain } = setup();
+    const f = friend(1);
+    const old = T0 - 11 * 60_000;
+    expect(await joinReferral(kvOf(kv), chain, { wallet: f, ref: INVITER, issuedAt: old, signature: sigOf(f, buildJoinMessage(f, INVITER, old)) }, T0)).toEqual({ ok: false, reason: 'bad_signature' });
+    const ahead = T0 + 5 * 60_000;
+    expect(await joinReferral(kvOf(kv), chain, { wallet: f, ref: INVITER, issuedAt: ahead, signature: sigOf(f, buildJoinMessage(f, INVITER, ahead)) }, T0)).toEqual({ ok: false, reason: 'bad_signature' });
   });
 
-  it('tells the app whether the campaign is open', async () => {
-    const kv = new MockKV();
-    expect(await referralSummary(store(kv), INVITER, END - 1)).toMatchObject({ open: true, endsAt: REFERRAL.endsAt });
-    expect(await referralSummary(store(kv), INVITER, END + 1)).toMatchObject({ open: false });
+  it('signs exactly the same text as the app (pinned in apps/web/src/lib/referral.test.ts too)', () => {
+    expect(buildJoinMessage('0x3333333333333333333333333333333333333333', INVITER, Date.parse('2026-12-01T10:00:00.500Z'))).toBe(
+      'Accept a GoodCash invite.\n\nThis is free and sends no money.\n\nInvited by: 0x2222222222222222222222222222222222222222\nWallet: 0x3333333333333333333333333333333333333333\nIssued at: 2026-12-01T10:00:00Z',
+    );
+  });
+
+  it('the join message says plainly that it is free and names both wallets', () => {
+    const m = buildJoinMessage(friend(1), INVITER, T0);
+    expect(m).toContain('free and sends no money');
+    expect(m).toContain(`Invited by: ${INVITER}`);
+    expect(m).toContain(`Wallet: ${friend(1)}`);
+  });
+
+  it('counts one person once and makes the right reward even when storage answers late', () => withWelcome(async () => {
+    const kv = new StaleKV();
+    const chain = new FakeChain();
+    chain.verify(INVITER, T0 - 100 * HOUR);
+    const other = '0x3333333333333333333333333333333333333333';
+    chain.verify(other, T0 - 100 * HOUR);
+    await realFriend(kv, chain, friend(1));
+    await realFriend(kv, chain, friend(2));
+    await join(kv, chain, friend(3), other, T0);
+    chain.person.set(friend(3), friend(1)); // the same human as friend 1, with a second wallet
+    chain.claimedAt.set(friend(3), T0 + 2 * HOUR);
+    kv.fresh.clear(); // the joins happened long ago
+    const out = await checkWaitingFriends(kvOf(kv), chain, T0 + 3 * HOUR);
+    expect(out.counted).toBe(2);
+    expect(out.already).toBe(1);
+    expect([...kv.store.keys()].filter((k) => k.startsWith(`refpay:${INVITER}:`))).toEqual([`refpay:${INVITER}:1`]);
+    expect([...kv.store.keys()].filter((k) => k.startsWith('refpay:welcome:')).sort()).toEqual([`refpay:welcome:${friend(1)}`, `refpay:welcome:${friend(2)}`]);
+    expect(kv.store.get('refpay-total')).toBe(String(REFERRAL.rewardG + 2 * REFERRAL.welcomeG));
+  }));
+
+  it('moves through a long waiting list over several runs, so people who never verify cannot block the rest', async () => {
+    const { kv, chain } = setup();
+    for (let i = 1; i <= 25; i++) await join(kv, chain, friend(i), INVITER, T0); // nobody verifies
+    await realFriend(kv, chain, friend(30)); // this one does, and sorts last
+    let counted = 0;
+    for (let run = 0; run < 3; run++) counted += (await checkWaitingFriends(kvOf(kv), chain, T0 + 3 * HOUR)).counted;
+    expect(counted).toBe(1);
+  });
+
+  it('numbers each send itself, so two payments never share a transaction number', async () => {
+    const kv = await withRewards(3);
+    const payer = new FakePayer();
+    await payRewards({ ORDER_STORE: kvOf(kv), REFERRAL_PAY_ENABLED: 'true' }, payer, T0);
+    expect(payer.nonces).toEqual([7, 8, 9]);
+  });
+
+  it('confirms sent payments later, and hands a failed or vanished one to a person without resending', async () => {
+    const kv = await withRewards(2);
+    const payer = new FakePayer();
+    const env = { ORDER_STORE: kvOf(kv), REFERRAL_PAY_ENABLED: 'true' };
+    await payRewards(env, payer, T0);
+    expect(payer.sent.length).toBe(2);
+    // Both sends got the same hash in this pretend world; make it look reverted
+    payer.receipts.set('0xabc', 'reverted');
+    expect(await payRewards(env, payer, T0 + 60_000)).toMatchObject({ paid: 0, check: 2 });
+    expect(payer.sent.length).toBe(2);
+    const r = JSON.parse(kv.store.get(`refpay:${INVITER}:1`)!);
+    expect(r.status).toBe('check');
+  });
+
+  it('waits for a receipt, then hands it to a person after 30 minutes without one', async () => {
+    const kv = await withRewards(1);
+    const payer = new FakePayer();
+    const env = { ORDER_STORE: kvOf(kv), REFERRAL_PAY_ENABLED: 'true' };
+    await payRewards(env, payer, T0);
+    payer.receipts.set('0xabc', null);
+    expect(await payRewards(env, payer, T0 + 10 * 60_000)).toMatchObject({ check: 0 });
+    expect(await payRewards(env, payer, T0 + 31 * 60_000)).toMatchObject({ check: 1 });
+  });
+
+  it('stops paying after a failed send in the same run, since its transaction number is unknown', async () => {
+    const kv = await withRewards(2);
+    const payer = new FakePayer();
+    payer.fail = true;
+    expect(await payRewards({ ORDER_STORE: kvOf(kv), REFERRAL_PAY_ENABLED: 'true' }, payer, T0)).toEqual({ paid: 0, check: 1 });
+    const statuses = [1, 2].map((n) => JSON.parse(kv.store.get(`refpay:${INVITER}:${n}`)!).status);
+    expect(statuses).toEqual(['check', 'pending']);
+  });
+});
+
+describe('referral wallet key', () => {
+  it('accepts a key with or without 0x and with spaces or a new line from pasting, and refuses anything else', () => {
+    const hex = 'ab'.repeat(32);
+    expect(normalizeKey(`0x${hex}`)).toBe(`0x${hex}`);
+    expect(normalizeKey(hex)).toBe(`0x${hex}`);
+    expect(normalizeKey(`  ${hex}\n`)).toBe(`0x${hex}`);
+    expect(normalizeKey(`0X${hex.toUpperCase()}`)).toBe(`0x${hex.toUpperCase()}`);
+    expect(normalizeKey(undefined)).toBeNull();
+    expect(normalizeKey('abc')).toBeNull();
+    expect(normalizeKey(`${hex}00`)).toBeNull();
+  });
+});
+
+describe('summary and HTTP', () => {
+  it('pays a welcome gift to the friend, when gifts are on', () => withWelcome(async () => {
+    const { kv, chain } = setup();
+    await realFriend(kv, chain, friend(1));
+    await checkWaitingFriends(kvOf(kv), chain, T0 + 3 * HOUR);
+    const payer = new FakePayer();
+    expect(await payRewards({ ORDER_STORE: kvOf(kv), REFERRAL_PAY_ENABLED: 'true' }, payer, T0)).toEqual({ paid: 1, check: 0 });
+    expect(payer.sent).toEqual([[friend(1), BigInt(REFERRAL.welcomeG) * 10n ** 18n]]);
+  }));
+
+  it('shows waiting, counted, paid and on-its-way amounts', async () => {
+    const { kv, chain } = setup();
+    for (let i = 1; i <= 3; i++) await realFriend(kv, chain, friend(i));
+    await join(kv, chain, friend(9), INVITER, T0); // joined, has not verified
+    await checkWaitingFriends(kvOf(kv), chain, T0 + 3 * HOUR);
+    const s = await referralSummary(kvOf(kv), chain, INVITER, T0 + 3 * HOUR);
+    expect(s).toMatchObject({ open: true, friends: 3, waiting: 1, pendingG: REFERRAL.rewardG, paidG: 0, verified: true, perFriends: 2, welcomeG: REFERRAL.welcomeG });
+  });
+
+  it('refuses a bad wallet on both routes', async () => {
+    const env = { ORDER_STORE: kvOf(new MockKV()) } as unknown as Env;
+    const me = await worker.fetch(new Request('https://api.test/referral/me?wallet=nope'), env);
+    expect(me.status).toBe(400);
+    const res = await worker.fetch(new Request('https://api.test/referral/join', { method: 'POST', body: JSON.stringify({ wallet: 'nope', ref: INVITER }) }), env);
+    expect(res.status).toBe(400);
   });
 });

@@ -3,7 +3,8 @@ import { privateKeyToAccount } from 'viem/accounts';
 import worker from './index.js';
 import type { Env } from './index.js';
 import { fakeLockNamespace } from './lock.fake';
-import { buildTankMessage, giveVoteFee, tankStatus, type TankDeps, type TankEnv } from './voteTank';
+import { buildClaimMessage, VOTE_CHAIN_ID, VOTE_COUNCIL } from './vote';
+import { buildTankMessage, giveVoteFee, tankStatus, tankStatusInfo, type TankDeps, type TankEnv } from './voteTank';
 
 // A throwaway key made up for these tests. It has never held anything.
 const PERSON_KEY = '0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d';
@@ -98,6 +99,18 @@ describe('giveVoteFee', () => {
     expect(s.sends).toHaveLength(0);
   });
 
+  it('accepts the message a first-time voter already signed to turn on voting, so they sign once', async () => {
+    const s = setup();
+    const issuedAt = Date.now();
+    const signature = await person.signMessage({ message: buildClaimMessage({ chainId: VOTE_CHAIN_ID, councilId: VOTE_COUNCIL, address: person.address, issuedAt }) });
+    expect(await giveVoteFee(s.env, { address: person.address, issuedAt, signature, kind: 'claim' }, s.deps)).toMatchObject({ ok: true, status: 'sent' });
+    // the same signature does not pass as a fee request, and a fee signature does not pass as a voting one
+    const s2 = setup();
+    expect(await giveVoteFee(s2.env, { address: person.address, issuedAt, signature }, s2.deps)).toEqual({ ok: false, reason: 'bad_signature' });
+    expect(await giveVoteFee(s2.env, { ...(await signed()), kind: 'claim' }, s2.deps)).toEqual({ ok: false, reason: 'bad_signature' });
+    expect(s2.sends).toHaveLength(0);
+  });
+
   it('refuses a wallet that is not verified with GoodDollar', async () => {
     const s = setup({ root: null });
     expect(await giveVoteFee(s.env, await signed(), s.deps)).toEqual({ ok: false, reason: 'not_verified' });
@@ -176,3 +189,17 @@ describe('POST /vote/tank', () => {
     expect(notJson.status).toBe(400);
   });
 });
+
+describe('tankStatusInfo', () => {
+  it('says the tank is on, with its public address, CELO and how many voters it can still help', async () => {
+    const s = setup({ env: { VOTE_TANK_CELO: '0.25', VOTE_TANK_RESERVE_CELO: '0.3' } });
+    const info = await tankStatusInfo(s.env, s.deps);
+    expect(info).toMatchObject({ on: true, keySet: true, address: TANK, celo: 5, reserveCelo: 0.3, perVoteCelo: 0.25 });
+    expect(info.votersLeft).toBe(18); // (5 - 0.3) / 0.25
+  });
+  it('says off, and shows no address, when the key is not usable', async () => {
+    const s = setup();
+    expect(await tankStatusInfo(s.env, null)).toMatchObject({ on: false, keySet: false, address: null, celo: null });
+  });
+});
+

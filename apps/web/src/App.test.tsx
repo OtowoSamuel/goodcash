@@ -99,7 +99,7 @@ describe('Step 1 home validation', () => {
 
     expect(screen.getAllByText(/your balance/i)[0]).toBeInTheDocument();
     expect(screen.getAllByText(/to go/i)[0]).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /stay safe/i }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByRole('button', { name: /^More/ }).length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText(/Cash out your GoodDollar/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/New\b/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/dune\.com/i)).not.toBeInTheDocument();
@@ -165,12 +165,13 @@ describe('Step 2b shell and i18n', () => {
     expect(mobileNav.querySelectorAll('button')).toHaveLength(3);
   });
 
-  it('keeps the safety message one tap away, in one pop-up, instead of a banner', () => {
+  it('keeps the safety message in the More sheet, in one pop-up, instead of a banner', () => {
     storageMock.clear();
     render(<App />);
 
     expect(screen.queryByText(/Never share your seed phrase/i)).not.toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole('button', { name: /stay safe/i })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /^More/ })[0]);
+    fireEvent.click(within(screen.getByRole('dialog', { name: /^More$/ })).getByRole('button', { name: /stay safe/i }));
     expect(screen.getByRole('dialog', { name: /stay safe/i })).toBeInTheDocument();
     expect(screen.getByText(/Never share your seed phrase/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /got it/i }));
@@ -261,16 +262,16 @@ describe('localStorage security — render <App /> and drive cash-out', () => {
 
     // Paycrest resolves the account name; the user confirms it.
     expect(await screen.findByText(TYPED_HOLDER)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('checkbox', { name: /confirm this is my account name/i }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /this is my own account/i }));
 
     // 4. Review and confirm
-    const reviewBtn = await screen.findByRole('button', { name: /Review cash out/i });
+    const reviewBtn = await screen.findByRole('button', { name: /^Review$/i });
     await waitFor(() => {
       expect(reviewBtn).toBeEnabled();
     });
     fireEvent.click(reviewBtn);
 
-    const confirmBtn = await screen.findByRole('button', { name: /^Confirm$/i });
+    const confirmBtn = await screen.findByRole('button', { name: /^Confirm in wallet$/i });
     fireEvent.click(confirmBtn);
 
     // 5. Complete the swap and order creation
@@ -292,10 +293,10 @@ describe('localStorage security — render <App /> and drive cash-out', () => {
     );
 
     // 6. Tracker opened with the created order; only orderId + txHash are persisted
-    // The confirm modal shows the result first; continue to the payout tracker
-    fireEvent.click(await screen.findByRole('button', { name: /track payout|continue|^done$/i }));
+    // The Review pop-up closes by itself and the Paying page takes over (no extra result pop-up)
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Cash out' })).toBeNull());
     await waitFor(() => {
-      expect(screen.getByText(/Confirm payment/i)).toBeInTheDocument();
+      expect(screen.getByText(/Payment sent/i)).toBeInTheDocument();
     });
 
     const rawStored = storageMock.getItem(STORAGE_KEY);
@@ -331,14 +332,14 @@ describe('localStorage security — render <App /> and drive cash-out', () => {
     await selectBank();
     fireEvent.change(screen.getByPlaceholderText('10-digit account number'), { target: { value: TYPED_ACCOUNT } });
 
-    const reviewBtn = screen.getByRole('button', { name: /Review cash out/i });
+    const reviewBtn = screen.getByRole('button', { name: /^Review$/i });
     expect(reviewBtn).toBeDisabled();
 
     resolveName('ADA LOVELACE');
     expect(await screen.findByText('ADA LOVELACE')).toBeInTheDocument();
     expect(reviewBtn).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('checkbox', { name: /confirm this is my account name/i }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /this is my own account/i }));
     await waitFor(() => expect(reviewBtn).toBeEnabled());
   });
 });
@@ -420,7 +421,7 @@ describe('pending payout survives reload', () => {
     expect(storageMock.getItem(PENDING_PAYOUT_KEY)).toBeNull();
 
     await waitFor(() => {
-      expect(screen.getByText(/Confirm payment/i)).toBeInTheDocument();
+      expect(screen.getByText(/Payment sent/i)).toBeInTheDocument();
     });
 
     const allStorage = storageMock
@@ -521,17 +522,17 @@ describe('Swap succeeded but order creation failed — retry payout flow', () =>
     await selectBank();
     fireEvent.change(screen.getByPlaceholderText('10-digit account number'), { target: { value: '1234567890' } });
     expect(await screen.findByText('JANE DOE')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('checkbox', { name: /confirm this is my account name/i }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /this is my own account/i }));
 
     // 3. Click Review cash out
-    const reviewBtn = await screen.findByRole('button', { name: /Review cash out/i });
+    const reviewBtn = await screen.findByRole('button', { name: /^Review$/i });
     await waitFor(() => {
       expect(reviewBtn).toBeEnabled();
     });
     fireEvent.click(reviewBtn);
 
     // 4. In ConfirmModal, click Confirm
-    const confirmBtn = await screen.findByRole('button', { name: /^Confirm$/i });
+    const confirmBtn = await screen.findByRole('button', { name: /^Confirm in wallet$/i });
     fireEvent.click(confirmBtn);
 
     // 5. Wait for error to display
@@ -542,7 +543,7 @@ describe('Swap succeeded but order creation failed — retry payout flow', () =>
 
     // User sees the error message indicating swap was confirmed but payout failed
     expect(
-      await screen.findByText(/Your G\$ was converted, but we couldn't set up your payout yet/i)
+      await screen.findByText(/Your bank wasn't paid yet\. Your money is safe/i)
     ).toBeInTheDocument();
 
     // User sees "Retry payout (swap already confirmed)" button
@@ -563,10 +564,10 @@ describe('Swap succeeded but order creation failed — retry payout flow', () =>
     expect(swapSpy).toHaveBeenCalledTimes(1); // STRICTLY 1! Never swapped twice.
 
     // 8. Tracker screen opens with the retried order
-    // The confirm modal shows the result first; continue to the payout tracker
-    fireEvent.click(await screen.findByRole('button', { name: /track payout|continue|^done$/i }));
+    // The Review pop-up closes by itself and the Paying page takes over (no extra result pop-up)
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Cash out' })).toBeNull());
     await waitFor(() => {
-      expect(screen.getByText(/Confirm payment/i)).toBeInTheDocument();
+      expect(screen.getByText(/Payment sent/i)).toBeInTheDocument();
     });
   });
 });
@@ -639,7 +640,10 @@ describe('dev mock gates', () => {
 
     render(<App />);
 
-    expect(screen.getAllByText('0.0').length).toBeGreaterThanOrEqual(1);
+    // The balance draws its decimals smaller, in their own span, so read each balance as a whole
+    const balances = [...document.querySelectorAll('.gc-phero__amount, .gc-dbal__amount')].map((el) => el.textContent?.replace(/\s/g, ''));
+    expect(balances.length).toBeGreaterThanOrEqual(1);
+    expect(balances.every((b) => b === '0.00G$')).toBe(true);
     expect(screen.queryByText('1,297.5')).not.toBeInTheDocument();
     expect(screen.queryByText('50,000')).not.toBeInTheDocument();
   });
@@ -697,7 +701,7 @@ describe('verifying is a step inside adding G$, not a banner', () => {
     vi.unstubAllEnvs();
   });
   const settle = () => new Promise((r) => setTimeout(r, 60));
-  const tapAdd = async () => fireEvent.click((await screen.findAllByRole('button', { name: /Add G\$/i }))[0]);
+  const tapAdd = async () => fireEvent.click((await screen.findAllByRole('button', { name: /Buy G\$ or CELO with naira/i }))[0]);
 
   it('shows no banner or warning, even to someone who is not verified', async () => {
     verifiedNow = false;
@@ -797,5 +801,51 @@ describe('coming back from GoodDollar face verification', () => {
     expect(await screen.findByRole('dialog', { name: /Checking your verification/i })).toBeInTheDocument();
     await new Promise((r) => setTimeout(r, 100));
     expect(screen.queryByRole('dialog', { name: /Add G\$/i })).toBeNull();
+  });
+});
+
+describe('Welcome for first-time visitors', () => {
+  it('shows the sand welcome when nobody has connected here, with no way into Home without signing in', () => {
+    storageMock.clear();
+    sessionStorage.clear();
+    render(<App walletAddress={null} />);
+    expect(screen.getAllByRole('heading', { name: /Your G\$,\s*now naira\./ }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryAllByText(/your balance/i)).toHaveLength(0);
+    expect(screen.queryAllByRole('button', { name: /look around/i })).toHaveLength(0);
+    expect(screen.getAllByRole('button', { name: 'Use my wallet app' }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByRole('button', { name: 'Sign in with email or passkey' }).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('people who connected here before never see Welcome or Connect wallet while their wallet reopens', () => {
+    storageMock.clear();
+    sessionStorage.clear();
+    storageMock.setItem('goodcash_last_wallet', '0x1111111111111111111111111111111111111111');
+    render(<App walletAddress={null} />);
+    expect(screen.queryAllByRole('heading', { name: /now naira/ })).toHaveLength(0);
+    expect(screen.queryAllByRole('button', { name: /^connect wallet$/i })).toHaveLength(0);
+    // the placeholder waits 0.3 s, so a fast reopen never flickers
+    expect(screen.queryByTestId('opening-wallet')).toBeNull();
+    // the wallet chip already shows the saved address
+    expect(screen.getAllByText('0x1111…1111')[0]).toBeInTheDocument();
+  });
+
+  it('a wallet used here before that does not reconnect gets the Welcome, and its history is not shown', async () => {
+    storageMock.clear();
+    sessionStorage.clear();
+    storageMock.setItem('goodcash_last_wallet', '0x1111111111111111111111111111111111111111');
+    storageMock.setItem('goodcash_history', JSON.stringify([{ id: 'h1', kind: 'offramp', timestamp: Date.now(), amountInG: 7777, txHash: '0xabc', steps: { swapped: 'completed', sentToPartner: 'completed', paidInNaira: 'completed' } }]));
+    render(<App walletAddress={null} />);
+    expect(await screen.findAllByRole('heading', { name: /Your G\$,\s*now naira\./ }, { timeout: 4000 })).not.toHaveLength(0);
+    expect(screen.queryAllByText(/your balance/i)).toHaveLength(0);
+    expect(screen.queryByText(/7,777/)).toBeNull();
+  });
+
+  it('after Disconnect wallet, the next visit shows the Welcome', () => {
+    storageMock.clear();
+    sessionStorage.clear();
+    storageMock.setItem('goodcash_last_wallet', '0x1111111111111111111111111111111111111111');
+    storageMock.setItem('goodcash_signed_out', '1');
+    render(<App walletAddress={null} />);
+    expect(screen.getAllByRole('heading', { name: /now naira/ }).length).toBeGreaterThanOrEqual(1);
   });
 });

@@ -21,7 +21,7 @@ const banks = await gc.banks();                        // most used first
 const { accountName } = await gc.verifyAccount({ bankCode, accountNumber }); // show it before confirming
 
 const { cashOut } = await gc.cashOut({
-  signer: window.ethereum,        // any wallet: injected, WalletConnect, Magic, MiniPay, a viem WalletClient...
+  signer: window.ethereum,        // any wallet: injected, WalletConnect, Magic, a viem WalletClient...
   amountG: 5000,
   recipient: { bankCode, accountNumber, accountName },
   quote,                          // the quote you showed: the fee is checked against it

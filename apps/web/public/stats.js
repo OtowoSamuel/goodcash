@@ -4,128 +4,288 @@
   var $ = function (id) { return document.getElementById(id); };
   var nf = new Intl.NumberFormat('en-US');
   var usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+  var naira = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 });
+  var lagos = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Africa/Lagos' });
+  var dayMonth = function (iso) { return new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }); };
 
-  function cell(tr, text, cls) {
-    var td = document.createElement('td');
-    if (cls) td.className = cls;
-    td.textContent = text;
-    tr.appendChild(td);
-    return td;
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
   }
-  function stamp(iso) { return iso.slice(0, 16).replace('T', ' '); }
-  function empty(tbody, cols, text) {
-    var tr = document.createElement('tr');
-    var td = document.createElement('td');
-    td.colSpan = cols; td.textContent = text; tr.appendChild(td); tbody.appendChild(tr);
-  }
-
-  function draw(daily, svgId, fromId, key, one, many, unit) {
-    var svg = $(svgId);
-    var W = 600, H = 170, gap = 2, max = Math.max.apply(null, daily.map(function (d) { return d[key]; }).concat([1]));
-    var bw = W / daily.length; gap = 6;
-    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-    daily.forEach(function (d, i) {
-      var r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-      var h = d[key] ? Math.max(6, (d[key] / max) * (H - 34)) : 3;
-      r.setAttribute('x', String(i * bw + gap / 2)); r.setAttribute('width', String(bw - gap));
-      r.setAttribute('y', String(H - h)); r.setAttribute('height', String(h));
-      if (!d[key]) r.setAttribute('class', 'zero');
-      var t = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-      t.textContent = 'Week of ' + d.date + ': ' + d[key] + (d[key] === 1 ? one : many) + unit(d);
-      r.appendChild(t); svg.appendChild(r);
-      if (d[key]) {
-        var n = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-        n.setAttribute('x', String(i * bw + bw / 2)); n.setAttribute('y', String(H - h - 6)); n.textContent = String(d[key]);
-        svg.appendChild(n);
-      }
-    });
-    $(fromId).textContent = 'Week of ' + new Date(daily[0].date + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  }
-
   function plural(n, one, many) { return n === 1 ? one : many; }
-  function longDate(iso) { return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); }
+  /** 6,875,317 -> 6.9M, 52,000 -> 52K: short labels for chart bars */
+  function short(n) {
+    if (n >= 1e6) return (Math.round(n / 1e5) / 10) + 'M';
+    if (n >= 1e4) return Math.round(n / 1e3) + 'K';
+    return nf.format(n);
+  }
+  function rows(id, items) {
+    var dl = $(id);
+    items.forEach(function (it) {
+      if (it[1] === null || it[1] === undefined) return;
+      var d = el('div');
+      d.appendChild(el('dt', '', it[0]));
+      d.appendChild(el('dd', '', it[1]));
+      dl.appendChild(d);
+    });
+  }
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function svg(tag, attrs, parent) {
+    var e = document.createElementNS(SVGNS, tag);
+    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function pill(id, text) { var p = $(id); p.textContent = text; p.hidden = false; }
+
+  /** A 96x34 trend line of the last weeks, the current week as the end dot */
+  function spark(id, values) {
+    var s = $(id);
+    if (!s || values.length < 2) return;
+    var W = Math.round(s.getBoundingClientRect().width) || 96, H = 34, max = Math.max.apply(null, values.concat([1]));
+    s.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    var pts = values.map(function (v, i) { return [4 + (i / (values.length - 1)) * (W - 8), H - 3 - (v / max) * (H - 8)]; });
+    var line = pts.map(function (p, i) { return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ');
+    svg('path', { d: line + ' L' + (W - 4) + ' ' + H + ' L4 ' + H + ' Z', class: 'ar' }, s);
+    svg('path', { d: line, class: 'ln' }, s);
+    var last = pts[pts.length - 1];
+    svg('circle', { cx: last[0], cy: last[1], r: 4, class: 'dt' }, s);
+  }
+
+  // ---------------------------------------------------------------- weekly chart
+  var series = {}, current = 'cashOuts';
+  function niceMax(m) {
+    if (m <= 4) return 4;
+    var p = Math.pow(10, Math.floor(Math.log10(m))), f = m / p;
+    var n = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10;
+    return n * p;
+  }
+  function drawChart(key) {
+    current = key;
+    var s = series[key];
+    var box = $('bars'), tip = $('tip');
+    box.textContent = '';
+    var W = Math.max(280, box.clientWidth || 600), H = box.clientHeight || 260;
+    var L = 44, B = 26, T = 22;
+    box.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    var n = s.data.length, max = niceMax(Math.max.apply(null, s.data.map(function (d) { return d.v; }).concat([1])));
+    var y = function (v) { return T + (H - T - B) * (1 - v / max); };
+    var g = svg('g', { class: 'grid' }, box);
+    [0, 0.5, 1].forEach(function (f) {
+      var v = max * f;
+      if (f) svg('line', { x1: L, x2: W, y1: y(v), y2: y(v) }, g);
+      var t = svg('text', { x: L - 10, y: y(v) + 4, 'text-anchor': 'end' }, box); t.textContent = short(v);
+    });
+    svg('line', { x1: L, x2: W, y1: y(0), y2: y(0), class: 'base' }, box);
+    var slot = (W - L) / n, bw = Math.min(24, slot * 0.6);
+    var top = 0; s.data.forEach(function (d, i) { if (d.v > s.data[top].v) top = i; });
+    var every = slot < 48 ? Math.ceil(48 / slot) : 1;
+    s.data.forEach(function (d, i) {
+      var cx = L + slot * (i + 0.5), now = i === n - 1;
+      var col = svg('g', { class: 'col', tabindex: '0' }, box);
+      var label = (now ? 'This week so far' : 'Week of ' + dayMonth(d.date)) + ': ' + nf.format(d.v) + ' ' + s.unit;
+      col.setAttribute('aria-label', label);
+      svg('rect', { x: cx - slot / 2, y: T, width: slot, height: H - T - B, class: 'hit' }, col);
+      if (d.v > 0) {
+        var h = Math.max(3, y(0) - y(d.v)), x = cx - bw / 2, yy = y(0) - h, r = Math.min(4, h, bw / 2);
+        svg('path', { class: 'b' + (now ? ' now' : ''), d: 'M' + x + ' ' + y(0) + 'V' + (yy + r) + 'Q' + x + ' ' + yy + ' ' + (x + r) + ' ' + yy + 'H' + (x + bw - r) + 'Q' + (x + bw) + ' ' + yy + ' ' + (x + bw) + ' ' + (yy + r) + 'V' + y(0) + 'Z' }, col);
+      }
+      if ((i === top || now) && d.v > 0) { var vt = svg('text', { x: cx, y: y(d.v) - 7, 'text-anchor': 'middle', class: 'vl' }, col); vt.textContent = short(d.v); }
+      if (now || (n - 1 - i) % every === 0) { var dt = svg('text', { x: cx, y: H - 6, 'text-anchor': 'middle' }, box); dt.textContent = now ? 'Now' : dayMonth(d.date); }
+      var show = function () {
+        tip.textContent = '';
+        tip.appendChild(el('b', '', nf.format(d.v) + ' ' + s.unit));
+        tip.appendChild(document.createTextNode(now ? 'This week so far' : 'Week of ' + dayMonth(d.date)));
+        var scale = box.getBoundingClientRect().width / W;
+        tip.style.left = Math.min(Math.max(cx * scale, 70), box.getBoundingClientRect().width - 70) + 'px';
+        tip.style.top = (y(d.v) * scale) + 'px';
+        tip.style.opacity = '1';
+      };
+      var hide = function () { tip.style.opacity = '0'; };
+      col.addEventListener('mouseenter', show); col.addEventListener('focus', show);
+      col.addEventListener('mouseleave', hide); col.addEventListener('blur', hide);
+    });
+    box.setAttribute('aria-label', s.label + ' per week: ' + s.data.map(function (d) { return 'week of ' + dayMonth(d.date) + ', ' + nf.format(d.v); }).join('; '));
+    var tabs = document.querySelectorAll('.tab');
+    for (var i = 0; i < tabs.length; i++) tabs[i].setAttribute('aria-selected', String(tabs[i].getAttribute('data-k') === key));
+  }
+  function setupChart(s) {
+    var weeks = s.weekly.map(function (w) { return w.date; });
+    var byDate = function (list, field) {
+      var m = {};
+      (list || []).forEach(function (w) { m[w.date] = w[field]; });
+      return weeks.map(function (d) { return { date: d, v: m[d] || 0 }; });
+    };
+    var all = {
+      cashOuts: { label: 'Cash outs', unit: 'cash outs', data: byDate(s.weekly, 'cashOuts') },
+      gDollars: { label: 'G$ cashed out', unit: 'G$', data: byDate(s.weekly, 'gDollars') },
+      topUps: { label: 'Top-ups', unit: 'top-ups', data: byDate(s.topUps && s.topUps.weekly, 'topUps') },
+      wallets: { label: 'New wallets', unit: 'new wallets', data: byDate(s.usage && s.usage.newWeekly, 'wallets') },
+    };
+    // Start at the first week anything happened, so the chart is not mostly empty weeks before launch
+    var first = weeks.length - 1;
+    Object.keys(all).forEach(function (k) {
+      all[k].data.forEach(function (d, i) { if (d.v && i < first) first = i; });
+    });
+    Object.keys(all).forEach(function (k) {
+      all[k].data = all[k].data.slice(first);
+      series[k] = all[k];
+    });
+    var tabs = document.querySelectorAll('.tab');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].addEventListener('click', function (e) { drawChart(e.currentTarget.getAttribute('data-k')); });
+    }
+    $('weekly').hidden = false;
+    drawChart('cashOuts');
+    var t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { drawChart(current); }, 120); });
+  }
+
+  /**
+   * GoodBuilders milestones, as agreed with the programme (Dec 2026). Each goal: [date (end of day, Lagos), users, transactions, G$, partners].
+   * Counted like the GoodBuilders dashboard: wallets and transactions with our contracts, so claims are left out.
+   */
+  var GOALS = [
+    ['2026-12-15', 120, 300, 15e6, 6],
+    ['2027-01-31', 450, 1200, 20e6, 9],
+    ['2027-03-31', 1000, 2500, 25e6, 12],
+  ];
+  function goalDay(iso) { return new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }); }
+  function bigG(n) { return n >= 1e6 ? (Math.floor(n / 1e5) / 10) + 'M' : nf.format(n); }
+  function showGoals(s, now) {
+    var t = s.totals, u = s.topUps, us = s.usage;
+    var topUps = u ? u.topUps : 0;
+    var have = [us ? us.wallets : null, t.cashOuts + topUps, t.gDollars, s.partners ? s.partners.active : null];
+    var keys = ['users', 'tx', 'g', 'partners'];
+    var fmt = [function (n) { return nf.format(n); }, function (n) { return nf.format(n); }, bigG, function (n) { return nf.format(n); }];
+    // The next goal is the first one whose day has not ended (Lagos is UTC+1) and that is not met in full yet
+    var today = new Date((now || Date.now()) + 3600e3).toISOString().slice(0, 10);
+    var met = function (gl) { return have.every(function (v, i) { return v != null && v >= gl[i + 1]; }); };
+    var next = 0;
+    while (next < GOALS.length - 1 && (GOALS[next][0] < today || met(GOALS[next]))) next++;
+    $('g-due').textContent = 'Next check: ' + goalDay(GOALS[next][0]);
+    $('g-due').hidden = false;
+    keys.forEach(function (k, i) {
+      var v = have[i];
+      var goal = GOALS[next][i + 1];
+      var b = $('g-' + k);
+      b.textContent = v == null ? '–' : fmt[i](v);
+      var of = el('small', '', 'of ' + fmt[i](goal)); b.appendChild(of);
+      var pct = v == null ? 0 : Math.min(100, (v / goal) * 100);
+      $('gb-' + k).style.width = pct + '%';
+      var done = v != null && v >= goal;
+      $('gbw-' + k).classList.toggle('done', done);
+      var p = $('gp-' + k); p.textContent = done ? 'Done \u2713' : Math.floor(pct) + '%'; p.classList.toggle('done', done);
+      $('gs-' + k).textContent = 'Goals: ' + GOALS.map(function (gl) {
+        var met1 = v != null && v >= gl[i + 1];
+        return fmt[i](gl[i + 1]) + ' by ' + goalDay(gl[0]) + (met1 ? ' \u2713' : '');
+      }).join(' \u00b7 ');
+    });
+    $('gw-tx').textContent = nf.format(t.cashOuts) + plural(t.cashOuts, ' cash out', ' cash outs') + ' and ' + nf.format(topUps) + plural(topUps, ' top-up', ' top-ups');
+    $('gw-g').textContent = nf.format(t.gDollars) + ' G$ cashed out';
+    $('goals').classList.remove('skel');
+  }
 
   function show(s) {
-    $('updated').textContent = 'Updated ' + stamp(s.updatedAt) + ' UTC';
+    var updated = $('updated');
+    updated.lastChild.textContent = 'Live, updated ' + lagos.format(new Date(s.updatedAt));
     if (s.excluded && s.excluded.cashOuts) {
       $('excluded').textContent = 'Not counted: ' + nf.format(s.excluded.cashOuts) + ' test ' + plural(s.excluded.cashOuts, 'cash out', 'cash outs') + ' from our own wallets.';
     }
-    var naira = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 });
+    var pe = s.people, u = s.topUps, us = s.usage, t = s.totals;
+    if (s.partners && s.partners.active > 0) { $('partners').textContent = nf.format(s.partners.active) + plural(s.partners.active, ' partner app uses', ' partner apps use') + ' GoodCash.'; $('partners').hidden = false; }
 
-    var u = s.topUps;
-    if (u) {
-      $('u-topups').textContent = nf.format(u.topUps);
-      $('u-naira').textContent = naira.format(u.naira);
-      $('u-people').textContent = nf.format(u.wallets);
-      $('ul-people').textContent = plural(u.wallets, 'wallet', 'different wallets');
-      $('u-avg').textContent = u.topUps ? naira.format(u.naira / u.topUps) : '–';
-      if (u.firstAt) $('since').textContent = 'Counted since ' + longDate(u.firstAt) + '.';
-      var uw = u.weekly[u.weekly.length - 1];
-      $('uweek').textContent = u.topUps ? 'This week so far: ' + nf.format(uw.topUps) + plural(uw.topUps, ' top-up', ' top-ups') + (uw.topUps ? ', ' + naira.format(uw.naira) : '') + '.' : 'No top-ups counted yet.';
-      draw(u.weekly, 'uchart', 'ufrom', 'topUps', ' top-up, ', ' top-ups, ', function (d) { return naira.format(d.naira); });
-    }
+    showGoals(s);
 
-    var us = s.usage;
-    if (us && us.wallets > 0) {
-      var pe = s.people;
-      $('us-people').textContent = pe ? nf.format(pe.verifiedPeople) : '–';
-      $('usl-people').textContent = pe ? plural(pe.verifiedPeople, 'verified person', 'verified people') : 'verified people (not available right now)';
-      $('us-wallets').textContent = nf.format(us.wallets);
-      $('usl-wallets').textContent = plural(us.wallets, 'wallet in total', 'different wallets in total');
-      $('us-back').textContent = nf.format(us.cameBack);
-      $('usl-back').textContent = plural(us.cameBack, 'wallet that came back', 'wallets that came back') + ' (2 or more top-ups or cash outs)';
-      $('us-both').textContent = nf.format(us.usedBoth);
-      $('usl-both').textContent = plural(us.usedBoth, 'wallet both added and cashed out', 'wallets both added and cashed out');
-      $('us-tx').textContent = nf.format(s.totals.cashOuts + (u ? u.topUps : 0));
-      if (s.partners && s.partners.active > 0) {
-        $('us-partners').textContent = nf.format(s.partners.active);
-        $('usl-partners').textContent = plural(s.partners.active, 'partner using the SDK', 'partners using the SDK');
-        $('us-partners-tile').hidden = false;
-      }
-      if (pe && pe.wallets > pe.verifiedWallets) {
-        var nv = pe.wallets - pe.verifiedWallets;
-        $('us-not').textContent = nf.format(nv) + plural(nv, ' wallet is', ' wallets are') + ' not verified yet. Most were used before the verify step started on 20 Nov 2026.';
-      }
-      if (us.undated) $('us-undated').textContent = nf.format(us.undated) + plural(us.undated, ' wallet is', ' wallets are') + ' not in this chart because the date of their first top-up is not known yet.';
-      draw(us.newWeekly, 'nchart', 'nfrom', 'wallets', ' new wallet', ' new wallets', function () { return ''; });
-      $('users').hidden = false;
-      if (u) {
-        $('u-back').textContent = nf.format(us.topUpCameBack);
-        $('ul-back').textContent = plural(us.topUpCameBack, 'wallet that came back', 'wallets that came back') + ' (2 or more top-ups)';
-        $('u-back-tile').hidden = false;
-      }
-    }
-
-    $('t-cashouts').textContent = nf.format(s.totals.cashOuts);
-    $('t-g').textContent = nf.format(s.totals.gDollars);
-    $('t-usd').textContent = usd.format(s.totals.dollars);
-    $('t-avg').textContent = s.totals.cashOuts ? usd.format(s.totals.dollars / s.totals.cashOuts) : '–';
-    $('t-people').textContent = nf.format(s.totals.wallets);
-    $('t-repeat').textContent = nf.format(s.totals.repeatWallets);
-    $('l-people').textContent = plural(s.totals.wallets, 'wallet', 'different wallets');
-    $('l-repeat').textContent = plural(s.totals.repeatWallets, 'wallet that came back', 'wallets that came back');
+    // Summary tiles: total, then this week and the last 8 weeks as a trend line
+    $('h-people').textContent = pe ? nf.format(pe.verifiedPeople) : '–';
+    $('h-g').textContent = nf.format(t.gDollars);
+    $('h-usd').textContent = 'worth ' + usd.format(t.dollars);
+    $('h-cashouts').textContent = nf.format(t.cashOuts);
+    $('h-naira').textContent = u ? naira.format(u.naira) : '–';
+    $('h-topups').textContent = u ? 'in ' + nf.format(u.topUps) + plural(u.topUps, ' top-up', ' top-ups') : '';
+    var last8 = function (list, f) { return (list || []).slice(-8).map(function (x) { return x[f] || 0; }); };
     var w = s.weekly[s.weekly.length - 1];
-    $('week').textContent = s.totals.cashOuts ? 'This week so far: ' + nf.format(w.cashOuts) + plural(w.cashOuts, ' cash out', ' cash outs') + (w.cashOuts ? ', ' + nf.format(w.gDollars) + ' G$' : '') + '.' : 'No cash outs yet.';
-    draw(s.weekly, 'chart', 'from', 'cashOuts', ' cash out, ', ' cash outs, ', function (d) { return nf.format(d.gDollars) + ' G$'; });
-    var rec = $('recent');
-    if (!s.recent.length) empty(rec, 5, 'No cash outs yet.');
+    var uw = u && u.weekly[u.weekly.length - 1];
+    var nw = us && us.newWeekly && us.newWeekly[us.newWeekly.length - 1];
+    if (w.gDollars) pill('w-g', '+' + short(w.gDollars) + ' this week');
+    if (w.cashOuts) pill('w-cashouts', '+' + nf.format(w.cashOuts) + ' this week');
+    if (uw && uw.naira) pill('w-naira', '+' + naira.format(uw.naira) + ' this week');
+    if (nw && nw.wallets) pill('w-people', '+' + nf.format(nw.wallets) + plural(nw.wallets, ' new wallet', ' new wallets') + ' this week');
+    spark('s-g', last8(s.weekly, 'gDollars'));
+    spark('s-cashouts', last8(s.weekly, 'cashOuts'));
+    if (u) spark('s-naira', last8(u.weekly, 'naira'));
+    $('hero').classList.remove('skel');
+    var cl = s.claims;
+
+    setupChart(s);
+
+    // Detail cards
+    rows('r-people', [
+      ['Verified people', pe ? nf.format(pe.verifiedPeople) : null],
+      ['Wallets that cashed out or added', us ? nf.format(us.wallets) : null],
+      ['Used GoodCash more than once', us ? nf.format(us.cameBack) : null],
+      ['Both cashed out and added', us ? nf.format(us.usedBoth) : null],
+    ]);
+    rows('r-cash', [
+      ['Cash outs', nf.format(t.cashOuts)],
+      ['G$ cashed out', nf.format(t.gDollars)],
+      ['Worth in US dollars', usd.format(t.dollars)],
+      ['Average cash out', t.cashOuts ? usd.format(t.dollars / t.cashOuts) : '–'],
+      ['Cashed out more than once', nf.format(t.repeatWallets)],
+    ]);
+    if (u) {
+      if (u.firstAt) $('since').textContent = 'Counted since ' + new Date(u.firstAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Lagos' }) + '.';
+      rows('r-top', [
+        ['Top-ups', nf.format(u.topUps)],
+        ['Naira added', naira.format(u.naira)],
+        ['Average top-up', u.topUps ? naira.format(u.naira / u.topUps) : '–'],
+        ['Added more than once', us ? nf.format(us.topUpCameBack) : null],
+      ]);
+    }
+    if (cl && cl.claims) {
+      if (cl.firstAt) $('claims-since').textContent = 'Counted since ' + new Date(cl.firstAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Lagos' }) + '.';
+      rows('r-claims', [
+        ['Claims', nf.format(cl.claims)],
+        ['Wallets that claimed', nf.format(cl.wallets)],
+        ['G$ claimed', nf.format(Math.round(cl.gDollars))],
+        ['Claims this week', cl.thisWeek ? nf.format(cl.thisWeek.claims) : null],
+      ]);
+      $('claims-card').hidden = false;
+    }
+
+    // Latest cash outs
+    var list = $('recent');
+    if (!s.recent.length) list.appendChild(el('p', 'def', 'No cash outs yet.'));
     s.recent.forEach(function (r) {
-      var tr = document.createElement('tr');
-      cell(tr, stamp(r.time)); cell(tr, r.wallet); cell(tr, nf.format(r.gDollars), 'n'); cell(tr, usd.format(r.dollars), 'n');
-      var td = document.createElement('td'), a = document.createElement('a');
-      a.href = EXPLORER + '/tx/' + r.tx; a.textContent = 'View'; a.rel = 'noopener noreferrer'; a.target = '_blank';
-      td.appendChild(a); tr.appendChild(td); rec.appendChild(tr);
+      var item = el('div', 'item');
+      var left = el('div');
+      left.appendChild(el('div', 'when', lagos.format(new Date(r.time))));
+      left.appendChild(el('div', 'who', r.wallet));
+      var amt = el('div', 'amt');
+      amt.appendChild(el('b', '', nf.format(r.gDollars) + ' G$'));
+      amt.appendChild(el('span', '', usd.format(r.dollars)));
+      var a = el('a', '', 'Receipt ↗');
+      a.href = EXPLORER + '/tx/' + r.tx; a.rel = 'noopener noreferrer'; a.target = '_blank';
+      a.setAttribute('aria-label', 'Receipt for the cash out on ' + lagos.format(new Date(r.time)) + ', opens the block explorer');
+      item.appendChild(left); item.appendChild(amt); item.appendChild(a);
+      list.appendChild(item);
     });
+
     var rt = $('routers');
     s.routers.forEach(function (r) {
-      var tr = document.createElement('tr'), td = document.createElement('td'), a = document.createElement('a');
-      a.href = EXPLORER + '/address/' + r.address; a.textContent = r.name; a.rel = 'noopener noreferrer'; a.target = '_blank';
-      td.appendChild(a); tr.appendChild(td); cell(tr, nf.format(r.cashOuts), 'n'); cell(tr, nf.format(r.gDollars), 'n'); rt.appendChild(tr);
+      var tr = el('tr'), td = el('td'), a = el('a', '', r.name);
+      a.href = EXPLORER + '/address/' + r.address; a.rel = 'noopener noreferrer'; a.target = '_blank';
+      td.appendChild(a); tr.appendChild(td);
+      tr.appendChild(el('td', 'n', nf.format(r.cashOuts)));
+      tr.appendChild(el('td', 'n', nf.format(r.gDollars)));
+      rt.appendChild(tr);
     });
   }
 
   fetch(API).then(function (res) { if (!res.ok) throw new Error(String(res.status)); return res.json(); }).then(show).catch(function () {
-    $('updated').textContent = '';
+    $('updated').lastChild.textContent = '';
     var e = $('error'); e.hidden = false; e.textContent = 'The numbers are not available right now. Please try again in a few minutes.';
   });
 })();

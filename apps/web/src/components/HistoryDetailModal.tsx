@@ -13,7 +13,8 @@ export interface HistoryDetailItem {
   amountInG: number;
   orderId?: string;
   bankReference?: string;
-  kind?: 'cashout' | 'onramp';
+  kind?: 'cashout' | 'onramp' | 'send';
+  sentTo?: string;
   asset?: 'g' | 'celo';
   nairaIn?: number;
   assetOut?: number;
@@ -54,13 +55,13 @@ function describe(live: OffRampStatus | null, stage: Stage): { title: string; te
     return { title: 'Paid', text: 'Your naira has been sent to your bank account.', tone: 'mint' };
   }
   if (live === 'deposited' || live === 'pending' || live === 'fulfilling') {
-    return { title: 'On its way', text: 'We have your payment and your bank is being paid now. This usually takes a few minutes.', tone: 'yellow' };
+    return { title: 'Processing', text: 'Your bank is being paid now. Usually a few minutes.', tone: 'yellow' };
   }
   if (live === 'initiated') {
     return { title: 'Waiting for payment', text: 'Your payment has not been confirmed yet. Open Cash out to finish it.', tone: 'yellow' };
   }
   if (stage === 'onItsWay') {
-    return { title: 'On its way', text: 'Your G$ was converted and your payout is being processed.', tone: 'yellow' };
+    return { title: 'Processing', text: 'Your G$ was converted and your payout is being processed.', tone: 'yellow' };
   }
   return { title: 'Checking status', text: 'We are checking this cash out. Tap Refresh in a moment.', tone: 'white' };
 }
@@ -72,7 +73,7 @@ function describeOnramp(
   what: string
 ): { title: string; text: string; tone: 'mint' | 'yellow' | 'red' | 'white' } {
   if (stage === 'refund') {
-    return { title: 'Refunded', text: 'This order was cancelled and your money is being returned to your account.', tone: 'red' };
+    return { title: 'Refunded', text: 'This order could not finish, so your money is being sent back. Message us on Telegram if you need help.', tone: 'red' };
   }
   if (stage === 'expired') {
     return { title: 'Not completed', text: 'The payment window closed before the payment arrived. Nothing was taken from you.', tone: 'red' };
@@ -81,9 +82,9 @@ function describeOnramp(
     return { title: 'Paid', text: `Your ${what} is in your wallet.`, tone: 'mint' };
   }
   if (stage === 'waiting') {
-    return { title: 'On its way', text: `We have not seen your bank transfer yet. Open Add ${what} to see the bank details again.`, tone: 'yellow' };
+    return { title: 'Waiting for your transfer', text: `We have not seen your bank transfer yet. Open Add ${what} to see the bank details again.`, tone: 'yellow' };
   }
-  return { title: 'On its way', text: `We have your naira and your ${what} is being added to your wallet. This usually takes a few minutes.`, tone: 'yellow' };
+  return { title: 'Processing', text: `We have your naira. Your ${what} arrives in a few minutes.`, tone: 'yellow' };
 }
 
 const Dot: React.FC<{ state: 'done' | 'current' | 'wait'; label: string; sub: string }> = ({ state, label, sub }) => (
@@ -92,12 +93,36 @@ const Dot: React.FC<{ state: 'done' | 'current' | 'wait'; label: string; sub: st
       className={`gc-dot ${state === 'done' ? 'gc-dot--done' : state === 'current' ? 'gc-dot--current' : ''}`}
       style={{ display: 'inline-block' }}
     />
-    <div style={{ font: "800 12px 'Bricolage Grotesque'", marginTop: 4 }}>{label}</div>
+    <div style={{ font: "800 12px Manrope", marginTop: 4 }}>{label}</div>
     <div className="gc-sm" style={{ fontSize: 11, color: '#444' }}>{sub}</div>
   </div>
 );
 
-export const HistoryDetailModal: React.FC<HistoryDetailModalProps> = ({ item, naira, savedStage, wallet, onClose }) => {
+/** A send to another wallet: done once it is on chain, so there is nothing to look up. */
+const SendDetail: React.FC<{ item: HistoryDetailItem; onClose: () => void }> = ({ item, onClose }) => (
+  <Modal label="Sent" title="Sent" onClose={onClose} z={60}>
+    <div className="gc-card">
+      <div className="gc-row"><span>You sent</span><b>{item.amountInG.toLocaleString('en-US')} G$</b></div>
+      {item.sentTo && (
+        <div style={{ marginTop: 8 }}>
+          <div className="gc-lab">To</div>
+          <div className="font-mono break-all" style={{ fontSize: 13, marginTop: 4 }}>{item.sentTo}</div>
+        </div>
+      )}
+      <div className="gc-row" style={{ marginTop: 8 }}><span>Date</span><b>{new Date(item.timestamp).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</b></div>
+    </div>
+    {item.txHash && (
+      <a className="gc-sm" href={`https://celo.blockscout.com/tx/${item.txHash}`} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>
+        See receipt ↗
+      </a>
+    )}
+  </Modal>
+);
+
+export const HistoryDetailModal: React.FC<HistoryDetailModalProps> = (props) =>
+  props.item.kind === 'send' ? <SendDetail item={props.item} onClose={props.onClose} /> : <TransferDetail {...props} />;
+
+const TransferDetail: React.FC<HistoryDetailModalProps> = ({ item, naira, savedStage, wallet, onClose }) => {
   const [supportOpen, setSupportOpen] = useState(false);
   const [live, setLive] = useState<OffRampStatus | null>(null);
   const [onrampStage, setOnrampStage] = useState<NonNullable<HistoryDetailItem['onrampStage']>>(item.onrampStage ?? 'waiting');
@@ -152,8 +177,8 @@ export const HistoryDetailModal: React.FC<HistoryDetailModalProps> = ({ item, na
   const info = isOnramp ? describeOnramp(onrampStage, arrived, what) : describe(live, savedStage);
   const paid = info.title === 'Paid';
   const failedFinal = info.tone === 'red';
-  const step2Done = paid || info.title === 'On its way';
-  const bg = { mint: '#8cf0c0', yellow: '#ffd23f', red: '#ff9b9b', white: '#fff' }[info.tone];
+  const step2Done = paid || info.title === 'Processing';
+  const bg = { mint: '#d9f9e8', yellow: '#fff1bf', red: '#ffe1e1', white: '#f5f4fd' }[info.tone];
   const nairaIn = item.nairaIn ?? naira;
   const assetOutText = item.assetOut != null && Number.isFinite(item.assetOut)
     ? item.asset === 'celo'
@@ -164,6 +189,7 @@ export const HistoryDetailModal: React.FC<HistoryDetailModalProps> = ({ item, na
   return (
     <>
       <Modal
+        size="lg"
         label={isOnramp ? `Add ${what} details` : 'Cash out details'}
         title={isOnramp ? `Add ${what} details` : 'Cash out details'}
         closeLabel="Close details"
@@ -172,11 +198,11 @@ export const HistoryDetailModal: React.FC<HistoryDetailModalProps> = ({ item, na
         footer={
           <>
             {(item.orderId || item.txHash) && (
-              <button type="button" onClick={refresh} disabled={loading} className={`gc-btn gc-hit ${loading ? 'gc-btn--dis' : ''}`} style={{ height: 46, width: 'auto', flex: '1 1 0', minWidth: 0 }}>
+              <button type="button" onClick={refresh} disabled={loading} className={`gc-btn gc-hit ${loading ? 'gc-btn--dis' : ''}`} style={{ width: 'auto', flex: '1 1 0', minWidth: 0 }}>
                 {loading ? 'Checking…' : 'Refresh status'}
               </button>
             )}
-            <button type="button" onClick={onClose} className="gc-btn gc-btn--white gc-hit" style={{ height: 46, width: 'auto', flex: '1 1 0', minWidth: 0 }}>Close</button>
+            <button type="button" onClick={onClose} className="gc-btn gc-btn--white gc-hit" style={{ width: 'auto', flex: '1 1 0', minWidth: 0 }}>Close</button>
           </>
         }
       >
@@ -210,7 +236,7 @@ export const HistoryDetailModal: React.FC<HistoryDetailModalProps> = ({ item, na
               <>
                 <Dot state="done" label="G$ converted" sub="Done" />
                 <Dot state={step2Done ? 'done' : 'current'} label="Payment sent" sub={step2Done ? 'Done' : 'Waiting'} />
-                <Dot state={paid ? 'done' : step2Done ? 'current' : 'wait'} label="In your bank" sub={paid ? 'Done' : step2Done ? 'In progress' : 'Waiting'} />
+                <Dot state={paid ? 'done' : step2Done ? 'current' : 'wait'} label="Sent to your bank" sub={paid ? 'Done' : step2Done ? 'In progress' : 'Waiting'} />
               </>
             )}
           </div>
@@ -221,12 +247,12 @@ export const HistoryDetailModal: React.FC<HistoryDetailModalProps> = ({ item, na
           {isOnramp ? (
             <>
               <div className="gc-row"><span>You gave</span><span>{nairaIn != null ? formatNaira(nairaIn) : '—'}</span></div>
-              <div className="gc-row"><span>{arrived ? 'You received' : 'You get about'}</span><span>{assetOutText}</span></div>
+              <div className="gc-row"><span>{arrived ? 'You received' : 'You receive'}</span><span>{assetOutText}</span></div>
             </>
           ) : (
             <>
               <div className="gc-row"><span>You gave</span><span>{item.amountInG.toLocaleString()} G$</span></div>
-              <div className="gc-row"><span>{paid ? 'You received' : 'You get about'}</span><span>{naira != null ? formatNaira(naira) : '—'}</span></div>
+              <div className="gc-row"><span>{paid ? 'Amount sent' : 'You receive'}</span><span>{naira != null ? formatNaira(naira) : '—'}</span></div>
             </>
           )}
           {reference && <div className="gc-row"><span>Bank reference</span><span className="font-mono" style={{ fontSize: 12 }}>{reference}</span></div>}

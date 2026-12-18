@@ -9,13 +9,16 @@
  */
 
 import { countActivePartners } from './partnerActive';
+import { explorerUrl } from './explorer';
 import { summarisePeople, type PeopleSummary } from './people';
 import { excludedWallets, readTopUpTotals, summariseTopUps, type TopUpSummary } from './topupStats';
+import { listClaimWallets, readClaimTotals, summariseClaims } from './claimRecord';
 import { listTopUpWallets, summariseUsage, type UsageSummary } from './usage';
 
 export interface StatsEnv {
   ORDER_STORE: KVNamespace;
   BLOCKSCOUT_URL?: string;
+  BLOCKSCOUT_API_KEY?: string;
   ROUTER_ADDRESS?: string;
   ROUTER_V2_ADDRESS?: string;
   ROUTER_V2_DEPLOY_BLOCK?: string;
@@ -24,13 +27,17 @@ export interface StatsEnv {
   STATS_EXCLUDE_WALLETS?: string;
 }
 
-const V1_ROUTER = '0xa4338586d4b2f0e1641c54b8cf0d53cd06b5c407';
-const V1_DEPLOY_BLOCK = 81917173;
-const V1_TOPIC = '0xfd08ba0cf09cbb75e5d99933b03678a9b307c9a4839063749004850da25931dc';
-const V2_TOPIC = '0xf76a7b57d20e27c73ccada71d551173e9a82e46372f8dedf840cb08ad5ea60d7';
+/** The retired original router: its past cash outs (8, the last on 8 Nov 2026) still count in the totals. It is never shown or linked. */
+export const V1_ROUTER = '0xa4338586d4b2f0e1641c54b8cf0d53cd06b5c407';
+export const V1_DEPLOY_BLOCK = 81917173;
+export const V1_TOPIC = '0xfd08ba0cf09cbb75e5d99933b03678a9b307c9a4839063749004850da25931dc';
+export const V2_TOPIC = '0xf76a7b57d20e27c73ccada71d551173e9a82e46372f8dedf840cb08ad5ea60d7';
 const USDT = '0x48065fbbe25f71c9282ddf5e1cd6d6a887483d5e';
 
 const CACHE_SECONDS = 600;
+/** One explorer call may take this long; the whole build this long, before the last good copy is shown instead */
+const EXPLORER_TIMEOUT_MS = 15_000;
+const BUILD_TIMEOUT_MS = 20_000;
 const SNAPSHOT_KEY = 'stats:snapshot';
 const PAGE_SIZE = 1000;
 const MAX_PAGES = 5;
@@ -111,13 +118,76 @@ export function decodeCashOut(log: ExplorerLog, router: 'v1' | 'v2'): CashOutRow
   return { tx: log.transactionHash, wallet, time, g: units(w[0], 18), usd: units(w[2], 6), router };
 }
 
+// --- Cash-out records kept in storage, topped up from Celo's node ------------------------------------------------
+
+export const SCAN_KEY = 'stats:logscan';
+const SCAN_WINDOW = 5000; // the public node answers at most 5,000 blocks per request
+const SCAN_MAX_WINDOWS = 12; // about 16 hours of blocks per build; more catches up on the next builds
+const SCAN_HEAD_LAG = 3; // the node's servers can be a few blocks apart
+
+export interface ScanState {
+  /** Last block already read */
+  block: number;
+  v1: ExplorerLog[];
+  v2: ExplorerLog[];
+}
+
+export async function readScan(store: Pick<KVNamespace, 'get'>): Promise<ScanState | null> {
+  try {
+    const raw = await store.get(SCAN_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw) as ScanState;
+    return Number.isFinite(s.block) && Array.isArray(s.v1) && Array.isArray(s.v2) ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+async function rpc(env: StatsEnv, method: string, params: unknown[]): Promise<unknown> {
+  const res = await fetch(env.CELO_RPC_URL || 'https://forno.celo.org', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  const body = (await res.json().catch(() => null)) as { result?: unknown; error?: unknown } | null;
+  if (!res.ok || !body || body.error || body.result === undefined) throw new Error(`rpc ${method} failed`);
+  return body.result;
+}
+
+/** Reads the router's new cash-out records since the saved block (V1 is retired, so it has no new ones). */
+export async function scanNewLogs(env: StatsEnv, state: ScanState, v2: string): Promise<ScanState> {
+  const latest = parseInt(String(await rpc(env, 'eth_blockNumber', [])), 16) - SCAN_HEAD_LAG;
+  const seen = new Set(state.v2.map((l) => l.transactionHash.toLowerCase()));
+  const added: ExplorerLog[] = [];
+  const times = new Map<string, string>();
+  let from = state.block + 1;
+  for (let w = 0; w < SCAN_MAX_WINDOWS && from <= latest; w++) {
+    const to = Math.min(from + SCAN_WINDOW - 1, latest);
+    const logs = (await rpc(env, 'eth_getLogs', [{ fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}`, address: v2, topics: [V2_TOPIC] }])) as Array<{ transactionHash: string; data: string; topics: string[]; blockNumber: string }>;
+    for (const l of logs) {
+      if (seen.has(l.transactionHash.toLowerCase())) continue;
+      let ts = times.get(l.blockNumber);
+      if (!ts) {
+        const block = (await rpc(env, 'eth_getBlockByNumber', [l.blockNumber, false])) as { timestamp?: string } | null;
+        ts = block?.timestamp ?? '0x0';
+        times.set(l.blockNumber, ts);
+      }
+      seen.add(l.transactionHash.toLowerCase());
+      added.push({ transactionHash: l.transactionHash, data: l.data, topics: l.topics, timeStamp: ts });
+    }
+    from = to + 1;
+  }
+  return { block: from - 1, v1: state.v1, v2: [...state.v2, ...added] };
+}
+
 async function fetchLogs(env: StatsEnv, address: string, topic0: string, fromBlock: number): Promise<ExplorerLog[]> {
-  const base = env.BLOCKSCOUT_URL || 'https://celo.blockscout.com';
   const all: ExplorerLog[] = [];
   let from = fromBlock;
   for (let page = 0; page < MAX_PAGES; page++) {
     const res = await fetch(
-      `${base}/api?module=logs&action=getLogs&fromBlock=${from}&toBlock=latest&address=${address}&topic0=${topic0}`,
+      explorerUrl(env, `/api?module=logs&action=getLogs&fromBlock=${from}&toBlock=latest&address=${address}&topic0=${topic0}`),
+      { signal: AbortSignal.timeout(EXPLORER_TIMEOUT_MS) },
     );
     if (!res.ok) throw new Error(`explorer ${res.status}`);
     const body = (await res.json()) as { result?: Array<ExplorerLog & { blockNumber: string }>; message?: string };
@@ -188,7 +258,6 @@ export function summarise(allRows: CashOutRow[], now: Date, v2Address: string | 
     weekly.push({ date, cashOuts: w?.cashOuts ?? 0, gDollars: round(w?.gDollars ?? 0, 0), dollars: round(w?.dollars ?? 0) });
   }
 
-  const v1 = sorted.filter((r) => r.router === 'v1');
   const v2 = sorted.filter((r) => r.router === 'v2');
   return {
     updatedAt: now.toISOString(),
@@ -201,7 +270,6 @@ export function summarise(allRows: CashOutRow[], now: Date, v2Address: string | 
     },
     last7Days: sum(sorted.filter((r) => r.time >= weekAgo)),
     routers: [
-      { name: 'Original contract', address: V1_ROUTER, cashOuts: v1.length, gDollars: round(sum(v1).gDollars, 0) },
       ...(v2Address ? [{ name: 'One-tap contract', address: v2Address, cashOuts: v2.length, gDollars: round(sum(v2).gDollars, 0) }] : []),
     ],
     daily,
@@ -218,10 +286,22 @@ export async function buildStats(env: StatsEnv, now = new Date()): Promise<Stats
   const v2 = env.ROUTER_V2_ADDRESS && /^0x[0-9a-fA-F]{40}$/.test(env.ROUTER_V2_ADDRESS) ? env.ROUTER_V2_ADDRESS.toLowerCase() : null;
   const v2Block = Number(env.ROUTER_V2_DEPLOY_BLOCK) > 0 ? Number(env.ROUTER_V2_DEPLOY_BLOCK) : V1_DEPLOY_BLOCK;
 
-  const [logs1, logs2] = await Promise.all([
-    fetchLogs(env, v1, V1_TOPIC, V1_DEPLOY_BLOCK),
-    v2 ? fetchLogs(env, v2, V2_TOPIC, v2Block) : Promise.resolve([] as ExplorerLog[]),
-  ]);
+  // Cash-out records are kept in storage and topped up from Celo's own node, block by block. The block explorer is
+  // only asked when nothing is stored yet (it hung for a day from Cloudflare on 5 and 6 Dec 2026).
+  const saved = v2 ? await readScan(env.ORDER_STORE) : null;
+  let logs1: ExplorerLog[];
+  let logs2: ExplorerLog[];
+  if (saved && v2) {
+    const next = await scanNewLogs(env, saved, v2);
+    if (next.block > saved.block) await env.ORDER_STORE.put(SCAN_KEY, JSON.stringify(next)).catch(() => undefined);
+    logs1 = next.v1;
+    logs2 = next.v2;
+  } else {
+    [logs1, logs2] = await Promise.all([
+      fetchLogs(env, v1, V1_TOPIC, V1_DEPLOY_BLOCK),
+      v2 ? fetchLogs(env, v2, V2_TOPIC, v2Block) : Promise.resolve([] as ExplorerLog[]),
+    ]);
+  }
   const rows = [
     ...logs1.map((l) => decodeCashOut(l, 'v1')),
     ...logs2.map((l) => decodeCashOut(l, 'v2')),
@@ -231,14 +311,19 @@ export async function buildStats(env: StatsEnv, now = new Date()): Promise<Stats
   // Everyone who has used GoodCash: wallets with a cash out, and wallets with a counted top-up
   const topUpWallets = await listTopUpWallets(env.ORDER_STORE).catch(() => []);
   const usage = summariseUsage(rows, topUpWallets, now, exclude);
-  const users = [...rows.map((r) => r.wallet), ...topUpWallets.map((t) => t.wallet)].filter((w) => !exclude.has(w.toLowerCase()));
-  return { ...stats, usage, people: await summarisePeople(env, users) };
+  const moneyUsers = [...rows.map((r) => r.wallet), ...topUpWallets.map((t) => t.wallet)].filter((w) => !exclude.has(w.toLowerCase()));
+  // People also counts everyone who claimed their free G$ in GoodCash (from 30 Nov 2026), not only those who moved money
+  const claimWallets = await listClaimWallets(env.ORDER_STORE).catch(() => [] as string[]);
+  const users = [...moneyUsers, ...claimWallets.filter((w) => !exclude.has(w))];
+  return { ...stats, usage, people: await summarisePeople(env, users, moneyUsers) };
 }
 
 /** GET /stats */
 export async function handleStats(env: StatsEnv): Promise<Response> {
   const edge = typeof caches !== 'undefined' ? (caches as unknown as { default?: Cache }).default : undefined;
-  const cacheKey = new Request('https://cache.goodcash.invalid/public-stats');
+  // The 10-minute window is part of the key, so a copy can never be served past its window even if the cache
+  // keeps it longer than asked (on 5 and 6 Dec 2026 one copy was served for over 20 hours)
+  const cacheKey = new Request(`https://cache.goodcash.invalid/public-stats/${Math.floor(Date.now() / (CACHE_SECONDS * 1000))}`);
   const headers = { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${CACHE_SECONDS}`, 'Access-Control-Allow-Origin': '*' };
 
   const hit = await edge?.match(cacheKey);
@@ -246,7 +331,11 @@ export async function handleStats(env: StatsEnv): Promise<Response> {
 
   let stats: Stats | null = null;
   try {
-    stats = await buildStats(env);
+    // Never leave the page waiting: past the limit, the last good copy is shown (and this build is dropped)
+    stats = await Promise.race([
+      buildStats(env),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('stats build took too long')), BUILD_TIMEOUT_MS)),
+    ]);
     const saved = await env.ORDER_STORE.get(SNAPSHOT_KEY).catch(() => null);
     const previous = saved ? (JSON.parse(saved) as Stats) : null;
     if (!previous || previous.totals.cashOuts !== stats.totals.cashOuts || previous.totals.gDollars !== stats.totals.gDollars) {
@@ -261,7 +350,8 @@ export async function handleStats(env: StatsEnv): Promise<Response> {
 
   const topUps = summariseTopUps(await readTopUpTotals(env.ORDER_STORE).catch(() => ({ topUps: 0, wallets: 0, naira: 0, firstAt: null, weeks: {} })));
   const partners = await countActivePartners(env.ORDER_STORE).then((active) => ({ active })).catch(() => null);
-  const response = new Response(JSON.stringify({ ...stats, topUps, partners }), { status: 200, headers });
+  const claims = summariseClaims(await readClaimTotals(env.ORDER_STORE).catch(() => ({ claims: 0, wallets: 0, g: 0, firstAt: null, weeks: {} })));
+  const response = new Response(JSON.stringify({ ...stats, topUps, partners, claims }), { status: 200, headers });
   await edge?.put(cacheKey, response.clone());
   return response;
 }

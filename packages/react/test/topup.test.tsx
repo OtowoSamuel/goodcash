@@ -25,7 +25,7 @@ describe('<TopUpButton />', () => {
     expect((open.mock.calls[0] as unknown[])[0]).toMatchObject({ publishableKey: KEY, flow: 'topup', mode: 'embed', amountNaira: 5000, asset: 'celo', partnerRef: 'player-1' });
   });
 
-  it('hands your wallet and its signer to the window, so the customer is not asked to connect again', async () => {
+  it('hands your wallet to the window, so the customer is not asked to connect again, and never a signer (nothing is signed)', async () => {
     const open = vi.fn(() => ({ close: () => undefined }));
     (window as unknown as { GoodCash: unknown }).GoodCash = { open };
     const signer = { request: vi.fn() };
@@ -37,7 +37,10 @@ describe('<TopUpButton />', () => {
     );
     await userEvent.click(screen.getByRole('button'));
     await waitFor(() => expect(open).toHaveBeenCalled());
-    expect((open.mock.calls[0] as unknown[])[0]).toMatchObject({ wallet, signer, flow: 'topup' });
+    const opts = (open.mock.calls[0] as unknown[])[0] as Record<string, unknown>;
+    expect(opts).toMatchObject({ wallet, flow: 'topup' });
+    expect(opts.signer).toBeUndefined();
+    expect(opts.signTypedData).toBeUndefined();
   });
 
   it('passes the events to your handler', async () => {

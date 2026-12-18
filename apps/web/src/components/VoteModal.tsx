@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal } from './Modal';
 import { startGoodDollarVerification, verifyStartError } from '../lib/goodid';
-import { celoText } from '../lib/router';
+import { celoText, hasInjectedWallet } from '../lib/router';
+import { getWalletLink, openWalletApp } from '../lib/walletLink';
 import {
   askForVoteFee,
+  type SignedProof,
   type Ballot,
+  checkCouncilCode,
   confirmVote,
-  estimateVoteFee,
+  estimateBestVote,
   friendlyVoteError,
   loadPendingVote,
   planVote,
@@ -20,6 +23,7 @@ import {
   waitForFee,
   type RegisterOutcome,
   type VoteFee,
+  type VoteTotals,
 } from '../lib/vote';
 
 const COUNCIL_PAGE = `https://flowstate.network/flow-councils/${VOTE_CHAIN_ID}/${VOTE_COUNCIL}`;
@@ -45,9 +49,10 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
   const [verified, setVerified] = useState<boolean | null>(null);
   const [points, setPoints] = useState(0);
   // The fee is worked out for one particular vote; it stays valid until the chosen points change
-  const [feeState, setFeeState] = useState<{ for: number; fee: VoteFee | null; failed: boolean } | null>(null);
+  // `totals` is the vote that was checked (the shared one, or all to GoodCash if sharing would be refused): send exactly that
+  const [feeState, setFeeState] = useState<{ for: string; fee: VoteFee | null; totals: VoteTotals | null; failed: boolean } | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [gave, setGave] = useState(0);
+  const [gave, setGave] = useState<{ gc: number; gb: number }>({ gc: 0, gb: 0 });
   // A first-time voter pressed Vote: once their points are set up and the fee is fine, the vote goes on by itself
   const [continueVote, setContinueVote] = useState(false);
   // Verifying signs with this same wallet on our site, then GoodDollar's face check, then back here
@@ -75,6 +80,8 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
   const load = useCallback(async () => {
     setPhase('loading');
     try {
+      // Stop before anything is signed if the voting contract is not the one we checked
+      await checkCouncilCode();
       const b = await readBallot(wallet);
       // A wallet with voting points is verified by definition. Otherwise ask GoodDollar.
       const v = b.registered ? true : await readVerified(wallet);
@@ -93,11 +100,11 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
     const pending = loadPendingVote(wallet);
     if (!pending) return false;
     setPhase('confirming');
-    const r = await confirmVote(pending.hash, pending.newTotal, wallet);
+    const r = await confirmVote(pending.hash, { newTotal: pending.newTotal, partnerTotal: pending.partnerTotal }, wallet);
     if (!alive.current) return true;
     if (r.status === 'done') {
       savePendingVote(wallet, null);
-      setGave(r.ballot.mine);
+      setGave({ gc: r.ballot.mine, gb: pending.partnerTotal === null ? 0 : r.ballot.partnerMine });
       setBallot(r.ballot);
       setPhase('done');
     } else if (r.status === 'failed') {
@@ -118,17 +125,22 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
 
   // The network fee for the vote as chosen. Worked out a moment after the slider stops.
   const plan = ballot ? planVote(ballot, points) : null;
-  const planned = plan && plan.ok ? plan.newTotal : null;
+  const planned = plan && plan.ok ? `${plan.newTotal}/${plan.partnerTotal}` : null;
   const feeNow = feeState && feeState.for === planned ? feeState : null;
   const fee = feeNow?.fee ?? null;
+  const checked = feeNow?.totals ?? null;
   const feeFailed = feeNow?.failed === true;
+  // The plan is worked out from ballot and points on every render; `planned` stands for it in the effect below
+  const planRef = useRef(plan);
+  planRef.current = plan;
   useEffect(() => {
-    if (phase !== 'ready' || planned === null || feeState?.for === planned) return;
+    const p = planRef.current;
+    if (phase !== 'ready' || planned === null || !p || !p.ok || feeState?.for === planned) return;
     let live = true;
     const t = setTimeout(() => {
-      estimateVoteFee(wallet, planned)
-        .then((f) => live && setFeeState({ for: planned, fee: f, failed: false }))
-        .catch(() => live && setFeeState({ for: planned, fee: null, failed: true }));
+      estimateBestVote(wallet, p)
+        .then((r) => live && setFeeState({ for: planned, fee: r.fee, totals: r.totals, failed: false }))
+        .catch(() => live && setFeeState({ for: planned, fee: null, totals: null, failed: true }));
     }, 250);
     return () => {
       live = false;
@@ -137,18 +149,18 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
   }, [phase, planned, wallet, feeState]);
 
   const castVote = useCallback(
-    async (newTotal: number, gas: bigint) => {
+    async (totals: VoteTotals, gas: bigint) => {
       setNote(null);
       setPhase('sending');
       try {
-        const hash = await sendVote(wallet, newTotal, gas);
+        const hash = await sendVote(wallet, totals, gas);
         if (!alive.current) return;
         setPhase('confirming');
-        const r = await confirmVote(hash, newTotal, wallet);
+        const r = await confirmVote(hash, totals, wallet);
         if (!alive.current) return;
         if (r.status === 'done') {
           savePendingVote(wallet, null);
-          setGave(r.ballot.mine);
+          setGave({ gc: r.ballot.mine, gb: totals.partnerTotal === null ? 0 : r.ballot.partnerMine });
           setBallot(r.ballot);
           setPhase('done');
         } else if (r.status === 'failed') {
@@ -167,20 +179,69 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
     [wallet, load],
   );
 
+  // GoodCash sends the small network fee once, by itself, when they tap Vote and their wallet is short. Their wallet only
+  // asks for a free message. After that, or when it is off or empty, only the naira option is left.
+  const [gettingFee, setGettingFee] = useState(false);
+  const [feeGiftGone, setFeeGiftGone] = useState(false);
+  const feeAsked = useRef(false);
+  const claimProof = useRef<SignedProof | null>(null);
+  /** true when the fee has arrived */
+  const ensureFee = useCallback(
+    async (needCelo: number): Promise<boolean> => {
+      setGettingFee(true);
+      setNote(null);
+      try {
+        const outcome = await askForVoteFee(wallet, undefined, undefined, claimProof.current);
+        if (!alive.current) return false;
+        if (outcome === 'sent' || outcome === 'enough') {
+          const arrived = await waitForFee(wallet, needCelo);
+          if (!alive.current) return false;
+          if (!arrived) setNote('The network fee is on its way. Tap Vote again in a minute.');
+          return arrived;
+        }
+        if (outcome === 'not_verified') setNote('GoodDollar has not verified this wallet yet, so we cannot send the network fee.');
+        else if (outcome === 'busy') setNote('This is busy right now. Please try again in a minute.');
+        else if (outcome === 'error') setNote('We could not send the network fee just now. Nothing was taken. Please try again.');
+        else {
+          setFeeGiftGone(true);
+          setNote(outcome === 'already' ? 'GoodCash has already sent you the network fee once. Add a little CELO with naira to vote.' : 'GoodCash cannot send the network fee right now. You can add a little CELO with naira instead.');
+        }
+        return false;
+      } catch (e) {
+        if (alive.current) setNote(friendlyVoteError(e));
+        return false;
+      } finally {
+        if (alive.current) setGettingFee(false);
+      }
+    },
+    [wallet],
+  );
+
   // After a first-time voter's points are set up: carry on to the vote, but only when it is safe to. If the wallet
   // cannot pay the fee, or the fee cannot be checked, stop and show the normal screen so they can fix that first.
   useEffect(() => {
     if (!continueVote || phase !== 'ready') return;
+    // Short of CELO and GoodCash can send it: ask once, then look again
+    if (fee && !fee.enough && !feeGiftGone && !feeAsked.current) {
+      feeAsked.current = true;
+      void ensureFee(fee.needCelo).then((arrived) => {
+        if (!alive.current) return;
+        if (arrived) setFeeState(null);
+        else setContinueVote(false);
+      });
+      return;
+    }
+    if (gettingFee) return;
     if (feeFailed || (fee && !fee.enough)) {
       setContinueVote(false);
       setNote(fee && !fee.enough ? 'Your voting is set up. Add a little CELO for the network fee, then tap Vote.' : null);
       return;
     }
-    if (fee && plan && plan.ok) {
+    if (fee && checked) {
       setContinueVote(false);
-      void castVote(plan.newTotal, fee.gas);
+      void castVote(checked, fee.gas);
     }
-  }, [continueVote, phase, fee, feeFailed, plan, castVote]);
+  }, [continueVote, phase, fee, feeFailed, checked, castVote, feeGiftGone, gettingFee, ensureFee]);
 
   const vote = async () => {
     if (!ballot) return;
@@ -189,7 +250,7 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
       setNote(null);
       setPhase('registering');
       try {
-        const outcome = await registerVoter(wallet);
+        const outcome = await registerVoter(wallet, undefined, undefined, claimProof);
         if (outcome !== 'registered') {
           setNote(registerMessage[outcome]);
           if (outcome === 'not_verified') setVerified(false);
@@ -219,53 +280,33 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
       }
       return;
     }
-    if (!plan || !plan.ok || !fee || !fee.enough) return;
-    await castVote(plan.newTotal, fee.gas);
-  };
-
-  // GoodCash sends the small network fee once; after that, or when it is not on or is empty, only the naira option is left
-  const [gettingFee, setGettingFee] = useState(false);
-  const [feeGiftGone, setFeeGiftGone] = useState(false);
-  const getFeeFromGoodCash = async (needCelo: number) => {
-    setGettingFee(true);
-    setNote(null);
-    try {
-      const outcome = await askForVoteFee(wallet);
-      if (!alive.current) return;
-      if (outcome === 'sent' || outcome === 'enough') {
-        const arrived = await waitForFee(wallet, needCelo);
-        if (!alive.current) return;
-        setFeeState(null); // read the balance again
-        if (!arrived) setNote('The network fee is on its way. Tap Check again in a minute.');
-        return;
+    if (!plan || !plan.ok || !fee || !checked) return;
+    if (!fee.enough) {
+      // GoodCash sends the fee, then the vote carries on by itself
+      if (feeGiftGone) return;
+      feeAsked.current = true;
+      if (await ensureFee(fee.needCelo)) {
+        setFeeState(null);
+        setContinueVote(true);
       }
-      if (outcome === 'not_verified') setNote('GoodDollar has not verified this wallet yet, so we cannot send the network fee.');
-      else if (outcome === 'busy') setNote('This is busy right now. Please try again in a minute.');
-      else if (outcome === 'error') setNote('We could not send the network fee just now. Nothing was taken. Please try again.');
-      else {
-        setFeeGiftGone(true);
-        setNote(outcome === 'already' ? 'GoodCash has already sent you the network fee once. Add a little CELO with naira to vote.' : 'GoodCash cannot send the network fee right now. You can add a little CELO with naira instead.');
-      }
-    } catch (e) {
-      if (alive.current) setNote(friendlyVoteError(e));
-    } finally {
-      if (alive.current) setGettingFee(false);
+      return;
     }
+    await castVote(checked, fee.gas);
   };
 
-  const busy = phase === 'registering' || phase === 'sending' || phase === 'confirming' || continueVote;
+  const busy = phase === 'registering' || phase === 'sending' || phase === 'confirming' || continueVote || gettingFee;
   const registered = !!ballot && ballot.registered;
   const needsVerify = phase === 'ready' && !!ballot && ballot.active && !registered && verified === false;
   const firstVote = phase === 'ready' && !!ballot && ballot.active && !registered && verified === true;
   const noPointsLeft = phase === 'ready' && registered && !!ballot && ballot.available < 1;
-  const canVote = phase === 'ready' && !!plan && plan.ok && !!fee && fee.enough;
+  const canVote = phase === 'ready' && !!plan && plan.ok && !!fee && (fee.enough || !feeGiftGone);
 
   const primary = (label: string, onClick: () => void, enabled: boolean) => (
-    <button type="button" onClick={onClick} disabled={!enabled || busy} className={`gc-btn gc-hit ${enabled && !busy ? '' : 'gc-btn--dis'}`} style={{ height: 46, width: '100%' }}>
+    <button type="button" onClick={onClick} disabled={!enabled || busy} className={`gc-btn gc-hit ${enabled && !busy ? '' : 'gc-btn--dis'}`} style={{ width: '100%' }}>
       {busy ? (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-          <span className="w-4 h-4 rounded-full border-[3px] border-current border-t-transparent animate-spin" aria-hidden="true" />
-          {phase === 'sending' ? 'Approve in your wallet…' : phase === 'registering' ? 'Setting up your vote…' : 'Confirming…'}
+          <span className="w-4 h-4 rounded-full border border-current border-t-transparent animate-spin" aria-hidden="true" />
+          {gettingFee ? 'Sending you the network fee…' : phase === 'sending' ? 'Approve in your wallet…' : phase === 'registering' ? 'Setting up your vote…' : 'Confirming…'}
         </span>
       ) : (
         label
@@ -282,19 +323,31 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
   else if (phase === 'ready' && plan?.ok) footer = primary(`Vote with ${points} ${points === 1 ? 'point' : 'points'}`, () => void vote(), canVote);
   else if (busy) footer = primary('', () => undefined, false);
   else footer = primary('Close', onClose, true);
+  // On a phone the wallet app does not open by itself while it waits for a signature or the vote
+  const walletLink = (phase === 'registering' || phase === 'sending') && !hasInjectedWallet() ? getWalletLink() : null;
+  if (walletLink) {
+    footer = (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
+        <button type="button" onClick={openWalletApp} className="gc-btn gc-btn--white gc-hit" style={{ width: '100%' }}>
+          Open {walletLink.name} to approve
+        </button>
+        {footer}
+      </div>
+    );
+  }
 
   const showSteps = phase !== 'loading' && phase !== 'unavailable' && !!ballot && ballot.active;
   const stepStyle = (done: boolean, active: boolean): React.CSSProperties => ({ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', fontWeight: 800, opacity: done || active ? 1 : 0.55 });
   const badge = (done: boolean, n: number) => (
-    <span aria-hidden="true" style={{ width: 26, height: 26, borderRadius: 13, border: '2px solid #111', background: done ? '#8cf0c0' : '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flex: '0 0 auto' }}>
+    <span aria-hidden="true" style={{ width: 26, height: 26, borderRadius: 13, border: '1px solid #e1ddfe', background: done ? '#d9f9e8' : '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flex: '0 0 auto' }}>
       {done ? '✓' : n}
     </span>
   );
 
   return (
     <Modal label="Vote for GoodCash" title="Vote for GoodCash" onClose={busy ? () => undefined : onClose} z={70} tone="white" footer={footer}>
-      <div className="gc-note" style={{ background: '#8cf0c0' }}>
-        <b>Voting is free.</b> GoodCash is in the GoodBuilders programme, and verified GoodDollar members help decide how much funding each project gets. Your vote uses voting points, not G$. Only a small network fee is paid, in CELO.
+      <div className="gc-note">
+        <b>You can support GoodCash by voting.</b> Your vote uses voting points, not G$. Only a small network fee is paid, in CELO.
       </div>
 
       {phase === 'loading' && <div className="gc-sm" style={{ marginTop: 12 }} role="status">Checking your wallet…</div>}
@@ -323,7 +376,7 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
           <div className="gc-sm">
             To vote, you must be verified with GoodDollar. Your wallet approves a free message (no money), GoodDollar opens for a short face check, then brings you back here to vote.
           </div>
-          <button type="button" onClick={() => void verifyNow()} disabled={verifying} className="gc-btn gc-btn--white gc-hit" style={{ height: 46, width: '100%', marginTop: 10 }}>
+          <button type="button" onClick={() => void verifyNow()} disabled={verifying} className="gc-btn gc-btn--white gc-hit" style={{ width: '100%', marginTop: 10 }}>
             {verifying ? 'Check your wallet…' : 'Verify with GoodDollar'}
           </button>
           {verifyProblem && <div className="gc-sm" role="status" style={{ marginTop: 8, fontWeight: 600 }}>{verifyProblem}</div>}
@@ -332,7 +385,7 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
 
       {firstVote && (
         <div className="gc-sm" style={{ marginTop: 8 }}>
-          You are verified. Tap <b>Vote</b> and we set up your voting points, then vote for GoodCash with all of them. Your wallet will ask you to approve two things: a free message first (no money), then the vote.
+          You are verified. Tap <b>Vote</b> to support GoodCash.
         </div>
       )}
 
@@ -365,6 +418,11 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
             disabled={ballot.available === 1}
             style={{ width: '100%', marginTop: 8, accentColor: '#7c3aed', height: 32 }}
           />
+          {checked && (
+            <div className="gc-sm" style={{ marginTop: 8 }}>
+              Thank you for supporting GoodCash.
+            </div>
+          )}
           <div className="gc-sm" style={{ marginTop: 8 }} aria-live="polite">
             {fee ? (
               <>
@@ -374,13 +432,9 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
                 ) : (
                   <>
                     You need about <b>{celoText(fee.needCelo)} CELO</b> and have {celoText(fee.haveCelo)}.{' '}
-                    {!feeGiftGone && (
-                      <button type="button" className="gc-btn gc-hit" style={{ height: 42, width: '100%', marginTop: 8 }} disabled={busy || gettingFee} onClick={() => void getFeeFromGoodCash(fee.needCelo)}>
-                        {gettingFee ? 'Sending you the fee…' : 'Get the network fee from GoodCash (free)'}
-                      </button>
-                    )}
-                    {onAddCelo && (
-                      <button type="button" className="gc-btn gc-btn--white gc-hit" style={{ height: 42, width: '100%', marginTop: 8 }} onClick={onAddCelo}>
+                    {!feeGiftGone && <>Tap Vote and we send this fee free (once). Approve a free message first.</>}
+                    {feeGiftGone && onAddCelo && (
+                      <button type="button" className="gc-btn gc-btn--white gc-hit" style={{ width: '100%', marginTop: 8 }} onClick={onAddCelo}>
                         Add CELO with naira
                       </button>
                     )}
@@ -402,8 +456,8 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
       )}
 
       {phase === 'done' && (
-        <div className="gc-note" style={{ background: '#8cf0c0', marginTop: 12 }} role="status">
-          <b>Thank you!</b> GoodCash now has {gave} {gave === 1 ? 'point' : 'points'} from you.
+        <div className="gc-note" style={{ background: '#d9f9e8', marginTop: 12 }} role="status">
+          <b>Thank you for your vote!</b>
         </div>
       )}
 

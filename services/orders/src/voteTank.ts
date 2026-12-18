@@ -14,12 +14,13 @@
  * The tank's private key is the Worker secret VOTE_TANK_KEY. Put only a small amount in that wallet. It is never
  * logged, never returned, and never written to storage. VOTE_TANK_ENABLED must be "true" for any of this to run.
  */
+import { normalizeKey } from './referral';
 import { createWalletClient, http, recoverMessageAddress, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { celo } from 'viem/chains';
 import { claimLock } from './lock';
 import { GOODDOLLAR_IDENTITY } from './verified';
-import { VOTE_CHAIN_ID, type RegisterInput } from './vote';
+import { buildClaimMessage, VOTE_CHAIN_ID, VOTE_COUNCIL, type RegisterInput } from './vote';
 
 const RPC_FALLBACK = 'https://forno.celo.org';
 const GET_WHITELISTED_ROOT = '0x2d0e9b46'; // getWhitelistedRoot(address)
@@ -67,8 +68,8 @@ export interface TankDeps {
 }
 
 export function liveDeps(env: TankEnv): TankDeps | null {
-  const key = env.VOTE_TANK_KEY;
-  if (!key || !/^0x[0-9a-fA-F]{64}$/.test(key)) return null;
+  const key = normalizeKey(env.VOTE_TANK_KEY);
+  if (!key) return null;
   const url = env.CELO_RPC_URL || RPC_FALLBACK;
   const account = privateKeyToAccount(key as Hex);
   const client = createWalletClient({ account, chain: celo, transport: http(url) });
@@ -84,20 +85,20 @@ export function liveDeps(env: TankEnv): TankDeps | null {
   };
 }
 
-const celoToWei = (v: string | undefined, fallback: string): bigint => {
+export const celoToWei = (v: string | undefined, fallback: string): bigint => {
   const n = Number(v ?? fallback);
   return BigInt(Math.round((Number.isFinite(n) && n > 0 ? n : Number(fallback)) * 1e6)) * (WEI / 1_000_000n);
 };
-const toCelo = (wei: bigint) => Number(wei / 10n ** 12n) / 1e6;
+export const toCelo = (wei: bigint) => Number(wei / 10n ** 12n) / 1e6;
 
-async function balanceOf(deps: TankDeps, address: string): Promise<bigint> {
+export async function balanceOf(deps: TankDeps, address: string): Promise<bigint> {
   const r = await deps.rpc('eth_getBalance', [address, 'latest']);
   if (typeof r !== 'string' || !/^0x[0-9a-fA-F]+$/.test(r)) throw new Error('bad balance');
   return BigInt(r);
 }
 
 /** The verified person behind a wallet: their main wallet, or null when the wallet is not verified. Throws when unreadable. */
-async function personOf(deps: TankDeps, wallet: string): Promise<string | null> {
+export async function personOf(deps: TankDeps, wallet: string): Promise<string | null> {
   const r = await deps.rpc('eth_call', [{ to: GOODDOLLAR_IDENTITY, data: `${GET_WHITELISTED_ROOT}${'0'.repeat(24)}${wallet.slice(2).toLowerCase()}` }, 'latest']);
   if (typeof r !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(r)) throw new Error('bad identity answer');
   const root = `0x${r.slice(-40).toLowerCase()}`;
@@ -105,13 +106,20 @@ async function personOf(deps: TankDeps, wallet: string): Promise<string | null> 
 }
 
 /** Give a verified person's wallet the small network fee for their vote. */
-export async function giveVoteFee(env: TankEnv, input: RegisterInput, deps: TankDeps | null = liveDeps(env)): Promise<TankResult> {
+/**
+ * `kind` says which message the person signed: the one made for this request ('fee'), or the free message a first-time
+ * voter has just signed to turn on voting ('claim'), which the app reuses so they sign once, not twice.
+ */
+export type TankInput = RegisterInput & { kind?: 'fee' | 'claim' };
+
+export async function giveVoteFee(env: TankEnv, input: TankInput, deps: TankDeps | null = liveDeps(env)): Promise<TankResult> {
   if (env.VOTE_TANK_ENABLED !== 'true' || !deps) return { ok: false, reason: 'off' };
 
   // 1. Only the owner of the wallet can ask for its top-up (a normal 65-byte signature; smart wallets are not supported)
   if (!/^0x[0-9a-fA-F]{130}$/.test(input.signature)) return { ok: false, reason: 'bad_signature' };
   try {
-    const signer = await recoverMessageAddress({ message: buildTankMessage(input.address, input.issuedAt), signature: input.signature as Hex });
+    const message = input.kind === 'claim' ? buildClaimMessage({ chainId: VOTE_CHAIN_ID, councilId: VOTE_COUNCIL, address: input.address, issuedAt: input.issuedAt }) : buildTankMessage(input.address, input.issuedAt);
+    const signer = await recoverMessageAddress({ message, signature: input.signature as Hex });
     if (signer.toLowerCase() !== input.address.toLowerCase()) return { ok: false, reason: 'bad_signature' };
   } catch {
     return { ok: false, reason: 'bad_signature' };
@@ -177,3 +185,37 @@ export async function giveVoteFee(env: TankEnv, input: RegisterInput, deps: Tank
 
 /** The status a result should answer with: normal answers are 200, a fault is 502, busy is 503. */
 export const tankStatus = (r: TankResult): number => (r.ok ? 200 : r.reason === 'error' ? 502 : r.reason === 'busy' ? 503 : r.reason === 'bad_signature' ? 400 : 200);
+
+/** GET /vote/tank/status: whether the tank can give fees right now, its public address and CELO (read-only, no secrets). */
+export async function tankStatusInfo(env: TankEnv, deps: TankDeps | null = liveDeps(env)): Promise<{
+  on: boolean;
+  keySet: boolean;
+  address: string | null;
+  celo: number | null;
+  reserveCelo: number;
+  perVoteCelo: number;
+  dailyCap: number;
+  usedToday: number;
+  votersLeft: number | null;
+}> {
+  const reserve = celoToWei(env.VOTE_TANK_RESERVE_CELO, DEFAULT_RESERVE_CELO);
+  const per = celoToWei(env.VOTE_TANK_CELO, DEFAULT_TARGET_CELO);
+  const capRaw = Number(env.VOTE_TANK_DAILY_CAP ?? DEFAULT_DAILY_CAP);
+  const dailyCap = Number.isFinite(capRaw) && capRaw > 0 ? capRaw : DEFAULT_DAILY_CAP;
+  const usedToday = Number((await env.ORDER_STORE.get(`votetank:day:${new Date().toISOString().slice(0, 10)}`).catch(() => null)) ?? '0') || 0;
+  let celo: bigint | null = null;
+  if (deps) celo = await balanceOf(deps, deps.tank.address).catch(() => null);
+  return {
+    on: env.VOTE_TANK_ENABLED === 'true' && deps !== null,
+    keySet: deps !== null,
+    address: deps ? deps.tank.address : null,
+    celo: celo === null ? null : toCelo(celo),
+    reserveCelo: toCelo(reserve),
+    perVoteCelo: toCelo(per),
+    dailyCap,
+    usedToday,
+    // A top-up fills a voter to perVoteCelo, so it costs at most that much
+    votersLeft: celo === null ? null : celo > reserve ? Number((celo - reserve) / per) : 0,
+  };
+}
+

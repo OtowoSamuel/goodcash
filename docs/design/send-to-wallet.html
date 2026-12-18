@@ -1,0 +1,183 @@
+<title>Send to another wallet</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
+<style>
+/* Board: phone frames side by side on the board background, notes under each. Tokens from apps/web/src/styles.css (Purple sand). Cards 20px on phone. */
+:root {
+  --page: #f5f4fd; --card: #fff; --ink: #1c1434; --muted: #5c5670;
+  --pu: #7145d2; --pu-text: #5b39a9; --sky: #bcaef9; --sand: #cdb8ff; --line: #ebe8fe; --line-strong: #d8d1fd;
+  --mi: #d9f9e8; --mi-ink: #0b6b3f; --ye: #fff1bf; --ye-ink: #6b4e00; --frame: #1c1434; --board: #e9e6fb;
+  --font: Manrope, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --board: #1b1730; --frame: #000; color-scheme: dark } }
+:root[data-theme="dark"] { --board: #1b1730; --frame: #000; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--board); color: var(--ink); font-family: var(--font); font-variant-numeric: tabular-nums;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 32px 48px; }
+.wrap { max-width: 1560px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+.head { background: var(--card); border-radius: 20px; padding: 22px 24px; display: flex; flex-direction: column; gap: 10px; max-width: 780px; }
+.head h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; text-wrap: balance; }
+.head p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.head ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14.5px; line-height: 1.55; }
+.row { display: flex; flex-wrap: wrap; gap: 26px; align-items: flex-start; }
+.col { display: flex; flex-direction: column; gap: 12px; width: 340px; max-width: 100%; }
+.tag { align-self: flex-start; font-size: 12px; font-weight: 800; padding: 5px 12px; border-radius: 999px; background: var(--pu); color: #fff; }
+.phone { background: var(--frame); border-radius: 34px; padding: 10px; }
+.screen { background: var(--page); border-radius: 26px; overflow: hidden; display: flex; flex-direction: column; min-height: 600px; position: relative; color: #1c1434; }
+.notes { background: var(--card); color: var(--ink); border-radius: 20px; padding: 14px 16px; font-size: 14px; line-height: 1.5; display: flex; flex-direction: column; gap: 6px; }
+.notes b { font-weight: 800; }
+
+/* Home top, as live */
+.hero { background: var(--sand); padding: 16px 16px 26px; display: flex; flex-direction: column; gap: 10px; }
+.top { display: flex; justify-content: space-between; align-items: center; }
+.wpill { display: inline-flex; align-items: center; gap: 8px; background: #ede6ff; border-radius: 999px; padding: 6px 12px 6px 6px; font-weight: 700; font-size: 14px; }
+.av { width: 26px; height: 26px; border-radius: 50%; background: #fff; display: grid; place-items: center; color: var(--pu-text); font-size: 13px; }
+.bal small { color: var(--muted); font-size: 13px; font-weight: 600; }
+.bal .n { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
+.bal .n span { font-size: 15px; font-weight: 700; }
+.bal .w { color: var(--muted); font-size: 13px; font-weight: 600; }
+.dim { position: absolute; inset: 0; background: rgba(28, 20, 52, .35); }
+.menu { position: absolute; left: 14px; top: 58px; width: 250px; background: #fff; border-radius: 20px; padding: 8px; box-shadow: 0 12px 32px rgba(28,20,52,.22); display: flex; flex-direction: column; }
+.mi { display: flex; align-items: center; gap: 10px; padding: 11px 10px; border-radius: 14px; font-size: 14.5px; font-weight: 600; }
+.mi .ic { width: 32px; height: 32px; border-radius: 50%; background: var(--line); color: var(--pu-text); display: grid; place-items: center; font-size: 15px; flex: none; }
+.mi--hl { background: #f3efff; outline: 2px solid var(--pu); outline-offset: -2px; }
+.mi small { display: block; color: var(--muted); font-weight: 500; font-size: 12px; }
+.addr { padding: 8px 10px 10px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+
+/* Sheet */
+.sheet { margin-top: auto; background: #fff; border-radius: 26px 26px 0 0; padding: 18px 16px 20px; display: flex; flex-direction: column; gap: 14px; min-height: 540px; }
+.sh { display: flex; justify-content: space-between; align-items: center; }
+.sh h2 { margin: 0; font-size: 20px; font-weight: 800; }
+.x { width: 34px; height: 34px; border-radius: 50%; background: #f3efff; display: grid; place-items: center; font-weight: 800; color: var(--ink); }
+.lbl { font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+.field { border: 1.5px solid var(--line-strong); border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; }
+.field .ph { color: #9a93b3; }
+.field .v { font-weight: 700; word-break: break-all; }
+.chipbtn { font-size: 13px; font-weight: 800; color: var(--pu-text); background: #f3efff; border-radius: 999px; padding: 6px 12px; flex: none; }
+.big { font-size: 26px; font-weight: 800; }
+.hint { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+.box { border: 1px solid var(--line); border-radius: 20px; padding: 4px 14px; }
+.kv { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; font-size: 14px; border-top: 1px solid var(--line); }
+.kv:first-child { border-top: 0; }
+.kv span { color: var(--muted); }
+.kv b { text-align: right; word-break: break-all; }
+.warn { background: var(--ye); color: var(--ye-ink); border-radius: 16px; padding: 11px 13px; font-size: 13.5px; font-weight: 600; line-height: 1.45; }
+.btn { background: var(--pu); color: #fff; border-radius: 999px; text-align: center; font-weight: 800; padding: 14px; font-size: 15.5px; }
+.btn--ghost { background: #fff; color: var(--pu-text); border: 1.5px solid var(--line-strong); }
+.btn--off { background: #e9e3f7; color: #6b5f8a; }
+.spacer { flex: 1; }
+.done { align-items: center; text-align: center; justify-content: center; gap: 14px; }
+.tick { width: 64px; height: 64px; border-radius: 50%; background: var(--mi); color: var(--mi-ink); display: grid; place-items: center; font-size: 30px; font-weight: 800; }
+.done h2 { font-size: 22px; }
+.done p { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+.link { color: var(--pu-text); font-weight: 800; font-size: 14.5px; text-decoration: underline; }
+.recent { display: flex; flex-direction: column; gap: 6px; }
+.rc { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 14px; font-size: 13.5px; }
+.rc .av2 { width: 30px; height: 30px; border-radius: 50%; background: var(--line); color: var(--pu-text); display: grid; place-items: center; font-weight: 800; font-size: 12px; flex: none; }
+.rc small { display: block; color: var(--muted); font-size: 12px; }
+.ok { display: inline-flex; align-items: center; gap: 6px; background: var(--mi); color: var(--mi-ink); font-weight: 800; font-size: 12.5px; border-radius: 999px; padding: 4px 10px; }
+.groups { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 14px; font-weight: 700; letter-spacing: .02em; line-height: 1.6; word-spacing: 4px; }
+.research { background: var(--card); color: var(--ink); border-radius: 20px; padding: 18px 20px; max-width: 1100px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 22px; }
+.research h2 { grid-column: 1 / -1; margin: 0; font-size: 18px; font-weight: 800; }
+.research div { font-size: 14px; line-height: 1.5; color: var(--muted); }
+.research b { color: var(--ink); display: block; margin-bottom: 2px; }
+</style>
+
+<div class="wrap">
+  <div class="head">
+    <h1>Send G$ to another wallet</h1>
+    <p>For people who signed in with email. Their wallet has no app of its own, so today they can only cash out to a bank. This lets them move G$ to any Celo wallet, such as GoodWallet, MetaMask or Valora.</p>
+    <ul>
+      <li>Shown only for email wallets. People with a wallet app already send from that app.</li>
+      <li>G$ only. It needs a little CELO for the network fee. The free fee stays for cash outs only.</li>
+      <li>GoodCash never holds the money. The email wallet signs the send, as it does for cash outs.</li>
+      <li>Blocks a wrong address, a send to yourself, and more than your balance. Logs each send for support.</li>
+    </ul>
+  </div>
+
+  <div class="research">
+    <h2>What other apps do, and what we take</h2>
+    <div><b>OPay, PalmPay, UPI apps</b>Show the person's name before you send, so a wrong digit is caught. We show whether the wallet is verified with GoodDollar, our version of a name check.</div>
+    <div><b>Valora, Purpl</b>Recent people at the top of Send, one tap to pick. We keep the last 3 wallets you sent to.</div>
+    <div><b>imToken</b>Warns the first time you send to an address. We do the same, in one line.</div>
+    <div><b>Binance, Kraken</b>Scammers copy the first and last letters of an address. We show the whole address in small groups, so it is easy to check.</div>
+  </div>
+
+  <div class="row">
+    <div class="col">
+      <span class="tag">1. Wallet menu</span>
+      <div class="phone"><div class="screen">
+        <div class="hero">
+          <div class="top"><span class="wpill"><span class="av">●</span>0x4b21…77c0 ▾</span><span style="font-weight:800">?</span></div>
+          <div class="bal"><small>Your balance</small><div class="n">6,250<span>.00 G$</span></div><div class="w">Worth ₦1,015 after fees</div></div>
+        </div>
+        <div class="dim"></div>
+        <div class="menu">
+          <div class="addr">Connected wallet<br><span style="color:#1c1434;font-size:11px;word-break:break-all">0x4b21A0c93E5f27d1B8e64c0a9F1d3b2E8c5a77c0</span></div>
+          <div class="mi" style="color:var(--pu);font-weight:600;font-size:13px">View on Blockscout ↗</div>
+          <div class="mi mi--hl"><span class="ic">↗</span><span>Send to another wallet<small>Move G$ to GoodWallet, MetaMask or another Celo wallet</small></span></div>
+          <div class="btn btn--ghost" style="padding:8px;font-size:13px;margin-top:4px">Disconnect</div>
+        </div>
+      </div></div>
+      <div class="notes"><span>It sits in the wallet menu (tap the address at the top), not on Home. Most people want naira, so <b>Cash out</b> stays the main button.</span></div>
+    </div>
+
+    <div class="col">
+      <span class="tag">2. Who and how much</span>
+      <div class="phone"><div class="screen">
+        <div class="sheet" style="min-height:600px;border-radius:26px">
+          <div class="sh"><h2>Send G$</h2><span class="x">✕</span></div>
+          <div><div class="lbl">To</div><div class="field"><span class="ph">Wallet address (0x…)</span><span class="chipbtn">Paste</span></div></div>
+          <div class="recent"><div class="lbl" style="margin:0">Recent</div>
+            <div class="rc"><span class="av2">9F</span><span>0x9F3c…e81A<small>Sent 5,000 G$ on 12 Dec</small></span></div>
+            <div class="rc"><span class="av2">2B</span><span>0x2B71…04dC<small>Sent 1,200 G$ on 3 Dec</small></span></div>
+          </div>
+          <div><div class="lbl">Amount</div><div class="field"><span class="big">5,000 G$</span><span class="chipbtn">All</span></div><div class="hint">Worth ₦812. You have 6,250 G$.</div></div>
+          <div class="box">
+            <div class="kv"><span>Network fee</span><b>0.08 CELO (₦12)</b></div>
+          </div>
+          <div class="spacer"></div>
+          <div class="btn">Review</div>
+        </div>
+      </div></div>
+      <div class="notes"><span>Paste, or tap a recent wallet. <b>All</b> sends the whole balance. Naira value under the amount, like Cash out. No CELO? See screen 4.</span></div>
+    </div>
+
+    <div class="col">
+      <span class="tag">3. Check and send</span>
+      <div class="phone"><div class="screen">
+        <div class="sheet" style="min-height:600px;border-radius:26px">
+          <div class="sh"><h2>Check and send</h2><span class="x">✕</span></div>
+          <div class="box">
+            <div class="kv"><span>You send</span><b>5,000 G$</b></div>
+            <div class="kv" style="flex-direction:column;gap:6px"><span>To</span><span class="groups" style="color:#1c1434">0x9F3c A20b 5d41 E8c7 a0f2 b6D9 3e1C 04B7 a5e1 e81A</span><span class="ok">✓ Verified with GoodDollar</span></div>
+            <div class="kv"><span>Network fee</span><b>0.08 CELO (₦12)</b></div>
+          </div>
+          <div class="warn">First send to this wallet. Check the address: a send can't be undone.</div>
+          <div class="spacer"></div>
+          <div class="btn">Send 5,000 G$</div>
+          <div class="btn btn--ghost">Back</div>
+        </div>
+      </div></div>
+      <div class="notes"><span>Whole address in groups of 4 to match. A green tick if the wallet is verified with GoodDollar; nothing if not. The yellow line shows only the first time.</span></div>
+    </div>
+
+    <div class="col">
+      <span class="tag">4. Sent, or no CELO</span>
+      <div class="phone"><div class="screen">
+        <div class="sheet done" style="min-height:330px;border-radius:26px 26px 0 0;margin-top:0;border-radius:26px">
+          <div class="tick">✓</div>
+          <h2 style="margin:0">5,000 G$ sent</h2>
+          <p>To 0x9F3c…e81A. It shows in the other wallet in a few seconds.</p>
+          <span class="link">See receipt</span>
+          <div class="btn" style="align-self:stretch">Done</div>
+        </div>
+        <div style="padding:14px;display:flex;flex-direction:column;gap:10px">
+          <div class="warn">You need a little CELO for the network fee (0.08 CELO, ₦12).</div>
+          <div class="btn btn--ghost">Add CELO with naira</div>
+        </div>
+      </div></div>
+      <div class="notes"><span>Top: after a send. <b>See receipt</b> opens the Celo explorer. It also shows in History as "Sent". Bottom: what screen 2 shows instead of the fee row when the wallet has no CELO.</span></div>
+    </div>
+  </div>
+</div>

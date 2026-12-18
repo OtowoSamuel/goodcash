@@ -1,4 +1,4 @@
-import { ONE_TAP_ENABLED, celoText, networkFeeMessage, type NetworkFeeInfo } from '../lib/router';
+import { ONE_TAP_ENABLED, activeProviderKind, celoText, networkFeeMessage, type NetworkFeeInfo } from '../lib/router';
 import React, { useState } from 'react';
 import type { BankDetailsState } from '../lib/useBankDetails';
 import { BankDetailsModal, type SavedBank } from '../components/BankDetailsModal';
@@ -10,10 +10,18 @@ export interface MobileReviewViewProps {
   amountG: number | null;
   nairaEstimate: number | null;
   usdtEstimate: number | null;
+  /** The smallest USDT the swap accepts; below it the swap stops and the G$ stays in the wallet */
+  usdtMin?: number | null;
   /** True when one tap does everything (the one-tap router is on and open). */
   oneTap?: boolean;
   /** The network fee for this cash out and whether the wallet can pay it (null while unknown). */
   networkFee?: NetworkFeeInfo | null;
+  /** Cash Out Week: GoodCash pays the network fee. Set when it can be asked for; the button then gets it */
+  onFreeFee?: () => void;
+  /** GoodCash has just paid the network fee for this person: the fee row says Free */
+  feeCovered?: boolean;
+  /** This would be their first cash out, so the ₦300 bonus follows it */
+  bonusOffer?: boolean;
   /** Naira per dollar, to show the fee in naira. */
   ngnPerUsd?: number | null;
   onBack: () => void;
@@ -32,6 +40,9 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
   usdtEstimate,
   oneTap,
   networkFee,
+  onFreeFee,
+  feeCovered,
+  bonusOffer,
   ngnPerUsd,
   onBack,
   onConfirm,
@@ -40,8 +51,9 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
 }) => {
   const [busy, setBusy] = useState(false);
   const feeShort = !!networkFee && !networkFee.enough;
+  const freeFee = feeShort && !!onFreeFee;
   const feeNaira = networkFee?.celoUsd && ngnPerUsd ? Math.max(1, Math.ceil(networkFee.feeCelo * networkFee.celoUsd * ngnPerUsd)) : null;
-  const feeText = !networkFee ? 'checking…' : feeNaira ? `about ₦${feeNaira.toLocaleString('en-US')} (${celoText(networkFee.feeCelo)} CELO)` : `about ${celoText(networkFee.feeCelo)} CELO`;
+  const feeText = !networkFee ? 'checking…' : feeNaira ? `₦${feeNaira.toLocaleString('en-US')} (${celoText(networkFee.feeCelo)} CELO)` : `${celoText(networkFee.feeCelo)} CELO`;
   const exitContributionG = amountG != null ? getCashoutRate(amountG).exitContributionG : 0;
   const [bank, setBank] = useState<SavedBank | null>(null);
   const [isBankModalOpen, setIsBankModalOpen] = useState(false);
@@ -56,12 +68,11 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
   };
 
   const nairaStr = nairaEstimate != null ? formatNaira(nairaEstimate) : '₦ -';
-  const usdtStr = usdtEstimate != null ? `$${usdtEstimate.toFixed(2)}` : '—';
   const amountStr = amountG != null ? `${amountG.toLocaleString()} G$` : '— G$';
 
   return (
     <div className="gc fixed inset-0 z-40 flex flex-col overflow-y-auto">
-      <div className="gc-col" style={{ padding: '14px 14px 250px', gap: '10px' }}>
+      <div className="gc-col" style={{ padding: '14px 14px 110px', gap: '10px' }}>
         {/* Header */}
         <header className="gc-top relative">
           <button
@@ -83,12 +94,12 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
 
         <StepBar steps={CASH_OUT_STEPS} at={1} />
 
-        {/* Top Card: YOU GET ABOUT */}
+        {/* Top Card: YOU RECEIVE */}
         <div className="gc-card">
-          <div className="gc-lab">You get about</div>
+          <div className="gc-lab">You receive at today's rate</div>
           <div className="gc-big">{nairaStr}</div>
           <div className="gc-sm">
-            for {amountStr} · at least {usdtStr}
+            for {amountStr}
           </div>
         </div>
 
@@ -122,26 +133,47 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
         <div className="gc-card gc-cost">
           <div className="gc-row">
             <span>GoodDollar contribution (10%)</span>
-            <span className="gc-mark">−{Math.floor(exitContributionG)} G$</span>
+            <span className="gc-mark">−{Math.floor(exitContributionG).toLocaleString('en-US')} G$</span>
           </div>
           {GOODCASH_FEE_PERCENT > 0 && (
             <div className="gc-row">
               <span>GoodCash fee ({GOODCASH_FEE_PERCENT}%)</span>
-              <span>{nairaEstimate != null ? `about ₦${Math.max(1, Math.round((nairaEstimate * GOODCASH_FEE_PERCENT) / 100)).toLocaleString('en-US')}` : '—'}</span>
+              <span>{nairaEstimate != null ? `₦${Math.max(1, Math.round((nairaEstimate * GOODCASH_FEE_PERCENT) / 100)).toLocaleString('en-US')}` : '—'}</span>
             </div>
           )}
           <div className="gc-row">
             <span>Network fee (paid in CELO, not G$)</span>
-            <span>{feeText}</span>
+            {feeCovered || freeFee ? <span className="gc-feefree">Free, GoodCash pays it</span> : <span>{feeText}</span>}
           </div>
-          <div className="gc-row">
-            <span>Price protection</span>
-            <span>1%</span>
+          {bonusOffer && (
+            <div className="gc-row">
+              <span>First cash out bonus</span>
+              <span className="gc-feefree">+₦300 in G$</span>
+            </div>
+          )}
+        </div>
+
+        {freeFee && (
+          <div className="gc-note gc-note--week">We pay your network fee this week. Sign once in your wallet, free.</div>
+        )}
+        {feeShort && !freeFee && (
+          <div className="gc-note" style={{ background: '#fff1bf' }} role="alert">
+            <b>You can't send this yet.</b> {networkFeeMessage(networkFee ?? null, ngnPerUsd)}
           </div>
+        )}
+        <div className="gc-note">
+          {activeProviderKind() === 'magic' ? (
+            <><b>No wallet app needed.</b> Your email wallet confirms it for you after you tap the button.</>
+          ) : (oneTap ?? ONE_TAP_ENABLED) ? (
+            <><b>You'll confirm once in your wallet.</b> Open your wallet app, tap Confirm, then come back here.</>
+          ) : (
+            <><b>You'll confirm in your wallet up to 3 times.</b> Each time, open your wallet app, tap Confirm, then come back here.</>
+          )}{' '}
+          The price updates while you look.
         </div>
 
         {errorMessage && (
-          <div className="gc-note" role="alert" style={{ background: '#ff9b9b', overflowWrap: 'anywhere' }}>
+          <div className="gc-note" role="alert" style={{ background: '#ffe1e1', overflowWrap: 'anywhere' }}>
             {errorMessage}
           </div>
         )}
@@ -149,25 +181,16 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
 
       {/* Bottom Action Button */}
       <div
-        className="fixed left-0 right-0 bottom-0 px-[14px] pb-[14px]"
+        className="fixed left-0 right-0 bottom-0 px-[14px] pt-2 pb-[14px] bg-[#f5f4fd]"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 14px)' }}
       >
-        {feeShort && (
-          <div className="gc-note" style={{ marginBottom: 10, background: '#fff3c4' }} role="alert">
-            <b>You can't send this yet.</b> {networkFeeMessage(networkFee ?? null, ngnPerUsd)}
-          </div>
-        )}
-        <div className="gc-note" style={{ marginBottom: 10 }}>
-          {(oneTap ?? ONE_TAP_ENABLED) ? (
-            <><b>You'll confirm once in your wallet.</b> Open your wallet app, tap Confirm, then come back here.</>
-          ) : (
-            <><b>You'll confirm in your wallet up to 3 times.</b> Each time, open your wallet app, tap Confirm, then come back here.</>
-          )}{' '}
-          The price refreshes while you review. Arrival time depends on the payout partner.
-        </div>
         <button
           type="button"
           onClick={async () => {
+            if (freeFee) {
+              onFreeFee?.();
+              return;
+            }
             setBusy(true);
             try {
               await onConfirm();
@@ -175,10 +198,10 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
               setBusy(false);
             }
           }}
-          disabled={!bank || busy || feeShort}
-          className={`gc-btn gc-hit ${bank && !busy && !feeShort ? '' : 'gc-btn--dis'}`}
+          disabled={!bank || busy || (feeShort && !freeFee)}
+          className={`gc-btn gc-hit ${bank && !busy && (!feeShort || freeFee) ? '' : 'gc-btn--dis'}`}
         >
-          {!bank ? 'Add bank to continue' : feeShort ? 'Top up CELO first' : busy ? 'Working on it…' : 'Confirm cash out'}
+          {!bank ? 'Add bank to continue' : freeFee ? 'Get free network fee' : feeShort ? 'Top up CELO first' : busy ? 'Working on it…' : 'Confirm cash out'}
         </button>
       </div>
 

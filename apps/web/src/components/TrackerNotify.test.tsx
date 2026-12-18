@@ -70,20 +70,44 @@ describe('honest timing while the payout is slow', () => {
       expect(screen.queryByText(/taking longer than usual|not received after/i)).not.toBeInTheDocument();
       act(() => { vi.advanceTimersByTime(6 * 60_000); });
       expect(screen.getByText(/not received after 15 minutes/i)).toBeInTheDocument();
-      expect(screen.getByText(/your payment is safe/i)).toBeInTheDocument();
+      expect(screen.getByText(/We have your payment/i)).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it('says plainly where the payout is, with the usual time, and offers the email option first', () => {
+  it('says plainly where the payout is, with the usual time, and offers the email option after the details', () => {
     render(<CashOutTracker {...props} depositSent initialOrder={order('fulfilling') as never} />);
-    expect(screen.getByText(/Your bank is being paid now/i)).toBeInTheDocument();
-    expect(screen.getByText(/Usually a few minutes\. Sometimes up to 20\./i)).toBeInTheDocument();
+    expect(screen.getByText(/^Usually a few minutes/i)).toBeInTheDocument();
+    expect(screen.getByText(/Banks can take up to 20 minutes/i)).toBeInTheDocument();
     const email = screen.getByLabelText(/email me when it's sent/i);
-    const bank = screen.getByText(/Destination Bank/i);
-    // the email option sits above the bank details, so it is seen straight away
-    expect(email.compareDocumentPosition(bank) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // as on the approved board: the details card, then the email card
+    expect(screen.getByText('Details').compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/paycrest|usdt|fulfill/i);
+  });
+});
+
+describe('Email wallets get the email without typing', () => {
+  it('signs up the sign-in email by itself and says where it will go', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<CashOutTracker {...props} autoEmail="sam@gmail.com" />);
+    expect(await screen.findByText('s•••@gmail.com')).toBeInTheDocument();
+    const call = fetchMock.mock.calls.find((c) => String(c[0]).endsWith('/notify'))!;
+    expect(JSON.parse((call[1] as RequestInit).body as string)).toMatchObject({ orderId: props.initialOrder.orderId, email: 'sam@gmail.com' });
+    expect(screen.queryByLabelText(/email me when it's sent/i)).toBeNull();
+  });
+
+  it('"Use another email" brings back the box', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+    render(<CashOutTracker {...props} autoEmail="sam@gmail.com" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Use another email' }));
+    expect(screen.getByLabelText(/email me when it's sent/i)).toHaveValue('');
+  });
+
+  it('falls back to the box when the sign-up fails', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 500 })));
+    render(<CashOutTracker {...props} autoEmail="sam@gmail.com" />);
+    expect(await screen.findByLabelText(/email me when it's sent/i)).toBeInTheDocument();
   });
 });

@@ -55,7 +55,7 @@ describe('SupportModal', () => {
     fireEvent.change(screen.getByLabelText(/your email/i), { target: { value: 'me@example.com' } });
     fireEvent.change(screen.getByLabelText(/tell us what happened/i), { target: { value: 'It never arrived and I am worried' } });
     fireEvent.click(screen.getByRole('button', { name: /send message/i }));
-    await waitFor(() => expect(screen.getByText(/couldn't reach support just now/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/couldn't reach support/i)).toBeInTheDocument());
     expect(screen.getByRole('alert')).toHaveTextContent(/couldn't send/i);
     expect(screen.queryByRole('link', { name: /email us/i })).not.toBeInTheDocument();
     expect(document.body.innerHTML).not.toMatch(/mailto:|@gmail\.com/i);

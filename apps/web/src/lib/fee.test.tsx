@@ -24,7 +24,7 @@ describe('GoodCash fee switched on (build setting VITE_GOODCASH_FEE_PERCENT=1)',
     const { MobileReviewView } = await import('../components/MobileReviewView');
     render(<MobileReviewView amountG={5000} nairaEstimate={727} usdtEstimate={0.57} onBack={() => {}} onConfirm={() => {}} />);
     expect(screen.getByText('GoodCash fee (1%)')).toBeInTheDocument();
-    expect(screen.getByText('about ₦7')).toBeInTheDocument();
+    expect(screen.getByText('₦7')).toBeInTheDocument();
   });
 
   it('tells the server which fee percent it showed, on both kinds of order', async () => {

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Referrals · GoodCash</title>
+<meta name="description" content="How the GoodCash referral campaign is going">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/legal.css">
+<style>
+.wrap{max-width:none}
+.card{margin-bottom:16px}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.head h1{margin:0}
+.live{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);font-weight:500;padding:6px 12px;border-radius:999px;background:var(--lav)}
+.live i{width:10px;height:10px;border-radius:50%;background:#2fbf71}
+.hero{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0 4px}
+.big{border-radius:18px;padding:16px 18px;background:var(--lav);min-width:0}
+.big.mi{background:var(--sky)}.big.ye{background:var(--sky)}
+.big b{display:block;font:700 34px/1.1 Manrope,sans-serif;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.big span{display:block;font-weight:600;font-size:15px;margin-top:4px}
+.big small{display:block;font-size:13.5px;color:var(--muted);margin-top:2px}
+.big.mi small,.big.ye small{color:#3a2f5c}
+.week{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center}
+.week .lab{font-weight:600;font-size:14px;margin-right:2px}
+.chip{border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600;background:var(--lav)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.tab{font:600 14.5px Manrope,sans-serif;border:1px solid var(--line-strong);border-radius:999px;padding:9px 16px;min-height:44px;background:#fff;color:var(--ink);cursor:pointer}
+.tab:hover{background:var(--lav)}
+.tab[aria-selected="true"]{background:var(--pu);border-color:var(--pu);color:#fff}
+.bars{display:flex;align-items:flex-end;gap:10px;height:230px;margin-top:16px;padding-top:6px;border-bottom:1px solid var(--line-strong)}
+.col{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.col .v{font:700 15px Manrope,sans-serif;margin-bottom:6px;white-space:nowrap}
+.col .bar{width:100%;max-width:72px;background:var(--pu);border-radius:12px 12px 4px 4px}
+.col .bar.now{background:repeating-linear-gradient(135deg,var(--pu) 0 8px,var(--dune) 8px 16px)}
+.dates{display:flex;gap:10px;margin-top:8px}
+.dates span{flex:1 1 0;text-align:center;font-size:12.5px;color:var(--muted);min-width:0;white-space:nowrap}
+.foot-note{font-size:13.5px;color:var(--muted);margin:10px 0 0}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.grid3 .card{margin:0}
+.rows{margin:8px 0 0;padding:0}
+.rows div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.rows div:last-child{border-bottom:0}
+.rows dt{font-size:15px;color:var(--muted)}
+.rows dd{margin:0;font:700 18px Manrope,sans-serif;white-space:nowrap}
+.def{font-size:14px;color:var(--muted);margin:4px 0 0}
+.list{margin-top:8px}
+.item{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:6px 16px;padding:12px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.item .when{font-weight:600;font-size:15px}
+.item .who{font-size:13px;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.item .amt{text-align:right}
+.item .amt b{display:block;font:700 17px Manrope,sans-serif;white-space:nowrap}
+.item .amt span{font-size:13.5px;color:var(--muted)}
+.item a{font-weight:600;font-size:14px;display:inline-flex;align-items:center;min-height:44px}
+details{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
+summary{cursor:pointer;font-weight:600;font-size:15px;min-height:44px;display:flex;align-items:center;justify-content:space-between;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'Show';font-size:14px;text-decoration:underline;color:var(--pu-text)}
+details[open] summary::after{content:'Hide'}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{text-align:left;padding:8px 4px;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--muted);font-size:13px}
+td.n,th.n{text-align:right}
+.err{background:var(--ye);color:var(--ye-ink);border-radius:16px;padding:12px 14px;font-weight:600;margin-top:14px}
+.skel b{color:transparent;background:rgba(255,255,255,.6);border-radius:8px}
+@media (max-width:860px){.grid3{grid-template-columns:1fr}.hero{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:520px){
+  .hero{gap:10px}
+  .big{padding:12px 14px}
+  .big b{font-size:26px}
+  .big span{font-size:14px}
+  .bars,.dates{gap:6px}
+  .bars{height:190px}
+  .col .v{font-size:12.5px}
+  .dates span{font-size:11px}
+  .item{grid-template-columns:1fr auto;gap:2px 12px}
+  .item a{grid-column:1/-1;min-height:32px}
+}
+
+.funnel{margin-top:10px}
+.fstep{display:grid;grid-template-columns:minmax(150px,220px) 1fr auto;gap:12px;align-items:center;padding:8px 0}
+.fstep .lab{font-weight:600;font-size:15px}
+.fstep .lab small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.track{height:24px;border-radius:999px;background:var(--lav);overflow:hidden}
+.fill{height:100%;background:var(--pu);border-radius:999px}
+.fill.mi{background:var(--dune2)}.fill.ye{background:var(--sky)}.fill.gr{background:var(--line-strong)}
+.fstep b{font:700 20px Manrope,sans-serif;min-width:44px;text-align:right}
+.meter{height:14px;border-radius:999px;background:var(--lav);overflow:hidden;margin-top:14px}
+.meter i{display:block;height:100%;background:var(--pu);border-radius:999px}
+.status{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600;background:var(--mi);color:var(--mi-ink)}
+.status.off{background:var(--red);color:var(--red-ink)}
+.dates span:last-child{text-align:right;overflow:visible}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}.grid2 .card{margin:0}
+@media (max-width:860px){.grid2{grid-template-columns:1fr}}
+@media (max-width:520px){.fstep{grid-template-columns:1fr auto}.fstep .track{grid-column:1/-1;order:3}}
+</style>
+</head><body><div class="wrap">
+<div class="top"><a class="logo" href="/">GoodCash</a><a class="open" href="/">Open the app</a></div>
+
+<section class="card">
+  <div class="head">
+    <h1>Referrals</h1>
+    <span class="live" id="updated"><i aria-hidden="true"></i>Loading…</span>
+  </div>
+  <p class="sub" id="state" style="margin:8px 0 0"></p>
+  <div class="hero skel" id="hero">
+    <div class="big mi"><b id="h-counted">00</b><span>friends counted</span><small>verified and claimed in GoodCash</small></div>
+    <div class="big"><b id="h-joined">00</b><span>friends joined</span><small id="h-inviters">&nbsp;</small></div>
+    <div class="big ye"><b id="h-paid">000,000</b><span>G$ sent</span><small id="h-way">&nbsp;</small></div>
+    <div class="big"><b id="h-left">000,000</b><span>G$ budget left</span><small id="h-budget">&nbsp;</small></div>
+  </div>
+  <div class="meter" role="img" id="meter" aria-label="Budget used"><i id="meter-fill" style="width:0"></i></div>
+  <div id="error" class="err" hidden></div>
+</section>
+
+<section class="card">
+  <h2 style="margin-top:0">Where friends are</h2>
+  <p class="def">Everyone who tapped Accept, and the step they are on.</p>
+  <div class="funnel" id="funnel"></div>
+  <p class="foot-note" id="funnel-note"></p>
+</section>
+
+<section class="card" id="weekly" hidden>
+  <h2 style="margin-top:0">Day by day</h2>
+  <div class="tabs" role="tablist" aria-label="Choose what the chart shows">
+    <button class="tab" role="tab" aria-selected="true" data-k="joined">Joined</button>
+    <button class="tab" role="tab" aria-selected="false" data-k="counted">Counted</button>
+  </div>
+  <div class="bars" id="bars" role="img"></div>
+  <div class="dates" id="dates" aria-hidden="true"></div>
+  <p class="foot-note">Lagos time. The striped bar is today so far.</p>
+</section>
+
+<div class="grid2">
+  <section class="card">
+    <h2 style="margin-top:0">Money</h2>
+    <p class="def">Paid from the referral wallet, automatically.</p>
+    <dl class="rows" id="r-money"></dl>
+  </section>
+  <section class="card">
+    <h2 style="margin-top:0">Referral wallet</h2>
+    <p class="def">Where rewards are paid from, read on Celo.</p>
+    <dl class="rows" id="r-wallet"></dl>
+  </section>
+  <section class="card">
+    <h2 style="margin-top:0">Top inviters</h2>
+    <p class="def">By friends counted. Wallets are shortened.</p>
+    <div class="list" id="top"></div>
+  </section>
+</div>
+
+<section class="card" style="margin-top:20px">
+  <h2 style="margin-top:0">The rules in short</h2>
+  <p id="rules" style="margin-bottom:0"></p>
+</section>
+
+<nav class="foot"><a href="/about">About</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
+</div><script src="/referrals.js"></script></body></html>

@@ -666,11 +666,13 @@ export async function fetchWalletHistory(wallet: string): Promise<import('./hist
 export async function fetchWalletHistoryFull(wallet: string): Promise<{
   swaps: import('./historySync').ServerSwap[];
   onramps: import('./historySync').ServerOnramp[];
+  sends: import('./historySync').ServerSend[];
   complete: boolean;
 }> {
   const data = await apiGet<{
     swaps: Array<{ txHash: string; amountG: string; usdtReceived: string; at: number; orderId?: string; status?: string; naira?: string }>;
     onramps?: Array<{ orderId: string; naira: number; asset?: 'g' | 'celo'; at: number; stage?: string; arrived?: boolean; out?: number; usd?: number; txHash?: string; actual?: boolean }>;
+    sends?: Array<{ txHash: string; to: string; amountG: string; at: number }>;
     complete?: boolean;
   }>(`/history?wallet=${encodeURIComponent(wallet)}`);
   const swaps = (data.swaps ?? []).map((s) => ({
@@ -694,5 +696,16 @@ export async function fetchWalletHistoryFull(wallet: string): Promise<{
     txHash: o.txHash,
     actual: o.actual === true,
   }));
-  return { swaps, onramps, complete: data.complete !== false };
+  const sends = (data.sends ?? []).map((x) => ({ txHash: x.txHash, to: x.to, amountG: Number(x.amountG), at: x.at }));
+  return { swaps, onramps, sends, complete: data.complete !== false };
+}
+
+/** Tell our service about a G$ send, so it shows in History on every device. It reads the transaction on Celo itself. */
+export async function recordSendOnServer(wallet: string, txHash: string): Promise<boolean> {
+  try {
+    await apiPost<{ ok: boolean }>('/history/send', { wallet, txHash });
+    return true;
+  } catch {
+    return false;
+  }
 }

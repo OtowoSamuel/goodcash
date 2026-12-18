@@ -1,0 +1,105 @@
+<title>Stats page: the 4 milestone numbers</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
+<style>
+/* Board: goodcash.xyz/stats with one new card at the top. Tokens and sizes from apps/web/public/legal.css and stats.html. Numbers are the live API at 10:36 UTC, 15 Dec 2026. */
+:root { --bg:#f5f4fd; --ink:#1c1434; --muted:#5c5670; --pu:#7145d2; --pu-text:#5b39a9; --sky:#bcaef9; --lav:#ebe8fe; --line:#ebe8fe; --line-strong:#d8d1fd; --mi:#d9f9e8; --mi-ink:#0b6b3f; --board:#e9e6fb; --font: Manrope, system-ui, sans-serif; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --board:#1b1730; color-scheme: dark } }
+:root[data-theme="dark"] { --board:#1b1730; color-scheme: dark }
+* { box-sizing: border-box }
+body { margin:0; background:var(--board); font-family:var(--font); color:var(--ink); padding-left:max(16px, env(safe-area-inset-left,0px)); padding-right:max(16px, env(safe-area-inset-right,0px)); padding-block:28px 48px; }
+.wrap { max-width:1100px; margin:0 auto; display:flex; flex-direction:column; gap:18px; }
+.note { background:#fff; border-radius:20px; padding:16px 20px; line-height:1.5; max-width:780px; }
+.note h1 { margin:0 0 6px; font-size:22px; font-weight:800; }
+.note p { margin:0; color:var(--muted); }
+.tag { align-self:flex-start; font-size:12px; font-weight:800; padding:5px 12px; border-radius:999px; background:var(--pu); color:#fff; }
+.tag--old { background:#fff; color:var(--pu-text); }
+.page { background:var(--bg); border-radius:22px; padding:20px; color:var(--ink); }
+.card { background:#fff; border-radius:22px; padding:20px 22px; margin-bottom:16px; }
+.card:last-child { margin-bottom:0 }
+.head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+h2 { margin:0; font-size:22px; font-weight:800; letter-spacing:-.01em; }
+.sub { margin:4px 0 0; color:var(--muted); font-size:14.5px; }
+.due { display:inline-flex; font-size:13.5px; font-weight:700; padding:6px 12px; border-radius:999px; background:var(--lav); color:var(--pu-text); }
+.goals { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:16px; }
+.g { border:1.5px solid var(--line-strong); border-radius:18px; padding:16px 18px; min-width:0; display:flex; flex-direction:column; gap:4px; }
+.g .name { font-weight:700; font-size:15px; }
+.g b { font:800 38px/1.05 Manrope,sans-serif; letter-spacing:-.02em; white-space:nowrap; }
+.g .what { font-size:13px; color:var(--muted); min-height:34px; }
+.bar { height:8px; border-radius:999px; background:var(--lav); overflow:hidden; margin-top:8px; }
+.bar i { display:block; height:100%; background:var(--pu); border-radius:999px; }
+.next { font-size:13.5px; font-weight:600; margin-top:4px; }
+.ok { display:inline-flex; align-self:flex-start; font-size:12.5px; font-weight:700; padding:3px 10px; border-radius:999px; background:var(--mi); color:var(--mi-ink); }
+.steps { font-size:12.5px; color:var(--muted); }
+.hero { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:16px; }
+.big { border-radius:18px; padding:16px 18px; background:var(--lav); }
+.big.s { background:var(--sky); }
+.big b { display:block; font:700 30px/1.1 Manrope,sans-serif; }
+.big span { display:block; font-weight:600; font-size:14px; margin-top:4px; }
+.big small { display:block; font-size:13px; color:var(--muted); }
+.big.s small { color:#3a2f5c }
+@media (max-width:860px){ .goals,.hero { grid-template-columns:repeat(2,1fr) } }
+@media (max-width:460px){ .g b { font-size:30px } }
+</style>
+<div class="wrap">
+  <div class="note">
+    <h1>Stats page: the 4 milestone numbers, clear at the top</h1>
+    <p>One new card above everything else. It shows exactly the 4 numbers in the GoodBuilders milestones, counted the way GoodBuilders counts them, with the next goal under each. Nothing else on the page changes.</p>
+  </div>
+
+  <span class="tag">New card, top of goodcash.xyz/stats</span>
+  <div class="page">
+    <section class="card">
+      <div class="head">
+        <div><h2>GoodBuilders milestones</h2><p class="sub">Counted like the GoodBuilders dashboard. Claims are not included.</p></div>
+        <span class="due">Next check: 31 Jan 2027</span>
+      </div>
+      <div class="goals">
+        <div class="g">
+          <span class="name">Users</span>
+          <b>129</b>
+          <span class="what">Wallets that cashed out or added naira</span>
+          <div class="bar"><i style="width:28.7%"></i></div>
+          <span class="next">Next goal: 450 by 31 Jan</span>
+          <span class="steps">120 by 15 Dec ✓ · 1,000 by 31 Mar</span>
+        </div>
+        <div class="g">
+          <span class="name">On-chain transactions</span>
+          <b>312</b>
+          <span class="what">277 cash outs and 35 top-ups</span>
+          <div class="bar"><i style="width:26%"></i></div>
+          <span class="next">Next goal: 1,200 by 31 Jan</span>
+          <span class="steps">300 by 15 Dec ✓ · 2,500 by 31 Mar</span>
+        </div>
+        <div class="g">
+          <span class="name">G$ through the contract</span>
+          <b>17.5M</b>
+          <span class="what">17,523,434 G$ cashed out</span>
+          <div class="bar"><i style="width:87.6%"></i></div>
+          <span class="next">Next goal: 20M by 31 Jan</span>
+          <span class="steps">15M by 15 Dec ✓ · 25M by 31 Mar</span>
+        </div>
+        <div class="g">
+          <span class="name">Partners</span>
+          <b>8</b>
+          <span class="what">Partner apps using GoodCash</span>
+          <div class="bar"><i style="width:88.9%"></i></div>
+          <span class="next">Next goal: 9 by 31 Jan</span>
+          <span class="steps">6 by 15 Dec ✓ · 12 by 31 Mar</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 style="font-size:24px">GoodCash in numbers</h2>
+      <div class="hero">
+        <div class="big s"><b>905</b><span>verified people</span><small>who used GoodCash</small></div>
+        <div class="big s"><b>17,523,434</b><span>G$ cashed out</span><small>$1,981.72</small></div>
+        <div class="big"><b>277</b><span>cash outs</span><small>paid to Nigerian banks</small></div>
+        <div class="big"><b>₦105,400</b><span>added with naira</span><small>35 top-ups</small></div>
+      </div>
+      <p class="sub" style="margin-top:12px">The rest of the page stays as it is today.</p>
+    </section>
+  </div>
+  <div class="note"><p>The bar fills toward the next goal (31 Jan). After 31 Jan it moves to the 31 Mar goal by itself. The goals live in one small list in the page, so if Rael changes a number it is a one-line edit. Numbers on this board are the live ones from this morning.</p></div>
+</div>

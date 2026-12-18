@@ -8,10 +8,10 @@ export default {
     extend: {
       colors: {
         primary: {
-          DEFAULT: '#7b39fc',
-          hover: '#8c4eff',
-          light: '#a484d7',
-          glow: 'rgba(123, 57, 252, 0.4)',
+          DEFAULT: '#7145d2',
+          hover: '#5b39a9',
+          light: '#bcaef9',
+          glow: 'rgba(113, 69, 210, 0.4)',
         },
         dark: {
           purple: '#2b2344',

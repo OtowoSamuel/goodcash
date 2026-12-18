@@ -1,0 +1,224 @@
+<title>GoodCash Shorter Wording</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: one review column; a phone before/after up top, then one card per screen with Now / New rows. */
+:root {
+  --bg: #f5f4fd; --card: #ffffff; --ink: #1c1434; --muted: #5c5670; --line: #ebe8fe;
+  --pu: #7145d2; --pu-text: #5b39a9; --lav: #ede6ff; --sky: #bcaef9; --sand: #cdb8ff;
+  --ye: #fff1bf; --ye-ink: #6b4e00; --mi: #d9f9e8; --mi-ink: #0b6b3f; --old: #8b84a0;
+  --font: Manrope, "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f0a1c; --card: #1a1330; --ink: #f1edff; --muted: #b3aacb; --line: #2d204a;
+  --pu: #a98bff; --pu-text: #c7b5ff; --lav: #2a1f48; --sky: #4b3a86; --sand: #3a2b66;
+  --ye: #3d3210; --ye-ink: #ffe08a; --mi: #123826; --mi-ink: #8cf0c0; --old: #8f86a8; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f0a1c; --card: #1a1330; --ink: #f1edff; --muted: #b3aacb; --line: #2d204a;
+  --pu: #a98bff; --pu-text: #c7b5ff; --lav: #2a1f48; --sky: #4b3a86; --sand: #3a2b66;
+  --ye: #3d3210; --ye-ink: #ffe08a; --mi: #123826; --mi-ink: #8cf0c0; --old: #8f86a8; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 22px; }
+h1 { font-size: 30px; font-weight: 800; margin: 0; letter-spacing: -0.02em; text-wrap: balance }
+h2 { font-size: 19px; font-weight: 800; margin: 0; text-wrap: balance }
+.lede { color: var(--muted); margin: 6px 0 0; max-width: 66ch }
+.stats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px }
+.chip { background: var(--lav); color: var(--pu-text); font-weight: 700; font-size: 13px; padding: 6px 12px; border-radius: 999px }
+.chip--ye { background: var(--ye); color: var(--ye-ink) }
+.card { background: var(--card); border-radius: 22px; padding: 20px; display: grid; gap: 14px; min-width: 0 }
+@media (max-width: 600px) { .card { border-radius: 20px; padding: 16px } }
+.sub { color: var(--muted); font-size: 13.5px; margin: -6px 0 0 }
+
+/* phones */
+.phones { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px }
+.phone { border-radius: 22px; overflow: hidden; background: var(--card); border: 1px solid var(--line); min-width: 0 }
+.phone__label { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 10px 16px; background: var(--line); color: var(--muted) }
+.phone__label--new { background: var(--mi); color: var(--mi-ink) }
+.hero { background: var(--sand); padding: 16px 16px 22px; display: grid; gap: 8px }
+.hero__bal { font-size: 13px; color: var(--muted) }
+.hero__num { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums }
+.hero__num small { font-size: 15px; font-weight: 700 }
+.hero__worth { font-size: 13.5px; color: var(--muted) }
+.pill { background: var(--card); border-radius: 18px; padding: 9px 14px; font-size: 13.5px; font-weight: 600; display: flex; gap: 8px; align-items: flex-start }
+.pill i { width: 9px; height: 9px; border-radius: 50%; background: #f2c94c; margin-top: 6px; flex: none }
+.bonus { margin: 14px; border: 1px solid var(--line); border-radius: 20px; padding: 14px; display: grid; gap: 4px }
+.bonus b { font-size: 15px }
+.bonus span { font-size: 13px; color: var(--muted) }
+.btn { margin: 0 14px 14px; background: var(--pu); color: #fff; border-radius: 999px; text-align: center; font-weight: 700; padding: 11px; font-size: 14px }
+
+/* rows */
+.rows { display: grid; gap: 0 }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; padding: 12px 0; border-top: 1px solid var(--line) }
+.row:first-child { border-top: 0; padding-top: 0 }
+.row > div { min-width: 0 }
+.lbl { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; display: flex; gap: 8px; align-items: center }
+.now { color: var(--old) }
+.new { font-weight: 600 }
+.where { grid-column: 1 / -1; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center }
+.where code { font-size: 11.5px; background: var(--line); padding: 1px 6px; border-radius: 6px }
+.cut { color: var(--mi-ink); background: var(--mi); font-weight: 800; padding: 1px 8px; border-radius: 999px; font-size: 11.5px }
+.flag { color: var(--ye-ink); background: var(--ye); font-weight: 800; padding: 1px 8px; border-radius: 999px; font-size: 11.5px }
+.why { font-size: 12.5px; color: var(--ye-ink) }
+@media (max-width: 600px) { .row { grid-template-columns: 1fr } }
+.note { font-size: 13.5px; color: var(--muted); margin: 0 }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Shorter wording for GoodCash</h1>
+    <p class="lede">Every customer text in the app, checked. These are the long or confusing ones, each with a shorter version that keeps the same message. Nothing is changed in the app yet. Tick off what you like and I will build it.</p>
+    <div class="stats" id="stats"></div>
+  </header>
+
+  <section class="card" aria-label="Home before and after">
+    <h2>Home, the screen from the complaint</h2>
+    <p class="sub">Same wallet as the screenshot: 8,038.37 G$, worth ₦1,312.</p>
+    <div class="phones">
+      <div class="phone">
+        <div class="phone__label">Now</div>
+        <div class="hero">
+          <span class="hero__bal">Your balance</span>
+          <span class="hero__num">8,038<small>.37 G$</small></span>
+          <span class="hero__worth">Worth ₦1,312 after fees</span>
+          <span class="pill"><i></i>Almost there. No CELO for the network fee? GoodCash pays it for your cash out.</span>
+        </div>
+        <div class="bonus"><b>₦300 bonus on your first cash out</b><span>Before 15 Dec. Once per verified person, paid in G$ after your naira lands.</span></div>
+      </div>
+      <div class="phone">
+        <div class="phone__label phone__label--new">New</div>
+        <div class="hero">
+          <span class="hero__bal">Your balance</span>
+          <span class="hero__num">8,038<small>.37 G$</small></span>
+          <span class="hero__worth">Worth ₦1,312 after fees</span>
+          <span class="pill"><i></i>Almost there. We pay your network fee.</span>
+        </div>
+        <div class="bonus"><b>₦300 bonus on your first cash out</b><span>Until 15 Dec, one per person. Paid in G$.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <div id="groups"></div>
+
+  <section class="card">
+    <h2>Left as they are</h2>
+    <p class="note">Button labels, amounts, bank and history screens are already short. The message GoodDollar asks people to sign during the face check is GoodDollar's own text, so it cannot change. Seven long texts in the language file are not shown anywhere in the app, so they need no work.</p>
+  </section>
+</div>
+
+<script>
+const GROUPS = [
+  { title: 'Home', items: [
+    ['Almost there. No CELO for the network fee? GoodCash pays it for your cash out.', 'Almost there. We pay your network fee.', 'ReadinessCard.tsx:124'],
+    ["Almost there. You need a small CELO fee (₦X at today's rate).", 'Almost there. Add a little CELO (₦X) for the fee.', 'ReadinessCard.tsx:125'],
+    ['Before 15 Dec. Once per verified person, paid in G$ after your naira lands.', 'Until 15 Dec, one per person. Paid in G$.', 'CashOutWeek.tsx:106'],
+    ['It lands in your wallet as G$ shortly after your naira.', 'Paid in G$ soon after your naira.', 'CashOutWeek.tsx:107'],
+    ["Smallest top-up is ₦1,000. What's left stays in your wallet for next time.", 'Smallest top-up is ₦1,000. The rest stays in your wallet.', 'ReadinessCard.tsx:297, 390'],
+    ['How it works, what it costs, and how to keep your money safe', 'How it works, fees and safety', 'HomeLinks.tsx:67'],
+    ['Partners run and pay for their own campaigns. You can always cash out without them.', 'Partners run these. You never need them to cash out.', 'GetFaster.tsx:115'],
+    ['Cash out to any Nigerian bank in a few taps, and claim your free G$ every day. Your money stays in your wallet.', 'Cash out G$ to any Nigerian bank. Claim free G$ every day. Your money stays in your wallet.', 'WelcomeScreen.tsx:43, 70'],
+  ]},
+  { title: 'Free network fee', note: 'The screen from Saturday’s Trust Wallet complaint. The last two rows are new messages, so a failed signature says what to do instead of "Something went wrong".', items: [
+    ['Your wallet has no CELO for the network fee. This week GoodCash sends it to you for free, so you can cash out.', 'You need a little CELO for the network fee. This week we send it free.', 'CashOutWeek.tsx:93', 'Also fixes a wrong fact: it showed to someone with 0.2 CELO.'],
+    ['No CELO for the network fee? GoodCash pays it this week. Sign once in your wallet, it is free.', 'We pay your network fee this week. Sign once in your wallet, free.', 'ConfirmModal.tsx:172, MobileReviewView.tsx:157'],
+    ['For GoodDollar-verified people, once per person.', 'Verified people only, once each.', 'CashOutWeek.tsx:100'],
+    ['GoodCash sent the CELO to your wallet. You are ready to cash out.', "CELO sent. You're ready to cash out.", 'CashOutWeek.tsx:75'],
+    ['GoodCash has already sent you the network fee once. Add a little CELO to cash out.', "You've had your free fee. Add a little CELO to cash out.", 'CashOutWeek.tsx:9'],
+    ['The free network fee is for GoodDollar-verified people. Verify once with GoodDollar, or add a little CELO.', 'The free fee is for verified people. Verify with GoodDollar, or add CELO.', 'CashOutWeek.tsx:10'],
+    ['Your G$ does not cover the cash out minimum yet, so the free network fee is not available.', 'You need the cash out minimum in G$ first.', 'CashOutWeek.tsx:11'],
+    ['GoodCash has given all the free network fees it can for today. Please try again tomorrow, or add a little CELO.', "Today's free fees are used up. Try tomorrow, or add CELO.", 'CashOutWeek.tsx:14'],
+    ['You cancelled in your wallet. Nothing was sent. Tap Get the network fee to try again.', 'You cancelled. Tap Get the network fee to try again.', 'CashOutWeek.tsx:16'],
+    ['The network fee is on its way but is taking longer than usual. Please wait a minute, then try Cash out again.', 'Your fee is on its way. Wait a minute, then tap Cash out.', 'CashOutWeek.tsx:17'],
+    ['Something went wrong. Nothing was taken from you. Please try again.', "That didn't work. Nothing was taken. Try again.", 'CashOutWeek.tsx:18'],
+    ['(new) Wallet connection dropped', "Your wallet isn't connected. Sign out and sign in again.", 'new', 'New message for a wallet that cannot sign.'],
+    ['(new) Wallet has another account open', 'Your wallet has a different account open. Switch to 0xa623…9D40.', 'new', 'New message; shows the address GoodCash expects.'],
+  ]},
+  { title: 'Cash out', items: [
+    ['Minimum cash out is X G$. Your amount is a little below it.', 'Minimum cash out is X G$.', 'App.tsx:924, 1050, 2170'],
+    ['Cash out is paused right now. Nothing was sent. Please try again later.', 'Cash out is paused. Nothing was sent. Try again later.', 'App.tsx, router.ts (6 places)'],
+    ["Cash out is paused for now. Our bank partner can't give today's naira price, so nothing can be sent. Your G$ is safe in your wallet. We'll keep checking.", "Cash out is paused until we get today's naira price. Your G$ is safe.", 'MobileCashOut.tsx:220'],
+    ["We can't check cash out right now. Nothing was sent. Please try again in a moment.", "Can't check cash out now. Nothing was sent. Try again soon.", 'App.tsx:1024'],
+    ['One confirmation does it all. Your naira is then on its way to your bank.', 'Confirm once and your naira is on its way.', 'App.tsx:311'],
+    ['Send the payment. After this, your naira is on its way to your bank.', 'Send the payment. Then your naira is on its way.', 'App.tsx:316'],
+    ["Your wallet isn't on the Celo network. We'll switch it for you when you cash out.", "We'll switch your wallet to Celo when you cash out.", 'App.tsx:1298'],
+    ['Your G$ stays in your wallet until you confirm. Nothing moves before that.', 'Nothing moves until you confirm.', 'App.tsx:2027'],
+    ['Tap the button, confirm in X, then come back to this page. It carries on by itself.', 'Tap the button, confirm in X, then come back here.', 'App.tsx:1772'],
+    ['The price refreshes while you review. Arrival time depends on the payout partner.', 'The price updates while you look.', 'MobileReviewView.tsx:172', 'Also drops the mention of a partner.'],
+    ['Disconnecting only signs GoodCash out of this wallet on this device. Your money stays in your wallet.', 'This only signs you out here. Your money stays in your wallet.', 'App.tsx:1759'],
+    ["Your wallet doesn't have enough CELO to pay the network fee. Top up a little CELO, then try again. Your G$ has not been touched.", 'Not enough CELO for the network fee. Add a little and try again. Your G$ is untouched.', 'router.ts:239'],
+    ['Top up first: sending needs about X CELO in your wallet for the network fee, and you have Y CELO.', 'You need X CELO for the network fee and have Y. Add a little first.', 'router.ts:244', 'Also removes "about" on money.'],
+    ["Your wallet's first confirmation didn't go through. Your G$ was not taken. Please try again.", "That didn't go through. Your G$ was not taken. Try again.", 'router.ts:292, 294'],
+    ['Your wallet already has a request waiting. Open your wallet, approve or reject it, then tap Connect wallet again.', 'Your wallet has a request waiting. Open it, approve or reject, then try again.', 'router.ts:820'],
+  ]},
+  { title: 'While the cash out is paying', items: [
+    ['Banks can take a few minutes, sometimes up to 20. We show it here, on Home and in History when it is sent, and email you if you asked. You can leave this page.', "Banks can take up to 20 minutes. You can leave this page. It shows in History when paid.", 'CashOutTracker.tsx:643'],
+    ['Your payment is safe and was received. The bank payout is taking longer than usual. It normally takes a few minutes, but it can take up to about 20 minutes. If it is still not there soon, tap Contact support and we will look into it straight away.', 'We have your payment. Your bank is slower than usual (up to 20 minutes). Still nothing? Tap Contact support.', 'CashOutTracker.tsx:694'],
+    ["We haven't seen your payment yet. It can take a minute or two to show up after you send it.", 'Waiting for your payment. It can take a minute or two to show.', 'CashOutTracker.tsx:26'],
+    ["If you already sent it, you don't need to do anything. It can take a minute or two to show up here.", 'Already sent it? Just wait a minute or two.', 'CashOutTracker.tsx:716'],
+    ['The payment window closed before the payment arrived. Nothing was taken. Please do not send anything to the old address.', "Time ran out before your payment arrived. Nothing was taken. Don't send to the old address.", 'CashOutTracker.tsx:666'],
+    ["We couldn't send the payment from your wallet. Open your wallet app, clear any request that is still waiting, then come back and tap Pay now again. If the payment already went through, this page will update by itself.", "Payment didn't send. Open your wallet, clear any waiting request, then tap Pay now again.", 'router.ts:1011'],
+    ["We've already received a payment for this payout. We're finishing it now, so you don't need to pay again.", "We already have your payment. Don't pay again.", 'router.ts:996'],
+    ["We couldn't confirm your cash out. It may still have gone through, so please check History before trying again. That way you don't send it twice.", "We couldn't confirm your cash out. Check History before you try again, so you don't send twice.", 'router.ts:268'],
+    ["Your cash out was sent and is still being confirmed. Please don't send it again. It will show in History, and we'll help you finish your payout.", "Your cash out was sent and is being confirmed. Don't send it again. It will show in History.", 'router.ts:272'],
+    ['Your G$ was changed to dollars, and they are safe in your wallet. The payment to your bank has not started yet. Enter your bank details again to finish. They are used for this payment only and are never stored.', "Your money is safe in your wallet, but your bank hasn't been paid yet. Enter your bank details again to finish. We don't keep them.", 'PendingPayoutCard.tsx:70'],
+    ['This clears the reminder. Your money stays safe in your wallet, and you can finish this payment later with the transaction number. Continue?', 'This clears the reminder. Your money stays in your wallet. Continue?', 'PendingPayoutCard.tsx:147'],
+    ["Your G$ was converted, but we couldn't set up your payout yet. Your money is safe. Tap \"Try the payout again\" in a moment.", "Your bank wasn't paid yet. Your money is safe. Tap Try the payout again.", 'App.tsx:1089'],
+    ["We still couldn't set up your payout. Your funds are safe. Please try again in a moment.", "Payout still didn't start. Your money is safe. Try again soon.", 'App.tsx:1256, 1597'],
+  ]},
+  { title: 'Add G$ or CELO with naira', items: [
+    ['CELO pays the small network fee when you cash out your G$. A little goes a long way: a cash out usually costs under ₦30 in fees.', 'CELO pays the network fee when you cash out. A little lasts a long time.', 'AddGsModal.tsx:574', 'Also drops "under ₦30", which is not true when the network is busy.'],
+    ['You pay by bank transfer from your own account. Your bank may add its own small transfer fee.', 'Pay by transfer from your own account. Your bank may charge a small fee.', 'AddGsModal.tsx:632'],
+    ['Your details are locked on this device and never leave it except to check who is paying for this order. GoodCash does not keep them.', "Used only to check who is paying. GoodCash doesn't keep them.", 'AddGsModal.tsx:681'],
+    ['By law, the company that takes your naira must know who is paying. You will check everything on the next screen before anything is sent.', "By law we must know who is paying. You'll check everything before anything is sent.", 'AddGsModal.tsx:699'],
+    ["Saved only on this device, for this wallet, and locked so only GoodCash on this device can use it. GoodCash never gets a copy. Remove it any time with Forget my details. Don't tick this on a device other people use.", "Saved and locked on this phone only. We never get a copy. Don't tick this on a shared phone.", 'AddGsModal.tsx:792'],
+    ['I will pay from the account above, with my own money. A payment from any other account is sent back.', "I'll pay from this account with my own money. Payments from other accounts are sent back.", 'AddGsModal.tsx:830'],
+    ['This order ran out of time before your payment arrived. If you sent money, it will be returned to your account. You can start again.', 'Time ran out before your payment arrived. Any money you sent comes back. You can start again.', 'AddGsModal.tsx:845'],
+    ['Your payment is being returned to your account. This happens when it came from a different account than the one you gave, or a different amount was sent.', 'Your payment is being returned. It came from another account, or the amount was different.', 'AddGsModal.tsx:847'],
+    ["This page updates by itself as soon as it arrives, usually within a few minutes. Please don't send it twice.", "This page updates when it arrives, usually in a few minutes. Don't send twice.", 'AddGsModal.tsx:901'],
+    ["Don't close the tab or the browser. This page moves to the next step by itself when your money arrives, and you will see a message here.", 'Keep this page open. It moves on by itself when your money arrives.', 'AddGsModal.tsx:910'],
+    ['Your wallet will ask you to approve once. It costs you nothing. Please keep this tab open until it is done.', "Approve once in your wallet (free). Keep this page open until it's done.", 'AddGsModal.tsx:934'],
+    ['Your wallet needs a small top-up to cover the network fee. Add a little more and try again. Your money is safe.', 'Not enough for the network fee. Add a little more and try again.', 'addGs.ts:304'],
+  ]},
+  { title: 'Verify and vote', items: [
+    ['Optional: support GoodCash in GoodBuilders. Verified GoodDollar members vote on which projects get funding, and one tap gives GoodCash all your voting points.', "Optional: support GoodCash by voting. It's free.", 'VerifyReturn.tsx:114', 'Also fixes two wrong things: it talks about funding, and it says all points go to GoodCash, but they are shared with GoodBuildIt.'],
+    ['GoodDollar needs you to verify once more. The first check only lasts 3 days, and the next one lasts about 6 months. It is quick and free.', 'GoodDollar needs one more face check. This one lasts 6 months. Quick and free.', 'VerifyGate.tsx:72'],
+    ['Your wallet will ask you to approve a free message (no money is sent). Then GoodDollar opens for a short face check, and brings you back here to carry on.', 'Approve a free message in your wallet. GoodDollar opens for a quick face check, then brings you back.', 'VerifyGate.tsx:78, VoteModal.tsx:377'],
+    ['GoodDollar does not show this wallet as verified yet. It can take a minute after you finish. Please try again shortly.', 'Not verified yet. It can take a minute after you finish. Try again soon.', 'VerifyGate.tsx:87'],
+    ['Welcome back. We are checking with GoodDollar that your face check went through. This usually takes under a minute; we check every 10 seconds.', 'Welcome back. Checking your face check with GoodDollar. This takes under a minute.', 'VerifyReturn.tsx:146'],
+    ['When you tap Vote, GoodCash sends you this fee for free (once). Your wallet will ask you to approve a free message first.', 'Tap Vote and we send this fee free (once). Approve a free message first.', 'VoteModal.tsx:442'],
+    ['Invite accepted. Verify with GoodDollar and claim your free G$ in GoodCash, and you get G$ X. Your friend gets a reward too. Support GoodCash by voting for us under More. It’s free.', 'Invite accepted. Verify and claim free G$ to get X G$. Your friend gets a reward too.', 'InviteAcceptCard.tsx:33, 34'],
+  ]},
+  { title: 'Claim, wallet and support', items: [
+    ['Your wallet is using a different account. Switch it back to the account shown in GoodCash, then try again.', 'Your wallet has a different account open. Switch to the one GoodCash shows.', 'claim.ts:163, vote.ts:439, goodid.ts:131'],
+    ['Your wallet needs a little CELO to claim, and we could not get it for you right now. Add a little CELO, or try again later.', "You need a little CELO to claim, and we couldn't send it now. Add CELO or try later.", 'claim.ts:165'],
+    ["We couldn't reach WalletConnect from this internet connection, so GoodWallet could not open. Try mobile data or another Wi-Fi, then try again.", "GoodWallet couldn't open on this connection. Try mobile data or another Wi-Fi.", 'walletConnect.ts:111', 'Also drops the technical name WalletConnect.'],
+    ['Your bank details are never sent. These details let us find your cash out and check it on the blockchain.', 'We never send your bank details. This helps us find your cash out.', 'SupportModal.tsx:167'],
+    ["We couldn't reach support just now. Your message wasn't lost: tap Send again in a minute.", "Couldn't reach support. Your message is kept. Tap Send again in a minute.", 'SupportModal.tsx:175'],
+    ['We have your naira and your X is being added to your wallet. This usually takes a few minutes.', 'We have your naira. Your X arrives in a few minutes.', 'HistoryDetailModal.tsx:86'],
+    ['We have your payment and your bank is being paid now. This usually takes a few minutes.', 'Your bank is being paid now. Usually a few minutes.', 'HistoryDetailModal.tsx:57'],
+  ]},
+];
+
+const words = (s) => s.replace(/^\(new\)\s*/, '').trim().split(/\s+/).length;
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+let total = 0, before = 0, after = 0, flags = 0;
+const out = GROUPS.map((g) => {
+  const rows = g.items.map(([now, nu, where, why]) => {
+    total++;
+    const isNew = where === 'new';
+    const a = isNew ? 0 : words(now), b = words(nu);
+    if (!isNew) { before += a; after += b; }
+    if (why) flags++;
+    const tag = isNew ? '<span class="flag">New message</span>' : `<span class="cut">${a} → ${b} words</span>`;
+    return `<div class="row">
+      <div><div class="lbl">Now</div><div class="now">${esc(now)}</div></div>
+      <div><div class="lbl">New</div><div class="new">${esc(nu)}</div></div>
+      <div class="where">${tag}${isNew ? '' : `<code>${esc(where)}</code>`}${why ? `<span class="why">${esc(why)}</span>` : ''}</div>
+    </div>`;
+  }).join('');
+  return `<section class="card" aria-label="${esc(g.title)}"><h2>${esc(g.title)}</h2>${g.note ? `<p class="sub">${esc(g.note)}</p>` : ''}<div class="rows">${rows}</div></section>`;
+}).join('');
+document.getElementById('groups').outerHTML = `<div style="display:grid;gap:22px">${out}</div>`;
+document.getElementById('stats').innerHTML =
+  `<span class="chip">${total} texts</span><span class="chip">${before} words → ${after} words (${Math.round((1 - after / before) * 100)}% shorter)</span><span class="chip chip--ye">${flags} also fix something wrong</span>`;
+</script>

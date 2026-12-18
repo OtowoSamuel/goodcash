@@ -41,9 +41,9 @@ describe('History on a phone: Naira rows look like cash out rows', () => {
       naira({ orderId: 'refund', onrampStage: 'refund', nairaIn: 2400 }),
       naira({ orderId: 'closed', onrampStage: 'expired', nairaIn: 9999 }),
     ]);
-    const pills = [...document.querySelectorAll('span.gc-pill')].map((p) => p.textContent).filter((t) => t === 'Paid' || t === 'On its way' || (t ?? '').length > 12);
+    const pills = [...document.querySelectorAll('span.gc-pill')].map((p) => p.textContent).filter((t) => t === 'Paid' || t === 'Processing' || (t ?? '').length > 12);
     expect(pills.filter((t) => t === 'Paid')).toHaveLength(2); // the cash out and the arrived purchase
-    expect(pills.filter((t) => t === 'On its way')).toHaveLength(3);
+    expect(pills.filter((t) => t === 'Processing')).toHaveLength(3);
     expect(document.body.textContent).not.toMatch(/Naira received(?! so far)|In your wallet|Not completed|Returned|Under review|Waiting for your transfer|Receipt pending|Checking status/i);
     // an order that was never paid is not listed
     expect(screen.queryByText(/9,999/)).not.toBeInTheDocument();

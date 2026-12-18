@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import type { Language } from '../lib/i18n';
 import { getTranslations } from '../lib/i18n';
 import { ORDERS_API_BASE, formatNaira } from '../lib/rate';
+import { HIDDEN_AMOUNT, useHiddenBalance } from '../lib/hiddenBalance';
 import { HistoryDetailModal } from './HistoryDetailModal';
 
 export type OnrampStage = 'waiting' | 'received' | 'done' | 'expired' | 'refund' | 'review';
@@ -17,8 +18,10 @@ export interface SwapHistoryItem {
   route: string;
   orderId?: string;
   nairaAmount?: number;
-  /** Defaults to a cash out. `onramp` is Naira → G$ / CELO. */
-  kind?: 'cashout' | 'onramp';
+  /** Defaults to a cash out. `onramp` is Naira → G$ / CELO. `send` is G$ sent to another wallet. */
+  kind?: 'cashout' | 'onramp' | 'send';
+  /** The wallet a send went to. */
+  sentTo?: string;
   /** What an onramp bought. */
   asset?: 'g' | 'celo';
   /** Naira paid in an onramp. */
@@ -41,6 +44,7 @@ export type HistoryStatus = 'paid' | 'onItsWay' | 'unknown';
 /** Status from what we have saved locally (no live lookup). Shared by desktop and mobile History. */
 export function getSavedHistoryStatus(item: SwapHistoryItem): HistoryStatus {
   if (item.kind === 'onramp') return item.arrived ? 'paid' : 'onItsWay';
+  if (item.kind === 'send') return 'paid';
   if (item.steps?.paidInNaira === 'completed') return 'paid';
   if (item.steps?.paidInNaira === 'processing' || item.steps?.sentToPartner === 'completed' || item.steps?.swapped === 'completed') return 'onItsWay';
   return 'unknown';
@@ -49,6 +53,7 @@ export function getSavedHistoryStatus(item: SwapHistoryItem): HistoryStatus {
 /** Naira for a history row: the recorded amount, else USDT received at the current rate. */
 export function getHistoryNaira(item: SwapHistoryItem, ngnPerUsdt?: number | null): number | null {
   if (item.kind === 'onramp') return item.nairaIn ?? null;
+  if (item.kind === 'send') return null;
   if (item.nairaAmount != null) return item.nairaAmount;
   if (ngnPerUsdt && ngnPerUsdt > 0 && item.amountOutUsdt > 0) return nairaFromUsdt(item.amountOutUsdt, ngnPerUsdt);
   return null;
@@ -56,8 +61,15 @@ export function getHistoryNaira(item: SwapHistoryItem, ngnPerUsdt?: number | nul
 
 const ASSET_LABEL: Record<'g' | 'celo', string> = { g: 'G$', celo: 'CELO' };
 
+/** The main line of a row while the balance is hidden: what it was, no amounts. */
+export function hiddenHistoryTitle(item: SwapHistoryItem): string {
+  if (item.kind === 'send') return `Sent · ${HIDDEN_AMOUNT} G$`;
+  return item.kind === 'onramp' ? `Added ${item.asset === 'celo' ? 'CELO' : 'G$'} · ₦${HIDDEN_AMOUNT}` : `Cash out · ${HIDDEN_AMOUNT} G$`;
+}
+
 /** The main line of a row: "1,000 G$ → ₦1,500" or "₦5,000 → 4,000 G$". */
 export function getHistoryTitle(item: SwapHistoryItem, ngnPerUsdt?: number | null): string {
+  if (item.kind === 'send') return `${item.amountInG.toLocaleString('en-US')} G$ → ${item.sentTo ? `${item.sentTo.slice(0, 6)}…${item.sentTo.slice(-4)}` : 'another wallet'}`;
   if (item.kind === 'onramp') {
     const naira = item.nairaIn != null ? formatNaira(item.nairaIn) : '—';
     const label = ASSET_LABEL[item.asset ?? 'g'];
@@ -74,19 +86,24 @@ export function getHistoryTitle(item: SwapHistoryItem, ngnPerUsdt?: number | nul
   return `${item.amountInG.toLocaleString()} G$ → ${naira != null ? formatNaira(naira) : '—'}`;
 }
 
+/** The pill text for a row: "Sent" for a send, else the status word. */
+export function historyPill(item: SwapHistoryItem, status: HistoryStatus, labels?: { paid?: string; onItsWay?: string; unknown?: string }): string {
+  return item.kind === 'send' ? 'Sent' : getHistoryStatusLabel(status, labels);
+}
+
 /** The pill text for a row. On-ramps use the same words as cash outs. */
 export function getHistoryStatusLabel(
   status: HistoryStatus,
   labels?: { paid?: string; onItsWay?: string; unknown?: string }
 ): string {
   if (status === 'paid') return labels?.paid || 'Paid';
-  if (status === 'onItsWay') return labels?.onItsWay || 'On its way';
+  if (status === 'onItsWay') return labels?.onItsWay || 'Processing';
   return labels?.unknown || 'Checking status';
 }
 
 /**
  * Naira orders that were never paid (the payment window closed) are not a transaction, so they are not listed:
- * History only shows real ones, each either Paid or On its way, exactly like a cash out.
+ * History only shows real ones, each either Paid or Processing, exactly like a cash out.
  */
 export function isListedInHistory(item: SwapHistoryItem): boolean {
   return !(item.kind === 'onramp' && item.onrampStage === 'expired' && item.arrived !== true);
@@ -111,10 +128,51 @@ function formatDisplayDate(timestamp: number): string {
   return `${day} ${month} ${year}`;
 }
 
+/** A row's status from the partner's live order status when we have it, else from what was saved on this device. */
+export function getLiveHistoryStatus(item: SwapHistoryItem, liveStatus?: string | null): HistoryStatus {
+  if (item.kind === 'onramp' || item.kind === 'send') return getSavedHistoryStatus(item);
+  if (isPaidOutStatus(liveStatus ?? undefined) || item.steps?.paidInNaira === 'completed') return 'paid';
+  if (liveStatus && ['initiated', 'deposited', 'pending', 'fulfilling'].includes(liveStatus)) return 'onItsWay';
+  if (item.steps?.paidInNaira === 'processing' || item.steps?.sentToPartner === 'completed') return 'onItsWay';
+  // No live answer yet: say what this device last knew, the same as the phone's History screen
+  return getSavedHistoryStatus(item);
+}
+
+/** Live partner status for the cash outs among these rows that are not already marked paid (keyed by order id). */
+export function useLiveOrderStatuses(items: SwapHistoryItem[]): Record<string, string> {
+  const [statuses, setStatuses] = React.useState<Record<string, string>>({});
+  const ids = items
+    .filter((h) => h.kind !== 'onramp' && h.steps?.paidInNaira !== 'completed')
+    .map((h) => h.orderId)
+    .filter((id): id is string => Boolean(id));
+  const key = ids.join(',');
+  React.useEffect(() => {
+    if (!key) return;
+    let cancelled = false;
+    key.split(',').forEach(async (id) => {
+      try {
+        const res = await fetch(`${ORDERS_API_BASE}/orders/${id}`);
+        if (res.ok && !cancelled) {
+          const data = (await res.json()) as { status?: string };
+          if (data.status) setStatuses((prev) => ({ ...prev, [id]: data.status as string }));
+        }
+      } catch {
+        // Keep the saved status when the lookup fails
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [key]);
+  return statuses;
+}
+
 export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClick: _onCashOutClick, language, ngnPerUsdt = null, walletAddress = null }) => {
   const t = getTranslations(language);
   const [currentFilter, setCurrentFilter] = useState<FilterType>('all');
   const [openId, setOpenId] = React.useState<string | null>(null);
+  // The balance eye hides the amounts here too
+  const [hidden] = useHiddenBalance();
   const [orderStatuses, setOrderStatuses] = React.useState<
     Record<string, { status: string; paymentReference?: string | null }>
   >({});
@@ -146,22 +204,8 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
   }, [history]);
 
   // Derive overall status for each item
-  const getItemStatus = (item: SwapHistoryItem): 'paid' | 'onItsWay' | 'unknown' => {
-    if (item.kind === 'onramp') return getSavedHistoryStatus(item);
-    const liveOrder = item.orderId ? orderStatuses[item.orderId] : undefined;
-    const liveStatus = liveOrder?.status;
-
-    if (isPaidOutStatus(liveStatus) || item.steps?.paidInNaira === 'completed') {
-      return 'paid';
-    }
-    if (liveStatus && ['initiated', 'deposited', 'pending', 'fulfilling'].includes(liveStatus)) {
-      return 'onItsWay';
-    }
-    if (item.steps?.paidInNaira === 'processing' || item.steps?.sentToPartner === 'completed') {
-      return 'onItsWay';
-    }
-    return 'unknown';
-  };
+  const getItemStatus = (item: SwapHistoryItem): HistoryStatus =>
+    getLiveHistoryStatus(item, item.orderId ? orderStatuses[item.orderId]?.status : undefined);
 
   // Filter history
   const filteredHistory = history.filter(isListedInHistory).filter((item) => {
@@ -176,7 +220,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
   const hasListed = history.some(isListedInHistory);
   const emptyText =
     hasListed && currentFilter === 'onItsWay'
-      ? 'Nothing is on its way right now.'
+      ? 'Nothing is processing right now.'
       : hasListed && currentFilter === 'paid'
         ? 'No paid cash outs yet.'
         : t.noCashOutsYet || 'No cash outs yet. Your first one will show up here.';
@@ -185,7 +229,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
     <>
       {/* Header & Filter Pills Row — sits directly on page background */}
       <div className="flex justify-between items-center gap-2">
-        <span className="text-xl font-bold text-[#111]">{t.navHistory}</span>
+        <span className="text-xl font-bold text-[#1c1434]">{t.navHistory}</span>
         <div className="flex gap-1.5">
           <button
             type="button"
@@ -199,7 +243,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
             onClick={() => setCurrentFilter('onItsWay')}
             className={`gc-pill gc-hit ${currentFilter === 'onItsWay' ? 'gc-pill--on' : 'gc-pill--white'} focus-visible:outline focus-visible:outline-3 focus-visible:outline-black focus-visible:outline-offset-2`}
           >
-            {t.filterOnItsWay || 'On its way'}
+            {t.filterOnItsWay || 'Processing'}
           </button>
           <button
             type="button"
@@ -213,8 +257,8 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
 
       {/* History List */}
       {filteredHistory.length === 0 ? (
-        <div className="border-[2.5px] border-dashed border-[#111] rounded-2xl p-6 text-left">
-          <div className="text-xs font-semibold text-[#111]">
+        <div className="border border-dashed border-[#e1ddfe] rounded-2xl p-6 text-left">
+          <div className="text-xs font-semibold text-[#1c1434]">
             {emptyText}
           </div>
         </div>
@@ -222,7 +266,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
         <div className="space-y-3">
           {filteredHistory.map((item) => {
             const status = getItemStatus(item);
-            const onramp = item.kind === 'onramp';
+            const onramp = item.kind === 'onramp' || item.kind === 'send';
 
             return (
               <div
@@ -230,7 +274,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
                 className="gc-card"
                 role="button"
                 tabIndex={0}
-                aria-label={onramp ? `Open details for ${getHistoryTitle(item, ngnPerUsdt)}` : `Open details for ${item.amountInG.toLocaleString()} G$ cash out`}
+                aria-label={hidden ? `Open details for ${hiddenHistoryTitle(item)}` : onramp ? `Open details for ${getHistoryTitle(item, ngnPerUsdt)}` : `Open details for ${item.amountInG.toLocaleString()} G$ cash out`}
                 style={{ cursor: 'pointer' }}
                 onClick={() => setOpenId(item.id)}
                 onKeyDown={(e) => {
@@ -243,18 +287,18 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
                 {/* Top Row: Conversion text left, Status pill right */}
                 <div className="flex justify-between items-start gap-2">
                   <div>
-                    <div className="gc-big gc-big--history text-[#111]">
-                      {getHistoryTitle(item, ngnPerUsdt)}
+                    <div className="gc-big gc-big--history text-[#1c1434]">
+                      {hidden ? hiddenHistoryTitle(item) : getHistoryTitle(item, ngnPerUsdt)}
                     </div>
                     <div className="text-xs font-semibold text-[#666] mt-2">
                       {formatDisplayDate(item.timestamp)}
-                      {(!onramp || item.amountOutUsdt > 0) && ` · $${item.amountOutUsdt.toFixed(2)}`}
+                      {!hidden && Number.isFinite(item.amountOutUsdt) && (!onramp || item.amountOutUsdt > 0) && ` · $${item.amountOutUsdt.toFixed(2)}`}
                     </div>
                   </div>
                   <span
                     className={`gc-pill gc-hit ${status === 'paid' ? 'gc-pill--mint' : status === 'onItsWay' ? 'gc-pill--yellow' : 'gc-pill'} focus-visible:outline focus-visible:outline-3 focus-visible:outline-black focus-visible:outline-offset-2`}
                   >
-                    {getHistoryStatusLabel(status, { paid: t.statusPaid, onItsWay: t.statusOnItsWay, unknown: t.statusUnknown })}
+                    {historyPill(item, status, { paid: t.statusPaid, onItsWay: t.statusOnItsWay, unknown: t.statusUnknown })}
                   </span>
                 </div>
 
@@ -265,7 +309,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
-                    className="text-xs font-mono text-[#111] mt-8 gc-hit focus-visible:outline focus-visible:outline-3 focus-visible:outline-black focus-visible:outline-offset-2"
+                    className="text-xs font-mono text-[#1c1434] mt-8 gc-hit focus-visible:outline focus-visible:outline-3 focus-visible:outline-black focus-visible:outline-offset-2"
                   >
                     {t.receipt || 'Receipt'} {item.txHash.slice(0, 6)}…{item.txHash.slice(-4)} ↗
                   </a>

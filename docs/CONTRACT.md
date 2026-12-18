@@ -1,5 +1,7 @@
 # GoodCashRouter — Contract Reference
 
+> **Retired:** the original GoodCashRouter `0xA4338586d4B2f0E1641C54b8cF0d53CD06B5c407` is no longer part of GoodCash and is not controlled by GoodCash. The app and server never use it. Do not send funds to it. The GoodCash contract is the one-tap router `0x546698368a246539Df5e641EdC2b79c5782ea359`, owned by the GoodCash Safe `0x735Ef948F746bc141D04042d2A18aA7f967bce2f`.
+
 Version: 1.0 (Prompt 3) | November 4, 2026
 
 ---
@@ -19,7 +21,9 @@ The router **never holds user funds** between transactions. Every code path eith
 
 | Contract | Address |
 |---|---|
-| `GoodCashRouter` | `0xA4338586d4B2f0E1641C54b8cF0d53CD06B5c407` |
+| `GoodCashRouterV2` (one-tap, owner: GoodCash Safe) | `0x546698368a246539Df5e641EdC2b79c5782ea359` |
+| GoodCash Safe | `0x735Ef948F746bc141D04042d2A18aA7f967bce2f` |
+| `GoodCashRouter` (retired, not controlled by GoodCash) | `0xA4338586d4B2f0E1641C54b8cF0d53CD06B5c407` |
 | G$ | `0x62B8B11039FcfE5aB0C56E502b1C372A3d2a9c7A` |
 | USDm (cUSD) | `0x765DE816845861e75A25fCA122bb6898B8B1282a` |
 | USDT | `0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e` |

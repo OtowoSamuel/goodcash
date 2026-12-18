@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from './index.js';
 import type { Env } from './index.js';
 import { isVerified } from './verified';
+import { fakeDeposit } from './testDeposit.js';
 
 class MockKV {
   store = new Map<string, string>();
@@ -69,6 +70,8 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       const u = String(url);
+      const dq = fakeDeposit(u, init);
+      if (dq) return dq;
       if (u.includes('forno.celo.org')) {
         const { method, params } = JSON.parse(String(init?.body)) as { method: string; params: Array<{ to: string; data: string }> };
         if (method === 'eth_call' && params[0].data.startsWith('0x2d0e9b46')) {
@@ -84,7 +87,7 @@ beforeEach(() => {
       if (u.endsWith('/v2/sender/orders') && init?.method === 'POST') {
         partnerCalls++;
         return Response.json(
-          { status: 'success', data: { id: ORDER_ID, status: 'initiated', amount: '1', rate: '1500', providerAccount: { institution: 'Bank X', accountIdentifier: '9990001111', accountName: 'Pay Partner', amountToTransfer: '1.02', currency: 'USDT', receiveAddress: '0x3333333333333333333333333333333333333333', validUntil: '2026-12-08T22:00:00Z' } } },
+          { status: 'success', data: { id: ORDER_ID, status: 'initiated', amount: '1', rate: '1500', providerAccount: { institution: 'Bank X', accountIdentifier: '9990001111', accountName: 'Pay Partner', amountToTransfer: '1.02', currency: 'USDT', receiveAddress: '0x3333333333333333333333333333333333333333', validUntil: new Date(Date.now() + 30 * 60_000).toISOString() } } },
           { status: 201 },
         );
       }

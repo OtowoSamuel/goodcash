@@ -1,9 +1,15 @@
 import { nairaFromUsdt } from '../lib/units';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import type { Language } from '../lib/i18n';
 import { getTranslations } from '../lib/i18n';
-import { getBalanceProgressPercent, getCashoutRate, MIN_NET_USDT_REQUIRED, getMinimumCashOutG } from '../lib/rate';
+import { getCashoutRate, getMinimumCashOutG } from '../lib/rate';
 import type { SwapHistoryItem } from './HistoryCard';
+import { SandDunes } from './SandDunes';
+import { Icon } from './Icon';
+import { Modal } from './Modal';
+import { timeUntil } from '../lib/claim';
+import { useHiddenBalance } from '../lib/hiddenBalance';
+
 
 interface ReadinessCardProps {
   balanceG: number;
@@ -19,10 +25,36 @@ interface ReadinessCardProps {
   history?: SwapHistoryItem[];
   /** Called when the user taps the Last cash out card. */
   onLastCashOutClick?: () => void;
+  /**
+   * The wallet is short of CELO for the network fee (G$ cannot pay it). The cash-out button then helps them add it,
+   * instead of looking ready and failing later.
+   */
+  celoShort?: { needCelo: number; haveCelo: number; celoUsd: number | null } | null;
+  /** Cash Out Week: GoodCash pays the network fee. When set and CELO is short, Cash out opens this instead of Add CELO */
+  onFreeFee?: () => void;
+  /** Opens adding CELO with naira */
+  onAddCelo?: () => void;
+  /** Opens "What it costs" */
+  onSeeCosts?: () => void;
+  /**
+   * `phone` (default): the sand balance card and its buttons. Desktop splits it in two: `deskBalance` is the balance on
+   * the page with its actions as pills, `deskCard` is the GoodCash card on sand that shows where you stand.
+   */
+  variant?: 'phone' | 'phoneHero' | 'deskBalance' | 'deskCard';
+  /** `phoneHero`: what sits at the top of the sand (wallet and help buttons) */
+  topBar?: React.ReactNode;
+  /** `phoneHero`: the Claim round button; it shows only when given */
+  onClaimClick?: () => void;
+  /** `phoneHero`: the History round button; it shows only when given */
+  onHistoryClick?: () => void;
+  /** `phoneHero`: when the next free G$ opens (today's is claimed); the Claim button then shows the countdown */
+  claimNextAt?: number | null;
+  /** `phoneHero`: shown between the balance and the round buttons (the "You have enough" card) */
+  afterBalance?: React.ReactNode;
 }
 
 function formatG(amount: number): string {
-  return amount.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function formatNaira(naira: number): string {
@@ -43,12 +75,21 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
   ngnPerUsdt = null,
   history = [],
   onLastCashOutClick,
+  celoShort = null,
+  onFreeFee,
+  onAddCelo,
+  onSeeCosts,
+  variant = 'phone',
+  topBar,
+  onClaimClick,
+  onHistoryClick,
+  claimNextAt = null,
+  afterBalance,
 }) => {
   const t = getTranslations('en');
   const rate = getCashoutRate(balanceG, dailyClaimG, ngnPerUsdt);
   // With an empty wallet the per-G$ price is unknown, so count down from the minimum itself
   const gToGo = Math.max(rate.remainingG, getMinimumCashOutG() - balanceG, 0);
-  const percent = getBalanceProgressPercent(balanceG);
   const minimumReached = rate.minimumReached;
 
   // Naira display helpers
@@ -56,32 +97,264 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
     ? t.nairaUnavailable
     : formatNaira(rate.netNaira);
 
-  const minNaira = ngnPerUsdt != null && Number.isFinite(ngnPerUsdt)
-    ? formatNaira(nairaFromUsdt(MIN_NET_USDT_REQUIRED, ngnPerUsdt))
-    : t.nairaUnavailable;
 
   // Last cash out from history
   const lastCashOut = history.length > 0 ? history[0] : null;
 
+  // Enough G$ but not enough CELO for the network fee: say so on the card and the button, not only in a banner
+  const needsCelo = minimumReached && !!celoShort;
+  const missingCelo = celoShort ? Math.max(0, celoShort.needCelo - celoShort.haveCelo) : 0;
+  const feeNaira =
+    celoShort?.celoUsd && ngnPerUsdt ? Math.max(10, Math.ceil((missingCelo * celoShort.celoUsd * ngnPerUsdt) / 10) * 10) : null;
+  const [hidden, toggleHidden] = useHiddenBalance();
+  const [explainOpen, setExplainOpen] = useState(false);
+  // The Claim button counts down to the next free G$; it ticks every 30 seconds while waiting
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!claimNextAt) return;
+    setNow(Date.now());
+    const iv = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(iv);
+  }, [claimNextAt]);
+  const claimWaiting = !!claimNextAt && claimNextAt > now;
+
+  const statusKind = needsCelo ? 'warn' : minimumReached ? 'ok' : 'wait';
+  const freeFee = needsCelo && !!onFreeFee;
+  const celoText = freeFee
+    ? 'Almost there. We pay your network fee.'
+    : `Almost there. Add a little CELO${feeNaira ? ` (₦${feeNaira.toLocaleString('en-US')})` : ''} for the fee.`;
+  const statusText = needsCelo
+    ? celoText
+    : minimumReached
+      ? t.readyToCashOutShort
+      : hidden
+        // "X G$ to go" would give the balance away (minimum minus balance), so say only where cash out opens
+        ? t.cashOutOpensAt.replace('{n}', getMinimumCashOutG().toLocaleString())
+        : t.gToGo.replace('{n}', Math.ceil(gToGo).toLocaleString());
+
+  // ── Phone Home: the balance on full-width purple sand, then round buttons for the four things people do ──
+  if (variant === 'phoneHero') {
+    const [whole, frac] = formatG(balanceG).split('.');
+    // Below the minimum, Cash out explains itself here instead of leading to a screen that cannot finish
+    const cashOutAction = freeFee ? onFreeFee : needsCelo ? onAddCelo : minimumReached ? onCashOutClick : () => setExplainOpen(true);
+    return (
+      <>
+        <section className="gc-phero" aria-label={t.yourBalance}>
+          <SandDunes />
+          {topBar && <div className="gc-phero__top">{topBar}</div>}
+          <div className="gc-phero__body">
+            <div className="gc-dbal__lab gc-phero__lab">
+              {t.yourBalance}
+              <button
+                type="button"
+                className="gc-dbal__eye gc-hit"
+                aria-label={hidden ? 'Show balance' : 'Hide balance'}
+                aria-pressed={hidden}
+                onClick={toggleHidden}
+              >
+                <Icon name={hidden ? 'eyeSlash' : 'eye'} size={18} />
+              </button>
+            </div>
+            <div className="gc-phero__amount">
+              {hidden ? '••••••' : (
+                <>
+                  {whole}
+                  <span className="gc-dbal__frac">.{frac}</span>
+                  <span className="gc-phero__unit">G$</span>
+                </>
+              )}
+            </div>
+            <div className="gc-phero__naira">
+              <Icon name="info" size={16} />
+              {hidden ? 'Worth ₦••• after fees' : t.aboutNairaAfterFees.replace('{naira}', nairaStr)}
+            </div>
+            <div className="gc-phero__status">
+              <span className={`gc-status__dot gc-status__dot--${statusKind}`} aria-hidden="true" />
+              <span>{statusText}</span>
+            </div>
+            {isStale && <div className="gc-sm gc-phero__stale">Balance refresh pending</div>}
+          </div>
+        </section>
+
+        {afterBalance}
+        <nav className="gc-pactions" aria-label="Quick actions">
+          <button type="button" className="gc-pact gc-hit" onClick={cashOutAction} disabled={needsCelo && !freeFee && !onAddCelo}>
+            <span className="gc-pact__icon"><Icon name="cashOut" size={24} /></span>
+            <span>{needsCelo && !freeFee ? 'Add CELO' : t.cashOut}</span>
+          </button>
+          {onAddClick && (
+            <button type="button" className="gc-pact gc-hit" onClick={onAddClick}>
+              <span className="gc-pact__icon"><Icon name="plus" size={24} /></span>
+              <span>Add G$</span>
+            </button>
+          )}
+          {onClaimClick && (
+            <button
+              type="button"
+              className={`gc-pact gc-hit${claimWaiting ? ' gc-pact--wait' : ''}`}
+              onClick={onClaimClick}
+              aria-label={claimWaiting ? `Next free G$ in ${timeUntil(claimNextAt as number, now)}` : undefined}
+            >
+              <span className="gc-pact__icon"><Icon name="gift" size={24} /></span>
+              <span>{claimWaiting ? `In ${timeUntil(claimNextAt as number, now)}` : 'Claim'}</span>
+            </button>
+          )}
+          {onHistoryClick && (
+            <button type="button" className="gc-pact gc-hit" onClick={onHistoryClick}>
+              <span className="gc-pact__icon"><Icon name="history" size={24} /></span>
+              <span>History</span>
+            </button>
+          )}
+        </nav>
+
+        {explainOpen && (
+          <Modal
+            label="When cash out opens"
+            title={t.cashOutOpensAt.replace('{n}', getMinimumCashOutG().toLocaleString())}
+            onClose={() => setExplainOpen(false)}
+            z={70}
+            tone="white"
+            footer={
+              <div className="gc-explain__actions">
+                {onClaimClick && (
+                  <button
+                    type="button"
+                    className="gc-btn gc-hit"
+                    onClick={() => {
+                      setExplainOpen(false);
+                      onClaimClick();
+                    }}
+                  >
+                    Claim free G$
+                  </button>
+                )}
+                <button type="button" className="gc-btn gc-btn--white gc-hit" onClick={() => setExplainOpen(false)}>
+                  Close
+                </button>
+              </div>
+            }
+          >
+            <p className="gc-explain__text">
+              You have {formatG(balanceG)} G$. You need {Math.ceil(gToGo).toLocaleString()} G$ more to cash out.
+            </p>
+            <p className="gc-explain__text">Claim your free G$ every day to get there.</p>
+          </Modal>
+        )}
+      </>
+    );
+  }
+
+  // ── Desktop: the GoodCash card on purple sand, carrying where you stand ──
+  if (variant === 'deskCard') {
+    return (
+      <div className="gc-dcard">
+        <SandDunes />
+        <div className="gc-dcard__status">
+          <span className={`gc-status__dot gc-status__dot--${statusKind}`} aria-hidden="true" />
+          <span>{statusText}</span>
+        </div>
+        <div className="gc-dcard__brand" aria-hidden="true">GoodCash</div>
+      </div>
+    );
+  }
+
+  // ── Desktop: the balance on the page, with its actions as pills ──
+  if (variant === 'deskBalance') {
+    const [whole, frac] = formatG(balanceG).split('.');
+    return (
+      <section className="gc-dbal" aria-label={t.yourBalance}>
+        <SandDunes />
+        <div className="gc-dbal__lab">
+          {t.yourBalance}
+          <button
+            type="button"
+            className="gc-dbal__eye gc-hit"
+            aria-label={hidden ? 'Show balance' : 'Hide balance'}
+            aria-pressed={hidden}
+            onClick={toggleHidden}
+          >
+            <Icon name={hidden ? 'eyeSlash' : 'eye'} size={18} />
+          </button>
+        </div>
+        <div className="gc-dbal__amount">
+          {hidden ? '••••••' : (
+            <>
+              {whole}
+              <span className="gc-dbal__frac">.{frac}</span>
+              <span className="gc-dbal__unit">G$</span>
+            </>
+          )}
+        </div>
+        <div className="gc-dbal__naira">
+          <Icon name="info" size={16} />
+          {hidden ? 'Worth ₦••• after fees' : t.aboutNairaAfterFees.replace('{naira}', nairaStr)}
+        </div>
+        {/* Where you stand, under the balance (as on the phone), so a long message never covers the number */}
+        <div className="gc-dbal__status">
+          <span className={`gc-status__dot gc-status__dot--${statusKind}`} aria-hidden="true" />
+          <span>{statusText}</span>
+        </div>
+        {needsCelo && !freeFee && <div className="gc-help gc-dbal__help">Smallest top-up is ₦1,000. The rest stays in your wallet.</div>}
+        <div className="gc-dbal__actions">
+          {freeFee ? (
+            <button type="button" onClick={onFreeFee} className="gc-btn gc-hit gc-dbal__main">
+              <Icon name="cashOut" size={20} />
+              {t.cashOut}
+            </button>
+          ) : needsCelo ? (
+            <button type="button" onClick={onAddCelo} disabled={!onAddCelo} className={`gc-btn gc-hit gc-dbal__main${onAddCelo ? '' : ' gc-btn--dis'}`}>
+              <Icon name="plus" size={20} />
+              Add CELO to cash out
+            </button>
+          ) : minimumReached ? (
+            <button type="button" onClick={onCashOutClick} className="gc-btn gc-hit gc-dbal__main">
+              <Icon name="cashOut" size={20} />
+              {t.cashOut}
+            </button>
+          ) : (
+            <button type="button" disabled className="gc-btn gc-btn--dis gc-hit gc-dbal__main">
+              {t.cashOutOpensAt.replace('{n}', getMinimumCashOutG().toLocaleString())}
+            </button>
+          )}
+          {onAddClick && (
+            <button type="button" onClick={onAddClick} className="gc-btn gc-btn--white gc-hit gc-dbal__main">
+              <Icon name="plus" size={20} />
+              Buy G$ or CELO with naira
+            </button>
+          )}
+        </div>
+        {isStale && <div className="gc-sm gc-dbal__stale">Balance refresh pending</div>}
+      </section>
+    );
+  }
+
   return (
     <>
       {/* ── Balance card ────────────────────────────────────────────── */}
-      <div className="gc-card">
-        <div className="gc-coin">G$</div>
-        <div className="gc-lab">{t.yourBalance}</div>
-        <div className="gc-big gc-big--home-desktop">{formatG(balanceG)}</div>
-        <div className="gc-sm">
-          {t.aboutNairaAfterFees.replace('{naira}', nairaStr)}
+      <div className="gc-card gc-card--sand">
+        {/* The balance sits on the purple sand */}
+        <div className="gc-sand">
+          <SandDunes />
+          <div className="gc-sand__content">
+            <div className="gc-lab">{t.yourBalance}</div>
+            {/* Long balances get a smaller size so they always fit on one line */}
+            <div className={`gc-big gc-big--home-desktop gc-big--balance${formatG(balanceG).length >= 12 ? ' gc-big--xlong' : formatG(balanceG).length >= 9 ? ' gc-big--long' : ''}`}>{formatG(balanceG)}</div>
+            <div className="gc-naira">
+              {t.aboutNairaAfterFees.replace('{naira}', nairaStr)}
+            </div>
+          </div>
         </div>
-        <div className="gc-bar">
-          <div className="gc-bar__fill" style={{ width: `${percent}%` }} />
+        {/* One status row with a dot (no progress bar or percent badge: they repeated this and could contradict it) */}
+        <div className="gc-status gc-sand__foot">
+          <span className={`gc-status__dot gc-status__dot--${needsCelo ? 'warn' : minimumReached ? 'ok' : 'wait'}`} aria-hidden="true" />
+          <span>
+            {needsCelo
+              ? celoText
+              : minimumReached
+                ? t.readyToCashOutShort
+                : t.gToGo.replace('{n}', Math.ceil(gToGo).toLocaleString())}
+          </span>
         </div>
-        <div className="gc-sm">
-          {minimumReached
-            ? t.readyToCashOutShort
-            : t.gToGo.replace('{n}', Math.ceil(gToGo).toLocaleString())}
-        </div>
-        <div className="gc-sticker">{percent}%</div>
       </div>
 
       {/* ── Last cash out (mobile only) ─────────────────────────────── */}
@@ -104,7 +377,19 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
       )}
 
       {/* ── Main button ─────────────────────────────────────────────── */}
-      {minimumReached ? (
+      {freeFee ? (
+        <button type="button" onClick={onFreeFee} className="gc-btn gc-hit w-full">
+          {t.cashOut}
+        </button>
+      ) : needsCelo ? (
+        <>
+          <button type="button" onClick={onAddCelo} disabled={!onAddCelo} className={`gc-btn gc-hit w-full${onAddCelo ? '' : ' gc-btn--dis'}`}>
+            Add CELO to cash out
+          </button>
+          {/* Desktop only: on phones this detail waits for the next screen, to keep Home calm */}
+          <div className="gc-help gc-only-desk">Smallest top-up is ₦1,000. The rest stays in your wallet.</div>
+        </>
+      ) : minimumReached ? (
         <button type="button" onClick={onCashOutClick} className="gc-btn gc-hit w-full">
           {t.cashOut}
         </button>
@@ -113,15 +398,9 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
           {t.cashOutOpensAt.replace('{n}', getMinimumCashOutG().toLocaleString())}
         </button>
       )}
-      {!minimumReached && (
-        <div className="gc-sm" style={{ textAlign: 'center' }}>
-          Minimum cash out is about {getMinimumCashOutG().toLocaleString()} G$ ({minNaira}).
-        </div>
-      )}
-
       {onAddClick && (
-        <button type="button" onClick={onAddClick} className="gc-btn gc-btn--white gc-hit w-full" style={{ marginTop: 10 }}>
-          Add G$ or CELO with naira
+        <button type="button" onClick={onAddClick} className="gc-btn gc-btn--white gc-hit w-full gc-buy-btn">
+          Buy G$ or CELO with naira
         </button>
       )}
 
