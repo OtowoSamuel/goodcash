@@ -1,6 +1,6 @@
 {
   "name": "@goodcash/react",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "A ready-made 'Cash out to bank' button and hooks for GoodDollar (G$) to naira, for React apps.",
   "license": "MIT",
   "homepage": "https://goodcash.xyz",

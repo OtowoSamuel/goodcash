@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+
+- `<TopUpButton />`: a top-up needs no signature any more (the G$ or CELO arrives in the wallet by itself), so `signer`
+  and `signTypedData` are ignored and marked deprecated. Pass only `wallet` to skip the connect step.
+
 ## 0.2.1
 
 - `<CashOutFlow />` shows the wallet's G$ balance on the amount step with a "Use all" link, and will not go on when the
