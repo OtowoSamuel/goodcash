@@ -1,6 +1,7 @@
 import { isPaidOutStatus } from '../lib/useOffRamp';
 import React, { useEffect, useState } from 'react';
-import { fetchOrderStatus, type OffRampStatus } from '../lib/useOffRamp';
+import { fetchOrderStatus, fetchResendInfo, type OffRampStatus, type ResendInfo } from '../lib/useOffRamp';
+import { ResendModal, blockedText } from './ResendModal';
 import { fetchOnrampStatus } from '../lib/addGs';
 import { formatNaira, ORDERS_API_BASE } from '../lib/rate';
 import { SupportModal } from './SupportModal';
@@ -172,9 +173,41 @@ const TransferDetail: React.FC<HistoryDetailModalProps> = ({ item, naira, savedS
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.orderId, item.txHash]);
 
+  // A refunded cash out: the dollars came back to the wallet and can be sent to a bank again (ResendModal)
+  const [resend, setResend] = useState<ResendInfo | null>(null);
+  const [resentLive, setResentLive] = useState<OffRampStatus | null>(null);
+  const [resendOpen, setResendOpen] = useState(false);
+  useEffect(() => {
+    if (isOnramp || live !== 'refunded' || !item.orderId || !wallet || resendOpen) return;
+    let on = true;
+    fetchResendInfo(item.orderId, wallet)
+      .then(async (r) => {
+        if (!on) return;
+        setResend(r);
+        if (r.resentOrderId && r.reason === 'already_sent') {
+          const st = await fetchOrderStatus(r.resentOrderId).catch(() => null);
+          if (on && st) setResentLive(st.status);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      on = false;
+    };
+  }, [isOnramp, live, item.orderId, wallet, resendOpen]);
+
 
   const what = item.asset === 'celo' ? 'CELO' : 'G$';
-  const info = isOnramp ? describeOnramp(onrampStage, arrived, what) : describe(live, savedStage);
+  const base = isOnramp ? describeOnramp(onrampStage, arrived, what) : describe(resentLive ?? live, savedStage);
+  const cameBack = resend?.cameBack ? `${'$'}${Number(resend.cameBack).toFixed(2)}` : null;
+  const info =
+    resentLive && base.title === 'Paid'
+      ? { ...base, text: 'Your naira was sent to your bank on the second try, after the first one came back.' }
+      : resentLive
+      ? { ...base, text: 'Sent to your bank again after the first try came back. Your bank is being paid now.' }
+      : !isOnramp && live === 'refunded' && cameBack
+      ? { ...base, text: `Your bank could not be paid, so the money came back to your wallet as ${cameBack}.` }
+      : base;
+  const resendNote = !isOnramp && live === 'refunded' && resend && !resend.canResend && resend.reason !== 'already_sent' ? blockedText(resend.reason) : null;
   const paid = info.title === 'Paid';
   const failedFinal = info.tone === 'red';
   const step2Done = paid || info.title === 'Processing';
@@ -197,7 +230,11 @@ const TransferDetail: React.FC<HistoryDetailModalProps> = ({ item, naira, savedS
         z={60}
         footer={
           <>
-            {(item.orderId || item.txHash) && (
+            {resend?.canResend ? (
+              <button type="button" onClick={() => setResendOpen(true)} className="gc-btn gc-hit" style={{ width: 'auto', flex: '1 1 0', minWidth: 0 }}>
+                Send to my bank again
+              </button>
+            ) : (item.orderId || item.txHash) && (
               <button type="button" onClick={refresh} disabled={loading} className={`gc-btn gc-hit ${loading ? 'gc-btn--dis' : ''}`} style={{ width: 'auto', flex: '1 1 0', minWidth: 0 }}>
                 {loading ? 'Checking…' : 'Refresh status'}
               </button>
@@ -267,6 +304,8 @@ const TransferDetail: React.FC<HistoryDetailModalProps> = ({ item, naira, savedS
           )}
         </div>
 
+        {resendNote && <div className="gc-note" role="status">{resendNote}</div>}
+
         {failed && !paid && <div className="gc-note" role="alert">We couldn't refresh just now. Please try again in a moment.</div>}
 
         {!paid && (
@@ -291,6 +330,16 @@ const TransferDetail: React.FC<HistoryDetailModalProps> = ({ item, naira, savedS
             amountG: isOnramp ? undefined : item.amountInG.toLocaleString(),
             naira: nairaIn != null ? formatNaira(nairaIn) : undefined,
             createdAt: new Date(item.timestamp).toISOString(),
+          }}
+        />
+      )}
+      {resendOpen && item.orderId && wallet && (
+        <ResendModal
+          orderId={item.orderId}
+          wallet={wallet}
+          onClose={() => {
+            setResendOpen(false);
+            setResend(null);
           }}
         />
       )}

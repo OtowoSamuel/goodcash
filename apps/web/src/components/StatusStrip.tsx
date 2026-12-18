@@ -6,7 +6,7 @@ import React from 'react';
  */
 export interface StatusNotice {
   /** Which notice this is; used to keep the order of importance in one place */
-  id: 'money-ready' | 'unfinished-cashout' | 'add-order' | 'add-problem' | 'top-up';
+  id: 'money-ready' | 'unfinished-cashout' | 'cashout-came-back' | 'add-order' | 'add-problem' | 'top-up';
   tone: 'good' | 'warn' | 'bad';
   title: string;
   text: string;

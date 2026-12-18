@@ -27,6 +27,7 @@ import { askCashOutFee, cashOutWeekLive } from './lib/cashOutWeek';
 import { waitForFee } from './lib/vote';
 import { InviteAcceptCard } from './components/InviteAcceptCard';
 const AddGsModal = React.lazy(() => import('./components/AddGsModal'));
+const ResendModal = React.lazy(() => import('./components/ResendModal'));
 /** Naira -> G$ is parked (it needs the customer's BVN/NIN). Only builds that set VITE_ADDG_ENABLED=true show it. */
 const ADDG_ENABLED = import.meta.env.VITE_ADDG_ENABLED === 'true';
 import { CashOutCard } from './components/CashOutCard';
@@ -45,6 +46,7 @@ import { WelcomeScreen } from './components/WelcomeScreen';
 import { ConfirmModal } from './components/ConfirmModal';
 import { CashOutTracker } from './components/CashOutTracker';
 import { HistoryCard, getHistoryNaira, type SwapHistoryItem } from './components/HistoryCard';
+import { fetchResendInfo } from './lib/useOffRamp';
 import type { BankDetailsState } from './lib/useBankDetails';
 import type { Language } from './lib/i18n';
 import { getTranslations } from './lib/i18n';
@@ -1608,10 +1610,37 @@ export function App({
   };
 
 
+  // A cash out whose bank payout was refunded in the last 30 days, with the dollars still in the wallet:
+  // offer to send it to the bank again (board docs/design/usdt-retry.html). Checked with the server once per order.
+  const [cameBackOrder, setCameBackOrder] = useState<string | null>(null);
+  const [resendOpen, setResendOpen] = useState(false);
+  const refundedOrderId = (() => {
+    if (!walletAddress || isDemoMode) return null;
+    const row = history
+      .filter((h) => (h.kind ?? 'cashout') === 'cashout' && h.payoutRefunded && h.orderId && Date.now() - h.timestamp < 30 * 86_400_000)
+      .sort((a, b) => b.timestamp - a.timestamp)[0];
+    return row?.orderId ?? null;
+  })();
+  useEffect(() => {
+    setCameBackOrder(null);
+    if (!refundedOrderId || !walletAddress || resendOpen) return;
+    let on = true;
+    fetchResendInfo(refundedOrderId, walletAddress)
+      .then((r) => on && r.canResend && setCameBackOrder(refundedOrderId))
+      .catch(() => undefined);
+    return () => {
+      on = false;
+    };
+  }, [refundedOrderId, walletAddress, resendOpen]);
+
   // One status strip per screen: the single most urgent thing. (Replaces the floating banners and the yellow box.)
   const unfinishedCashOut = !!walletAddress && ((pendingSwapResult && !pendingQuote && !trackerData && mobileView !== 'finish') ||
     (trackerData && !trackerData.depositSent && mobileView !== 'processing' && mobileView !== 'success'));
   const statusNotice: StatusNotice | null = pickNotice([
+    !!walletAddress && !!cameBackOrder && {
+      id: 'cashout-came-back', tone: 'warn', title: 'Your cash out came back.', text: 'Tap to send it to your bank again.',
+      onClick: () => setResendOpen(true),
+    },
     !!walletAddress && addPhase === 'problem' && { id: 'add-problem', tone: 'bad', title: 'Your top-up order needs a look.', text: 'Tap to see what happened.', onClick: () => setAddOpen(true) },
     unfinishedCashOut && {
       id: 'unfinished-cashout', tone: 'warn', title: 'You have an unfinished cash out.', text: 'Tap to finish getting your naira.',
@@ -1626,7 +1655,7 @@ export function App({
     // A CELO shortfall is shown on the balance card and its button instead (ReadinessCard celoShort)
   ]);
   // The strip stays out of the way while a pop-up is open
-  const strip = addOpen ? null : <StatusStrip notice={statusNotice} />;
+  const strip = addOpen || resendOpen ? null : <StatusStrip notice={statusNotice} />;
 
   // First visit with no wallet: the sand welcome. People who connected here before go straight to Home (their wallet
   // reconnects by itself). There is no way past the Welcome without connecting a wallet or signing in.
@@ -1700,6 +1729,11 @@ export function App({
           onAddCelo={ADDG_ENABLED ? () => { setAppVoteOpen(false); handleAddClick('celo'); } : undefined}
           onClose={() => { setAppVoteOpen(false); const next = afterVote.current; afterVote.current = null; if (next && next !== 'vote') continueIntent(next); }}
         />
+      )}
+      {resendOpen && cameBackOrder && walletAddress && (
+        <React.Suspense fallback={null}>
+          <ResendModal orderId={cameBackOrder} wallet={walletAddress} onClose={() => setResendOpen(false)} />
+        </React.Suspense>
       )}
       {addOpen && walletAddress && (
         <React.Suspense fallback={null}>

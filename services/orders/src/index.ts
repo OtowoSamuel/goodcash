@@ -28,7 +28,7 @@ import { z } from 'zod';
 import { handleV1, isV1Path, partnerOrderUpdated, runPartnerSchedule, type V1Deps } from './v1';
 import { processLiveApprovals } from './v1/liveKeys';
 import { clearWorkIfIdle, markWork, shouldList } from './v1/work';
-import { claimLock } from './lock';
+import { claimLock, type Claim } from './lock';
 import { askClaimGas } from './claimGas';
 import { checkWaitingFriends, inviterFrom, isWallet, joinReferral, liveChain, payRewards, referralSummary, rpcFor, type ReferralEnv } from './referral';
 import { recordClaim, type ClaimRecordEnv } from './claimRecord';
@@ -1095,6 +1095,7 @@ async function handleWalletHistory(request: Request, env: Env): Promise<Response
     orderId?: string;
     status?: string;
     naira?: string;
+    resent?: { orderId: string; status?: string };
   }> = [];
   for (const r of swaps) {
     const key = r.txHash.toLowerCase();
@@ -1128,6 +1129,21 @@ async function handleWalletHistory(request: Request, env: Env): Promise<Response
         }
       }
     }
+    // Sent to the bank again after a refund (handleResend): show the newest payout made from it
+    let resent: { orderId: string; status?: string } | undefined;
+    if (orderId && status === 'refunded') {
+      const again = await env.ORDER_STORE.get(`resend:${orderId}`);
+      if (again) {
+        const doneAgain = await env.ORDER_STORE.get(`done:${again}`);
+        let againStatus = doneAgain ?? undefined;
+        if (!againStatus && liveLookups < 8) {
+          liveLookups += 1;
+          againStatus = (await lookupOrderStatus(again, env)) ?? undefined;
+          if (againStatus && PAID_STATUSES.has(againStatus)) await env.ORDER_STORE.put(`done:${again}`, againStatus, { expirationTtl: 60 * 60 * 24 * 400 });
+        }
+        resent = { orderId: again, ...(againStatus ? { status: againStatus } : {}) };
+      }
+    }
     const naira = (await env.ORDER_STORE.get(`naira:${key}`)) ?? undefined;
     out.push({
       txHash: r.txHash,
@@ -1137,6 +1153,7 @@ async function handleWalletHistory(request: Request, env: Env): Promise<Response
       ...(orderId ? { orderId } : {}),
       ...(status ? { status } : {}),
       ...(naira ? { naira } : {}),
+      ...(resent ? { resent } : {}),
     });
   }
   return json({ swaps: out, onramps: await listWalletOnramps(wallet, env), sends: await listSends(wallet, sentDeps(env)).catch(() => []), complete: (rows as { complete?: boolean }).complete !== false });
@@ -1831,6 +1848,192 @@ export async function createSizedOneTapOrder(
   });
 
   return { order, receive, payAmountAtomic: toAtomic6(order.providerAccount.amountToTransfer) };
+}
+
+// ---------------------------------------------------------------------------
+// Send a refunded cash out to the bank again (board docs/design/usdt-retry.html, founder 18 Dec 2026)
+//
+// When a bank payout fails, the payout partner sends the dollars (USDT on Celo) back to the customer's wallet.
+// The customer can send those same dollars to a bank again: we make a new payout order and the customer pays it
+// with one plain USDT transfer. The partner's own record of the refunded order proves it was ours, from this
+// wallet, and how much came back; the bank details are read from it too, so we never store them.
+// Each refund can be sent again once at a time: resend:<first order> points at the newest order made from it.
+// ---------------------------------------------------------------------------
+
+type PartnerOrder = {
+  id?: string;
+  status?: string;
+  amount?: string;
+  senderFee?: string;
+  amountReturned?: string;
+  source?: { refundAddress?: string };
+  destination?: { recipient?: { institution?: string; institutionName?: string; accountIdentifier?: string; accountName?: string } };
+  providerAccount?: { validUntil?: string; amountToTransfer?: string };
+};
+
+async function fetchPartnerOrder(orderId: string, env: Env): Promise<PartnerOrder | null> {
+  try {
+    const res = await fetch(`${env.PAYCREST_BASE_URL}/v2/sender/orders/${orderId}`, { headers: { 'API-Key': env.PAYCREST_API_KEY } });
+    if (!res.ok) return null;
+    return unwrapPaycrestData<PartnerOrder>(await res.json()) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** What came back to the wallet from a refunded order: the order amount plus our fee (the network fee is kept). */
+export function refundedAtomic(o: PartnerOrder): bigint {
+  const dec = (v: unknown) => (typeof v === 'string' && /^\d+(\.\d+)?$/.test(v) ? toAtomic6(v) : 0n);
+  const returned = dec(o.amountReturned);
+  return returned > 0n ? returned : dec(o.amount) + dec(o.senderFee);
+}
+
+const RESEND_TTL = 60 * 60 * 24 * 400;
+const RESEND_OPEN = new Set(['initiated']);
+const RESEND_OVER = new Set(['expired', 'cancelled', 'refunded', 'error']);
+
+export type ResendCheck =
+  | { ok: true; root: PartnerOrder; from: PartnerOrder; latestId: string | null; latest: PartnerOrder | null; capAtomic: bigint }
+  | { ok: false; status: number; reason: string; error: string; resentOrderId?: string };
+
+/** Can this wallet send this refunded order to the bank again? Reads the partner's records only. */
+export async function checkResend(rootId: string, wallet: string, env: Env): Promise<ResendCheck> {
+  const root = await fetchPartnerOrder(rootId, env);
+  if (!root) return { ok: false, status: 404, reason: 'not_found', error: 'We could not find that cash out.' };
+  if (String(root.source?.refundAddress ?? '').toLowerCase() !== wallet) {
+    return { ok: false, status: 403, reason: 'wrong_wallet', error: 'That cash out belongs to a different wallet.' };
+  }
+  if (root.status !== 'refunded') return { ok: false, status: 409, reason: 'not_refunded', error: 'This cash out was not refunded, so there is nothing to send again.' };
+  const latestId = await env.ORDER_STORE.get(`resend:${rootId}`);
+  let latest: PartnerOrder | null = null;
+  let from = root;
+  if (latestId) {
+    latest = await fetchPartnerOrder(latestId, env);
+    if (!latest?.status) return { ok: false, status: 503, reason: 'unavailable', error: 'Could not check this right now. Please try again.' };
+    if (!RESEND_OPEN.has(latest.status) && !RESEND_OVER.has(latest.status)) {
+      return { ok: false, status: 409, reason: 'already_sent', error: 'This money is already on its way to your bank.', resentOrderId: latestId };
+    }
+    if (latest.status === 'refunded') from = latest;
+  }
+  return { ok: true, root, from, latestId, latest, capAtomic: refundedAtomic(from) };
+}
+
+async function usdtBalanceAtomic(wallet: string, env: Env): Promise<bigint> {
+  const raw = (await rpcCall(env, 'eth_call', [{ to: CELO_USDT, data: `0x70a08231${'0'.repeat(24)}${wallet.slice(2)}` }, 'latest'])) as string;
+  return raw && raw !== '0x' ? BigInt(raw) : 0n;
+}
+
+type PartnerRecipient = { institution?: string; institutionName?: string; accountIdentifier?: string; accountName?: string };
+function maskedBank(r: PartnerRecipient | undefined) {
+  const acct = String(r?.accountIdentifier ?? '');
+  return { institution: r?.institution ?? '', institutionName: r?.institutionName ?? r?.institution ?? '', last4: acct.slice(-4), accountName: r?.accountName ?? '' };
+}
+
+/** GET /orders/:id/resend?wallet=0x... - what the app shows before sending a refund to the bank again. */
+async function handleResendInfo(orderId: string, request: Request, env: Env): Promise<Response> {
+  const limited = await checkRateLimit(request, env, 'read', 'read');
+  if (limited) return limited;
+  const wallet = (new URL(request.url).searchParams.get('wallet') ?? '').toLowerCase();
+  if (!/^[0-9a-f-]{36}$/i.test(orderId) || !/^0x[0-9a-f]{40}$/.test(wallet)) return err('Some details were missing or not right. Please try again.', 400);
+  const check = await checkResend(orderId, wallet, env);
+  if (!check.ok) return json({ canResend: false, reason: check.reason, ...(check.resentOrderId ? { resentOrderId: check.resentOrderId } : {}) });
+  let balance: bigint;
+  try {
+    balance = await usdtBalanceAtomic(wallet, env);
+  } catch {
+    return err('Could not check your wallet right now. Please try again.', 503);
+  }
+  const available = balance < check.capAtomic ? balance : check.capAtomic;
+  const reason = balance < 1_000n ? 'moved' : available < toAtomic6(PAYCREST_MIN_USDT.toFixed(2)) + ONE_TAP_FEE_RESERVE_ATOMIC ? 'too_small' : null;
+  return json({
+    canResend: reason === null,
+    ...(reason ? { reason } : {}),
+    cameBack: fromAtomic6Str(check.capAtomic),
+    available: fromAtomic6Str(available),
+    bank: maskedBank(check.from.destination?.recipient ?? check.root.destination?.recipient),
+    ...(check.latestId ? { resentOrderId: check.latestId } : {}),
+  });
+}
+
+const ResendSchema = z.object({
+  wallet: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
+  /** Leave out to pay the same bank as before */
+  recipient: RecipientSchema.optional(),
+  feePercent: z.number().min(0).max(5).optional(),
+});
+
+/** POST /orders/:id/resend - a new payout order for the dollars that came back. The customer then pays it once. */
+async function handleResend(orderId: string, request: Request, env: Env): Promise<Response> {
+  const limited = await checkRateLimit(request, env, 'orders');
+  if (limited) return limited;
+  if (!/^[0-9a-f-]{36}$/i.test(orderId)) return err('Invalid order ID format', 400);
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return err('Invalid JSON body');
+  }
+  const parsed = ResendSchema.safeParse(body);
+  if (!parsed.success) return invalidRequest(parsed.error.issues, 'orders-resend');
+  const wallet = parsed.data.wallet.toLowerCase();
+  const notVerified = await verifiedGate(env, wallet);
+  if (notVerified) return notVerified;
+
+  let claim: Claim;
+  try {
+    claim = await claimLock(env, `resend:${orderId}`, 30_000);
+  } catch {
+    return err('Could not start this right now. Please try again.', 503);
+  }
+  if (!claim.ok) return err('This is already being set up. Please wait a moment.', 409);
+  try {
+    const check = await checkResend(orderId, wallet, env);
+    if (!check.ok) return json({ error: check.error, reason: check.reason, ...(check.resentOrderId ? { resentOrderId: check.resentOrderId } : {}) }, check.status);
+
+    const old = check.from.destination?.recipient ?? check.root.destination?.recipient;
+    const recipient =
+      parsed.data.recipient ??
+      (old?.institution && old.accountIdentifier && old.accountName
+        ? { institution: old.institution, accountIdentifier: old.accountIdentifier, accountName: old.accountName }
+        : null);
+    if (!recipient) return err('Please choose the bank to send to.', 400);
+
+    let balance: bigint;
+    try {
+      balance = await usdtBalanceAtomic(wallet, env);
+    } catch {
+      return err('Could not check your wallet right now. Please try again.', 503);
+    }
+    if (balance < 1_000n) return json({ error: 'These dollars are no longer in your wallet, so there is nothing to send.', reason: 'moved' }, 409);
+    const available = balance < check.capAtomic ? balance : check.capAtomic;
+
+    const created = await createSizedOneTapOrder(env, {
+      minUsdtAtomic: available,
+      refundAddress: wallet,
+      recipient,
+      reference: generateRef('goodcash-again'),
+      feePercentShown: parsed.data.feePercent,
+    });
+    if ('response' in created) {
+      if (created.reason === 'amount_too_small') {
+        return json({ error: 'This is too small to send to a bank. It stays in your wallet as dollars.', reason: 'too_small' }, 400);
+      }
+      return created.response;
+    }
+    await env.ORDER_STORE.put(`resend:${orderId}`, created.order.id, { expirationTtl: RESEND_TTL });
+    await env.ORDER_STORE.put(`resendof:${created.order.id}`, orderId, { expirationTtl: RESEND_TTL });
+    return json(
+      {
+        ...toClientOrder(created.order),
+        payAmountAtomic: created.payAmountAtomic.toString(),
+        bank: maskedBank(recipient),
+        resendOf: orderId,
+      },
+      201
+    );
+  } finally {
+    await claim.release();
+  }
 }
 
 /** POST /orders/v2 - create the payout order BEFORE a one-tap swap. */
@@ -3221,6 +3424,11 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   if (m === 'POST' && pathname === '/orders/v2') {
     return handleCreateOneTapOrder(request, env);
   }
+
+  // GET/POST /orders/:id/resend - send a refunded cash out to the bank again
+  const resendMatch = pathname.match(/^\/orders\/([^/]+)\/resend$/i);
+  if (resendMatch && m === 'GET') return handleResendInfo(resendMatch[1], request, env);
+  if (resendMatch && m === 'POST') return handleResend(resendMatch[1], request, env);
 
   // POST /orders/:id/swap - link a finished one-tap swap to its order
   const linkMatch = pathname.match(/^\/orders\/([^/]+)\/swap$/i);

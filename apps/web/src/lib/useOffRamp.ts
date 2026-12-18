@@ -670,7 +670,7 @@ export async function fetchWalletHistoryFull(wallet: string): Promise<{
   complete: boolean;
 }> {
   const data = await apiGet<{
-    swaps: Array<{ txHash: string; amountG: string; usdtReceived: string; at: number; orderId?: string; status?: string; naira?: string }>;
+    swaps: Array<{ txHash: string; amountG: string; usdtReceived: string; at: number; orderId?: string; status?: string; naira?: string; resent?: { orderId: string; status?: string } }>;
     onramps?: Array<{ orderId: string; naira: number; asset?: 'g' | 'celo'; at: number; stage?: string; arrived?: boolean; out?: number; usd?: number; txHash?: string; actual?: boolean }>;
     sends?: Array<{ txHash: string; to: string; amountG: string; at: number }>;
     complete?: boolean;
@@ -683,6 +683,7 @@ export async function fetchWalletHistoryFull(wallet: string): Promise<{
     orderId: s.orderId,
     status: s.status,
     naira: s.naira ? Number(s.naira) : undefined,
+    ...(s.resent ? { resent: s.resent } : {}),
   }));
   const onramps = (data.onramps ?? []).map((o) => ({
     orderId: o.orderId,
@@ -708,4 +709,48 @@ export async function recordSendOnServer(wallet: string, txHash: string): Promis
   } catch {
     return false;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Send a refunded cash out to the bank again (board docs/design/usdt-retry.html)
+// ---------------------------------------------------------------------------
+
+/** The bank the money goes to, with only the last four digits of the account. */
+export interface MaskedBank {
+  institution: string;
+  institutionName: string;
+  last4: string;
+  accountName: string;
+}
+
+export type ResendReason = 'moved' | 'too_small' | 'already_sent' | 'not_refunded' | 'wrong_wallet' | 'not_found' | 'unavailable';
+
+export interface ResendInfo {
+  canResend: boolean;
+  reason?: ResendReason;
+  /** Dollars that came back, and how much of it is still in the wallet (6 decimals, as text) */
+  cameBack?: string;
+  available?: string;
+  bank?: MaskedBank;
+  /** The newest order made from this refund, if any */
+  resentOrderId?: string;
+}
+
+export interface ResendOrder extends PaycrestOrderPayload {
+  payAmountAtomic: string;
+  bank: MaskedBank;
+  resendOf: string;
+}
+
+export function fetchResendInfo(orderId: string, wallet: string): Promise<ResendInfo> {
+  return apiGet<ResendInfo>(`/orders/${orderId}/resend?wallet=${encodeURIComponent(wallet)}`);
+}
+
+/** A new payout order for the dollars that came back. Leave `recipient` out to pay the same bank as before. */
+export function createResendOrder(
+  orderId: string,
+  wallet: string,
+  recipient?: { institution: string; accountIdentifier: string; accountName: string }
+): Promise<ResendOrder> {
+  return apiPost<ResendOrder>(`/orders/${orderId}/resend`, { wallet, ...(recipient ? { recipient } : {}), feePercent: GOODCASH_FEE_PERCENT });
 }

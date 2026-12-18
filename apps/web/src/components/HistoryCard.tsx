@@ -37,6 +37,8 @@ export interface SwapHistoryItem {
     paidInNaira: 'completed' | 'processing' | 'pending' | 'failed' | 'unknown';
   };
   bankReference?: string;
+  /** The bank payout was refunded: the dollars came back to the wallet and can be sent again (ResendModal) */
+  payoutRefunded?: boolean;
 }
 
 export type HistoryStatus = 'paid' | 'onItsWay' | 'unknown';

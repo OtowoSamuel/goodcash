@@ -11,6 +11,8 @@ export interface ServerSwap {
   orderId?: string;
   status?: string;
   naira?: number;
+  /** Sent to the bank again after a refund: the newest payout made from it */
+  resent?: { orderId: string; status?: string };
 }
 
 /**
@@ -64,7 +66,9 @@ export function mergeServerHistory(
   for (const sw of server) {
     const key = sw.txHash.toLowerCase();
     const existing = byHash.get(key);
-    const paid = isPaid(sw.status);
+    // A refunded payout that was sent again and paid counts as paid
+    const paid = isPaid(sw.status) || (sw.status === 'refunded' && isPaid(sw.resent?.status));
+    const payoutRefunded = sw.status === 'refunded' && !paid;
 
     if (!existing) {
       // A swap too small to ever pay out, with no order, is not a cash out the customer can act on
@@ -78,6 +82,7 @@ export function mergeServerHistory(
         route: 'GoodCash router',
         ...(sw.orderId ? { orderId: sw.orderId } : {}),
         ...(sw.naira ? { nairaAmount: sw.naira } : {}),
+        ...(payoutRefunded ? { payoutRefunded: true } : {}),
         steps: paid
           ? { swapped: 'completed', sentToPartner: 'completed', paidInNaira: 'completed' }
           : sw.orderId
@@ -96,6 +101,8 @@ export function mergeServerHistory(
       amountInG: existing.amountInG || sw.amountG,
       orderId: sw.orderId ?? existing.orderId,
       nairaAmount: existing.nairaAmount ?? sw.naira,
+      // No status this time (the service limits live checks): keep what we knew
+      payoutRefunded: sw.status ? payoutRefunded : existing.payoutRefunded,
       steps:
         paid && !alreadyPaid
           ? { swapped: 'completed', sentToPartner: 'completed', paidInNaira: 'completed' }

@@ -1,0 +1,193 @@
+<title>Send it to my bank again</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
+<style>
+/* Board: send a refunded cash out to the bank again. Live layout from HistoryDetailModal.tsx, StatusStrip, the Review cash out modal and styles.css (.gc), phone 360px. Example: order 9cab190a, ₦1,104.79, refunded 15 Dec 2026. */
+:root { --page:#f5f4fd; --ink:#1c1434; --muted:#5c5670; --pu:#7145d2; --pu-text:#5b39a9; --lav:#ebe8fe; --line:#ebe8fe; --line-strong:#d8d1fd; --mint:#d9f9e8; --mint-ink:#0b6b3f; --yel:#fff1bf; --yel-ink:#6b4e00; --red:#ffe1e1; --board:#e9e6fb; --card:#fff; --frame:#1c1434; --font:Manrope, system-ui, sans-serif; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --board:#1b1730; --frame:#000; color-scheme:dark } }
+:root[data-theme="dark"] { --board:#1b1730; --frame:#000; color-scheme:dark }
+* { box-sizing:border-box }
+body { margin:0; background:var(--board); font-family:var(--font); color:var(--ink); padding-left:max(16px, env(safe-area-inset-left,0px)); padding-right:max(16px, env(safe-area-inset-right,0px)); padding-block:28px 48px; }
+.wrap { max-width:1200px; margin:0 auto; display:flex; flex-direction:column; gap:22px; }
+.panel { background:var(--card); border-radius:22px; padding:18px 22px; max-width:880px; line-height:1.5; }
+.panel h1 { margin:0 0 6px; font-size:26px; font-weight:800; letter-spacing:-.02em; }
+.panel p { margin:0 0 8px; color:var(--muted); }
+.panel p:last-child { margin-bottom:0 }
+.panel ul { margin:6px 0 0; padding-left:20px; color:var(--muted) }
+.panel li { margin:4px 0 }
+.panel li b, .panel p b { color:var(--ink) }
+h2 { margin:10px 0 0; font-size:20px; font-weight:800; color:var(--ink) }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) h2 { color:#f3f0ff } }
+:root[data-theme="dark"] h2 { color:#f3f0ff }
+.row { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; }
+.col { display:flex; flex-direction:column; gap:10px; width:330px; max-width:100%; }
+.tag { align-self:flex-start; font-size:12px; font-weight:800; padding:5px 12px; border-radius:999px; background:#fff; color:var(--pu-text); }
+.tag--new { background:var(--pu); color:#fff; }
+.phone { background:var(--frame); border-radius:34px; padding:10px; }
+.screen { background:#8f86ad; border-radius:26px; min-height:560px; display:flex; flex-direction:column; justify-content:flex-end; padding:10px; color:var(--ink); position:relative; }
+.modal { background:#fff; border-radius:24px; display:flex; flex-direction:column; overflow:hidden; }
+.body { padding:18px 18px 14px; display:flex; flex-direction:column; gap:10px; }
+.top { display:flex; justify-content:space-between; align-items:center; }
+.top b { font-size:20px; font-weight:800; }
+.x { width:34px; height:34px; border-radius:50%; background:#f1effd; display:grid; place-items:center; font-size:14px; }
+.bar { display:flex; gap:6px }
+.bar div { flex:1; text-align:center; font-size:11px; font-weight:600; color:var(--muted) }
+.bar i { display:block; height:8px; border-radius:99px; border:1px solid #e1ddfe; background:#fff; margin-bottom:3px }
+.bar .d i { background:var(--mint) }
+.bar .n i { background:var(--pu) }
+.bar .n { font-weight:800; color:var(--ink) }
+.note { background:var(--page); border-radius:14px; padding:12px 14px; font-size:13.5px; line-height:1.45; }
+.note.g { background:var(--mint) }
+.note.y { background:var(--yel) }
+.note b.big { font-size:18px; display:block; margin-bottom:3px }
+.sm { font-size:13.5px; color:var(--muted); line-height:1.45; }
+.spinrow { display:flex; align-items:center; gap:10px }
+.spin { width:28px; height:28px; border-radius:50%; border:4px solid #e1ddfe; border-top-color:transparent; flex:none }
+.foot { border-top:1px solid var(--line); padding:12px 18px 16px; display:flex; flex-direction:column; gap:10px; }
+.btn { height:52px; border-radius:999px; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:16px; padding:0 20px; white-space:nowrap; }
+.pri { background:var(--pu); color:#fff; }
+.sec { background:#fff; color:var(--ink); border:1px solid var(--line-strong); }
+.wallet { position:absolute; inset:auto 10px 10px 10px; background:#fff; border-radius:22px; padding:16px; box-shadow:0 -10px 40px rgba(0,0,0,.25); display:flex; flex-direction:column; gap:10px; font-size:13.5px }
+.wallet .warn { background:var(--red); color:#8a1c1c; border-radius:12px; padding:10px 12px; font-weight:700; line-height:1.4 }
+.wallet .kv { font:12px ui-monospace, Menlo, monospace; color:var(--muted); background:#f6f6f8; border-radius:10px; padding:8px 10px; line-height:1.6 }
+.wallet .two { display:flex; gap:8px }
+.wallet .two span { flex:1; height:44px; border-radius:999px; display:grid; place-items:center; font-weight:700 }
+.cap { font-size:13px; color:var(--muted); line-height:1.45; background:var(--card); border-radius:14px; padding:10px 12px }
+.flow { background:var(--card); border-radius:22px; padding:18px 22px; max-width:880px; display:flex; flex-direction:column; gap:14px }
+.flow h3 { margin:0; font-size:15px; font-weight:800 }
+.chain { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:13.5px }
+.chain span { background:var(--page); border-radius:12px; padding:8px 12px; font-weight:700 }
+.chain span.hot { background:var(--red); color:#8a1c1c }
+.chain span.ok { background:var(--mint); color:var(--mint-ink) }
+.chain em { font-style:normal; color:var(--muted) }
+table { border-collapse:collapse; width:100%; font-size:14px; }
+th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; line-height:1.45 }
+th { font-size:12.5px; color:var(--muted); font-weight:700 }
+td:first-child { font-weight:700; width:180px }
+.tblwrap { overflow-x:auto }
+.strip { background:var(--yel); border-radius:16px; padding:12px 14px; font-size:13.5px; display:flex; justify-content:space-between; align-items:center; gap:10px; margin:0 0 auto }
+.strip b { display:block; font-size:14.5px }
+.strip i { font-style:normal; font-weight:800; font-size:18px }
+.home { background:var(--page); border-radius:24px; padding:14px; display:flex; flex-direction:column; gap:10px; flex:1 }
+.home .bal { background:#fff; border-radius:20px; padding:14px 16px }
+.lab { font-size:12.5px; color:var(--muted); font-weight:600 }
+.big { font-size:26px; font-weight:800; letter-spacing:-.02em }
+.cardx { background:#fff; border-radius:16px; padding:10px 14px; font-size:13.5px }
+.cardx.r { background:var(--red) }
+.cardx.g { background:var(--mint) }
+.rowk { display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid var(--line); font-size:13.5px }
+.rowk:last-child { border-bottom:0 }
+.rowk span:first-child { color:var(--muted) }
+.rowk b { text-align:right }
+.link { color:var(--pu-text); font-weight:800; text-decoration:underline; font-size:13.5px }
+.cost { background:var(--page); border-radius:16px; padding:4px 14px }
+.two { display:flex; gap:8px }
+.two .btn { flex:1 }
+.two .btn.w2 { flex:2 }
+</style>
+<div class="wrap">
+  <div class="panel">
+    <h1>Send it to my bank again</h1>
+    <p>When a bank payout fails, the money comes back to the customer's wallet as dollars (USDT). Today the app only says <b>"Refunded"</b> and the customer is stuck holding dollars they never asked for. Two cash outs went this way this week: 9cab190a (₦1,104.79, 15 Dec) and 31cd669c (₦1,041.97, 17 Dec).</p>
+    <p><b>New:</b> one button sends those same dollars to the bank again. No G$ is swapped and the bank details are already filled in.</p>
+    <ul>
+      <li><b>Like other money apps.</b> Wise and Cash App show a failed transfer with a "Try again" or "Repeat transfer" button and the details already filled in. We do the same.</li>
+      <li><b>Same bank by default.</b> One tap to change it, because a wrong account is a common reason for a failed payout.</li>
+      <li><b>One confirm in the wallet.</b> A plain dollar transfer from the customer's own wallet to the payout order. It costs a very small CELO network fee.</li>
+      <li><b>Only real refunds.</b> Our server checks that the order was a GoodCash cash out from this wallet and that it was refunded. Each refund can be sent again once.</li>
+    </ul>
+  </div>
+
+  <h2>1. Where they see it</h2>
+  <div class="row">
+    <div class="col">
+      <span class="tag tag--new">New: Home strip</span>
+      <div class="phone"><div class="screen" style="background:var(--page);justify-content:flex-start">
+        <div class="home">
+          <div class="strip"><div><b>Your cash out came back.</b>Tap to send it to your bank again.</div><i>›</i></div>
+          <div class="bal"><div class="lab">Your balance</div><div class="big">2,140 G$</div><div class="sm">+ $0.77 that came back</div></div>
+          <div class="cardx" style="height:120px"></div>
+          <div class="cardx" style="height:90px"></div>
+        </div>
+      </div></div>
+      <div class="cap">Uses the existing status strip (yellow, like "You have an unfinished cash out"). It shows while the refunded dollars are still in the wallet.</div>
+    </div>
+
+    <div class="col">
+      <span class="tag tag--new">New: History details</span>
+      <div class="phone"><div class="screen">
+        <div class="modal">
+          <div class="body">
+            <div class="top"><b>Cash out details</b><span class="x">✕</span></div>
+            <div class="cardx r"><div class="lab">Refunded</div><div class="big">770 G$ → ₦1,105</div><div class="sm" style="color:var(--ink)">Your bank could not be paid, so the money came back to your wallet as $0.77.</div></div>
+            <div class="cost">
+              <div class="rowk"><span>Date</span><b>15 Dec 2026, 10:14</b></div>
+              <div class="rowk"><span>Came back</span><b>$0.77</b></div>
+              <div class="rowk"><span>Order reference</span><b>9cab190a…7337</b></div>
+            </div>
+          </div>
+          <div class="foot">
+            <span class="btn pri">Send to my bank again</span>
+            <span class="btn sec">Close</span>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap">Same details screen as today. The refund text names what happened, and the main button replaces "Refresh status".</div>
+    </div>
+  </div>
+
+  <h2>2. Check and confirm</h2>
+  <div class="row">
+    <div class="col">
+      <span class="tag tag--new">New: Review</span>
+      <div class="phone"><div class="screen">
+        <div class="modal">
+          <div class="body">
+            <div class="top"><b>Send to your bank again</b><span class="x">✕</span></div>
+            <div class="cardx" style="background:var(--page)"><div class="lab">You receive at today's rate</div><div class="big">₦1,091</div><div class="sm">To GTBank •••• 4821, ADA OKAFOR</div><a class="link">Change bank</a></div>
+            <div class="cost">
+              <div class="rowk"><span>You send</span><b>$0.77</b></div>
+              <div class="rowk"><span>GoodCash fee (1%)</span><b>₦11</b></div>
+              <div class="rowk"><span>Network fee (paid in CELO)</span><b>₦2</b></div>
+              <div class="rowk"><span>You'll receive</span><b>₦1,091</b></div>
+            </div>
+            <div class="note">Nothing moves until you confirm.</div>
+          </div>
+          <div class="foot"><div class="two"><span class="btn sec">Back</span><span class="btn pri w2">Confirm</span></div></div>
+        </div>
+      </div></div>
+      <div class="cap">Same rows as "Review cash out". All the dollars that came back are sent, so there is no amount to type.</div>
+    </div>
+
+    <div class="col">
+      <span class="tag">Same as today</span>
+      <div class="phone"><div class="screen">
+        <div class="modal">
+          <div class="body">
+            <div class="top"><b>Confirm in your wallet</b><span class="x">✕</span></div>
+            <div class="note"><b>Confirm once and your naira is on its way.</b><div class="sm">Your wallet asks you to send $0.77. This page carries on by itself.</div></div>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap">Then the usual Processing and Paid screens, and the History row turns to Paid.</div>
+    </div>
+  </div>
+
+  <h2>3. When it can't go</h2>
+  <div class="flow">
+    <div class="tblwrap"><table>
+      <tr><th>Case</th><th>What they see</th></tr>
+      <tr><td>Under $0.50</td><td>"This is too small to send to a bank. It stays in your wallet as dollars." No button.</td></tr>
+      <tr><td>Dollars moved</td><td>"These dollars are no longer in your wallet, so there is nothing to send." No button.</td></tr>
+      <tr><td>Already sent again</td><td>The details screen links to the new cash out instead of the button.</td></tr>
+      <tr><td>No CELO for the fee</td><td>The same "You need a little CELO for the network fee" message as a normal cash out, with Add CELO.</td></tr>
+      <tr><td>Fails again</td><td>The dollars come back once more and the button shows again.</td></tr>
+    </table></div>
+  </div>
+
+  <div class="flow">
+    <h3>What it changes behind the screens</h3>
+    <div class="chain"><span>Refund lands in wallet</span><em>→</em><span>Server checks: our order, this wallet, refunded, not sent again</span><em>→</em><span>New payout order for the dollars</span><em>→</em><span class="ok">Customer sends the dollars once</span><em>→</em><span class="ok">Bank paid</span></div>
+    <p class="sm" style="margin:0">Payout partner minimum is $0.50 for USDT (Paycrest, 18 Dec). The app already has the code that pays an order straight from dollars, from the old three-step cash out.</p>
+  </div>
+</div>
