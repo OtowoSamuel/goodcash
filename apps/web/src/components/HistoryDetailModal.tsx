@@ -73,7 +73,7 @@ function describeOnramp(
   what: string
 ): { title: string; text: string; tone: 'mint' | 'yellow' | 'red' | 'white' } {
   if (stage === 'refund') {
-    return { title: 'Refunded', text: 'This order was cancelled and your money is being returned to your account.', tone: 'red' };
+    return { title: 'Refunded', text: 'This order could not finish, so your money is being sent back. Message us on Telegram if you need help.', tone: 'red' };
   }
   if (stage === 'expired') {
     return { title: 'Not completed', text: 'The payment window closed before the payment arrived. Nothing was taken from you.', tone: 'red' };

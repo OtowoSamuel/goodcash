@@ -44,6 +44,8 @@ export interface OnrampOrder {
   validUntil: string;
   /** The most dollars (6 decimals) this order's conversion may use: what the order itself delivers. */
   maxUsdc?: string;
+  /** The G$ arrives by itself: the dollars go straight to the swap service, so there is nothing to sign */
+  auto?: boolean;
 }
 
 export type OnrampStage = 'waiting' | 'received' | 'done' | 'expired' | 'refund' | 'review';
@@ -123,7 +125,17 @@ export const reportOnrampArrived = (orderId: string, requestId: string) =>
   api<unknown>(`/onramp/orders/${orderId}/arrived`, { method: 'POST', body: JSON.stringify({ requestId }) });
 
 export const fetchOnrampStatus = (orderId: string) =>
-  api<{ orderId: string; status: string; stage: OnrampStage; arrived?: boolean; txHash?: string; maxUsdc?: string }>(`/onramp/orders/${orderId}`);
+  api<{
+    orderId: string;
+    status: string;
+    stage: OnrampStage;
+    arrived?: boolean;
+    txHash?: string;
+    maxUsdc?: string;
+    /** No-signature order: where the swap service is with it */
+    auto?: boolean;
+    convert?: 'waiting' | 'working' | 'done' | 'refund';
+  }>(`/onramp/orders/${orderId}`);
 
 /** Whole-day check used by the form (the server checks again). */
 export function isAdultDate(birthDate: string, now = new Date()): boolean {

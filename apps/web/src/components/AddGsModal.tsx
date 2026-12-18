@@ -42,7 +42,10 @@ const loadSaved = loadSavedAddGs;
 const save = saveAddGs;
 type Saved = SavedAddGs;
 
-type Step = 'amount' | 'details' | 'confirm' | 'pay' | 'waiting' | 'swap' | 'working' | 'done';
+type Step = 'amount' | 'details' | 'confirm' | 'pay' | 'waiting' | 'swap' | 'working' | 'returned' | 'done';
+
+/** GoodCash's Telegram group, for the rare top-up the swap service sends back */
+const HELP_URL = 'https://t.me/+-WdbjuIWbwMxNGM0';
 
 interface Props {
   wallet: string;
@@ -292,16 +295,31 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Follow the naira payment
+  // A no-signature order (dollars go straight to the swap service): the G$ arrives by itself
+  const auto = order?.auto === true;
+
+  // Follow the naira payment (and, for a no-signature order, the G$ arriving)
   useEffect(() => {
-    if ((step !== 'pay' && step !== 'waiting') || !order) return;
+    const following = step === 'pay' || step === 'waiting' || (step === 'working' && auto);
+    if (!following || !order) return;
     let live = true;
     const tick = async () => {
       try {
         const s = await fetchOnrampStatus(order.orderId);
         if (!live) return;
         setStage(s.stage);
-        if (s.stage === 'done') setStep('swap');
+        if (s.stage === 'done' && auto) {
+          if (s.arrived === true) {
+            save(null);
+            saved.current = null;
+            setStep('done');
+            onArrived(order.orderId);
+          } else if (s.convert === 'refund') {
+            save(null);
+            saved.current = null;
+            setStep('returned');
+          } else if (step !== 'working') setStep('working');
+        } else if (s.stage === 'done') setStep('swap');
         else if ((s.stage === 'received' || s.stage === 'review') && step === 'pay') setStep('waiting');
       } catch (e) {
         // The server no longer knows this order (kept 14 days): never sit on "Waiting for your payment" forever
@@ -322,18 +340,20 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
       live = false;
       stop();
     };
-  }, [step, order]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, order, auto]);
 
   // Closing the tab mid-way leaves the customer's money waiting. Ask before it happens.
   useEffect(() => {
     if (step !== 'waiting' && step !== 'swap' && step !== 'working') return;
+    if (auto) return; // nothing left for the customer to do: closing the tab is fine
     const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = '';
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [step]);
+  }, [step, auto]);
 
   // Countdown on the pay screen
   useEffect(() => {
@@ -887,7 +907,11 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
             <b>We got your {formatNaira(Number(order.amountToTransfer))}.</b>
             <div className="gc-sm" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span className="w-4 h-4 shrink-0 rounded-full border border-[#e1ddfe] border-t-transparent animate-spin" aria-hidden="true" />
-              <span>Your money is being turned into {what}. Keep this page open. In a few minutes it will ask you to tap once to get your {what}.</span>
+              <span>
+                {auto
+                  ? `Your money is being turned into ${what}. It goes to your wallet by itself. Nothing to tap.`
+                  : `Your money is being turned into ${what}. Keep this page open. In a few minutes it will ask you to tap once to get your ${what}.`}
+              </span>
             </div>
           </div>
         ) : stage === 'review' ? (
@@ -906,9 +930,13 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
             {showBank ? 'Hide bank details' : 'Show bank details again'}
           </button>
         )}
-        <div className="gc-note" style={{ background: '#fff1bf' }}>
-          <b>Please keep GoodCash open in this tab.</b> Keep this page open. It moves on by itself when your money arrives.
-        </div>
+        {auto ? (
+          <div className="gc-note">You can close this page. Your {what} still arrives{emailState === 'saved' ? ", and we'll email you" : ''}.</div>
+        ) : (
+          <div className="gc-note" style={{ background: '#fff1bf' }}>
+            <b>Please keep GoodCash open in this tab.</b> Keep this page open. It moves on by itself when your money arrives.
+          </div>
+        )}
         {stage !== 'review' && emailBox}
         {stage === 'waiting' && showBank && (
           <div className="gc-card gc-cost" style={{ padding: '8px 14px' }}>
@@ -936,6 +964,36 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
       </>
     );
     footer = primary(`Get my ${what}`, () => void getG(), true);
+  } else if (step === 'working' && auto) {
+    title = `Getting your ${what}`;
+    body = (
+      <>
+        <div className="gc-note" style={{ background: '#d9f9e8' }} role="status" aria-live="polite">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <span className="w-8 h-8 shrink-0 rounded-full border-4 border-[#e1ddfe] border-t-transparent animate-spin" aria-hidden="true" />
+            <b style={{ fontSize: 18 }}>
+              {order ? `Turning your ${formatNaira(Number(order.amountToTransfer))} into ${what}…` : `Turning your money into ${what}…`}
+            </b>
+          </div>
+          <div className="gc-sm" style={{ marginTop: 6 }}>It goes to your wallet by itself, usually in a few minutes. Nothing to tap.</div>
+        </div>
+        <div className="gc-note">You can close this page. Your {what} still arrives{emailState === 'saved' ? ", and we'll email you" : ''}.</div>
+      </>
+    );
+    footer = <button type="button" onClick={finish} className="gc-btn gc-btn--white gc-hit" style={{ width: '100%' }}>Close</button>;
+  } else if (step === 'returned') {
+    title = 'We sent your money back';
+    body = (
+      <div className="gc-note" style={{ background: '#fff1bf' }}>
+        <b>We couldn&apos;t turn it into {what} this time.</b>
+        <div className="gc-sm">Your money is safe. It went back to your wallet as dollars. Message us and we&apos;ll sort it out.</div>
+      </div>
+    );
+    footer = (
+      <a href={HELP_URL} target="_blank" rel="noreferrer" className="gc-btn gc-hit" style={{ width: '100%', textDecoration: 'none' }}>
+        Message us
+      </a>
+    );
   } else if (step === 'working') {
     title = `Getting your ${what}`;
     body = (

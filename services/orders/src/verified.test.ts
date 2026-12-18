@@ -58,6 +58,7 @@ beforeEach(() => {
     PAYCREST_API_KEY: 'k',
     PAYCREST_API_SECRET: 's',
     PAYCREST_BASE_URL: 'https://api.paycrest.io',
+    ONRAMP_DIRECT: 'off',
     ORDER_STORE: kv as unknown as KVNamespace,
     ALLOWED_ORIGINS: 'https://goodcash.xyz',
     VERIFY_SWAP_ONCHAIN: 'false',

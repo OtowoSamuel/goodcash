@@ -1,0 +1,195 @@
+<title>Add G$ with no signature</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
+<style>
+/* Board: Add G$ without the USDC signature that wallet scanners warn about. Live layout from AddGsModal.tsx, StepBar.tsx and styles.css (.gc), phone 360px. Relay deposit addresses: docs.relay.link/features/deposit-addresses (read 18 Dec 2026). Real example of today's signature: Base tx 0x77a7…c0ef, 16 Dec 2026. */
+:root { --page:#f5f4fd; --ink:#1c1434; --muted:#5c5670; --pu:#7145d2; --pu-text:#5b39a9; --lav:#ebe8fe; --line:#ebe8fe; --line-strong:#d8d1fd; --mint:#d9f9e8; --mint-ink:#0b6b3f; --yel:#fff1bf; --yel-ink:#6b4e00; --red:#ffe1e1; --board:#e9e6fb; --card:#fff; --frame:#1c1434; --font:Manrope, system-ui, sans-serif; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --board:#1b1730; --frame:#000; color-scheme:dark } }
+:root[data-theme="dark"] { --board:#1b1730; --frame:#000; color-scheme:dark }
+* { box-sizing:border-box }
+body { margin:0; background:var(--board); font-family:var(--font); color:var(--ink); padding-left:max(16px, env(safe-area-inset-left,0px)); padding-right:max(16px, env(safe-area-inset-right,0px)); padding-block:28px 48px; }
+.wrap { max-width:1200px; margin:0 auto; display:flex; flex-direction:column; gap:22px; }
+.panel { background:var(--card); border-radius:22px; padding:18px 22px; max-width:880px; line-height:1.5; }
+.panel h1 { margin:0 0 6px; font-size:26px; font-weight:800; letter-spacing:-.02em; }
+.panel p { margin:0 0 8px; color:var(--muted); }
+.panel p:last-child { margin-bottom:0 }
+.panel ul { margin:6px 0 0; padding-left:20px; color:var(--muted) }
+.panel li { margin:4px 0 }
+.panel li b, .panel p b { color:var(--ink) }
+h2 { margin:10px 0 0; font-size:20px; font-weight:800; color:var(--ink) }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) h2 { color:#f3f0ff } }
+:root[data-theme="dark"] h2 { color:#f3f0ff }
+.row { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; }
+.col { display:flex; flex-direction:column; gap:10px; width:330px; max-width:100%; }
+.tag { align-self:flex-start; font-size:12px; font-weight:800; padding:5px 12px; border-radius:999px; background:#fff; color:var(--pu-text); }
+.tag--new { background:var(--pu); color:#fff; }
+.phone { background:var(--frame); border-radius:34px; padding:10px; }
+.screen { background:#8f86ad; border-radius:26px; min-height:560px; display:flex; flex-direction:column; justify-content:flex-end; padding:10px; color:var(--ink); position:relative; }
+.modal { background:#fff; border-radius:24px; display:flex; flex-direction:column; overflow:hidden; }
+.body { padding:18px 18px 14px; display:flex; flex-direction:column; gap:10px; }
+.top { display:flex; justify-content:space-between; align-items:center; }
+.top b { font-size:20px; font-weight:800; }
+.x { width:34px; height:34px; border-radius:50%; background:#f1effd; display:grid; place-items:center; font-size:14px; }
+.bar { display:flex; gap:6px }
+.bar div { flex:1; text-align:center; font-size:11px; font-weight:600; color:var(--muted) }
+.bar i { display:block; height:8px; border-radius:99px; border:1px solid #e1ddfe; background:#fff; margin-bottom:3px }
+.bar .d i { background:var(--mint) }
+.bar .n i { background:var(--pu) }
+.bar .n { font-weight:800; color:var(--ink) }
+.note { background:var(--page); border-radius:14px; padding:12px 14px; font-size:13.5px; line-height:1.45; }
+.note.g { background:var(--mint) }
+.note.y { background:var(--yel) }
+.note b.big { font-size:18px; display:block; margin-bottom:3px }
+.sm { font-size:13.5px; color:var(--muted); line-height:1.45; }
+.spinrow { display:flex; align-items:center; gap:10px }
+.spin { width:28px; height:28px; border-radius:50%; border:4px solid #e1ddfe; border-top-color:transparent; flex:none }
+.foot { border-top:1px solid var(--line); padding:12px 18px 16px; display:flex; flex-direction:column; gap:10px; }
+.btn { height:52px; border-radius:999px; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:16px; padding:0 20px; white-space:nowrap; }
+.pri { background:var(--pu); color:#fff; }
+.sec { background:#fff; color:var(--ink); border:1px solid var(--line-strong); }
+.wallet { position:absolute; inset:auto 10px 10px 10px; background:#fff; border-radius:22px; padding:16px; box-shadow:0 -10px 40px rgba(0,0,0,.25); display:flex; flex-direction:column; gap:10px; font-size:13.5px }
+.wallet .warn { background:var(--red); color:#8a1c1c; border-radius:12px; padding:10px 12px; font-weight:700; line-height:1.4 }
+.wallet .kv { font:12px ui-monospace, Menlo, monospace; color:var(--muted); background:#f6f6f8; border-radius:10px; padding:8px 10px; line-height:1.6 }
+.wallet .two { display:flex; gap:8px }
+.wallet .two span { flex:1; height:44px; border-radius:999px; display:grid; place-items:center; font-weight:700 }
+.cap { font-size:13px; color:var(--muted); line-height:1.45; background:var(--card); border-radius:14px; padding:10px 12px }
+.flow { background:var(--card); border-radius:22px; padding:18px 22px; max-width:880px; display:flex; flex-direction:column; gap:14px }
+.flow h3 { margin:0; font-size:15px; font-weight:800 }
+.chain { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:13.5px }
+.chain span { background:var(--page); border-radius:12px; padding:8px 12px; font-weight:700 }
+.chain span.hot { background:var(--red); color:#8a1c1c }
+.chain span.ok { background:var(--mint); color:var(--mint-ink) }
+.chain em { font-style:normal; color:var(--muted) }
+table { border-collapse:collapse; width:100%; font-size:14px; }
+th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; line-height:1.45 }
+th { font-size:12.5px; color:var(--muted); font-weight:700 }
+td:first-child { font-weight:700; width:180px }
+.tblwrap { overflow-x:auto }
+</style>
+<div class="wrap">
+  <div class="panel">
+    <h1>Add G$ with no signature</h1>
+    <p>Today, after the naira arrives, the customer taps <b>Get my G$</b> and signs a USDC permission in their wallet. MetaMask shows that as <b>High-risk request</b>, and Blockaid keeps goodcash.xyz flagged because of it (reply of 17 Dec).</p>
+    <p><b>New:</b> the dollars go straight from our payout partner to a one-time Relay deposit address. Relay turns them into G$ and sends the G$ to the customer's wallet. Nobody signs anything, so there is nothing for a wallet to warn about.</p>
+    <ul>
+      <li><b>One step less.</b> No "Get my G$" tap and no wallet pop-up.</li>
+      <li><b>They can close the page.</b> The G$ arrives by itself and the "arrived" email still goes out.</li>
+      <li><b>Same order screens.</b> Amount, details and paying the bank stay exactly as they are.</li>
+    </ul>
+  </div>
+
+  <div class="flow">
+    <h3>Where the money goes</h3>
+    <div><b style="font-size:13px">Now</b>
+      <div class="chain"><span>Customer's naira</span><em>→</em><span>Payout partner</span><em>→</em><span>USDC in the customer's wallet (Base)</span><em>→</em><span class="hot">Customer signs a permission</span><em>→</em><span>Relay</span><em>→</em><span class="ok">G$ in their wallet</span></div>
+    </div>
+    <div><b style="font-size:13px">New</b>
+      <div class="chain"><span>Customer's naira</span><em>→</em><span>Payout partner</span><em>→</em><span>One-time Relay deposit address</span><em>→</em><span>Relay</span><em>→</em><span class="ok">G$ in their wallet</span></div>
+    </div>
+    <p class="sm" style="margin:0">The deposit address is made for this one order. It can only deliver to this customer's wallet, in the asset they chose (G$ or CELO). Relay's docs list fiat onramps as a main use: "no wallet connection or signing required".</p>
+  </div>
+
+  <h2>1. Payment received</h2>
+  <div class="row">
+    <div class="col">
+      <span class="tag">Now</span>
+      <div class="phone"><div class="screen"><div class="modal">
+        <div class="body">
+          <div class="top"><b>Payment received</b><span class="x">✕</span></div>
+          <div class="bar"><div class="d"><i></i>Amount</div><div class="d"><i></i>Details</div><div class="n"><i></i>Pay</div><div><i></i>Get G$</div></div>
+          <div class="note g"><b>We got your ₦5,000.</b><div class="sm spinrow" style="gap:8px"><span class="spin" style="width:16px;height:16px;border-width:2px"></span><span>Your money is being turned into G$. Keep this page open. In a few minutes it will ask you to tap once to get your G$.</span></div></div>
+          <div class="note y"><b>Please keep GoodCash open in this tab.</b> Keep this page open. It moves on by itself when your money arrives.</div>
+        </div>
+        <div class="foot"><span class="btn sec">Hide this (keep the tab open)</span></div>
+      </div></div></div>
+      <p class="cap">They must stay and wait for a tap.</p>
+    </div>
+    <div class="col">
+      <span class="tag tag--new">New</span>
+      <div class="phone"><div class="screen"><div class="modal">
+        <div class="body">
+          <div class="top"><b>Payment received</b><span class="x">✕</span></div>
+          <div class="bar"><div class="d"><i></i>Amount</div><div class="d"><i></i>Details</div><div class="d"><i></i>Pay</div><div class="n"><i></i>Get G$</div></div>
+          <div class="note g"><div class="spinrow"><span class="spin"></span><b style="font-size:18px">Turning your ₦5,000 into G$…</b></div><div class="sm" style="margin-top:6px">It goes to your wallet by itself, usually in a few minutes. Nothing to tap.</div></div>
+          <div class="note">You can close this page. We'll email you when your G$ arrives.</div>
+        </div>
+        <div class="foot"><span class="btn sec">Close</span></div>
+      </div></div></div>
+      <p class="cap">Straight to "Get G$". No waiting for a tap, safe to leave.</p>
+    </div>
+  </div>
+
+  <h2>2. Getting the G$</h2>
+  <div class="row">
+    <div class="col">
+      <span class="tag">Now</span>
+      <div class="phone"><div class="screen"><div class="modal" style="filter:brightness(.6)">
+        <div class="body">
+          <div class="top"><b>Get your G$ now</b><span class="x">✕</span></div>
+          <div class="note g"><b class="big">Your ₦5,000 has arrived!</b><div class="sm">It is waiting for you. <b>Tap "Get my G$" below to receive your G$ in your wallet.</b></div></div>
+          <div class="note">Approve once in your wallet (free). Keep this page open until it's done.</div>
+        </div>
+        <div class="foot"><span class="btn pri">Get my G$</span></div>
+      </div>
+      <div class="wallet">
+        <b>Signature request</b>
+        <div class="warn">High-risk request. Funds may not be recoverable.</div>
+        <div class="kv">ReceiveWithAuthorization<br>to: 0xccc8…15be<br>value: 3272658</div>
+        <div class="two"><span style="background:#f1effd">Cancel</span><span style="background:#1c1434;color:#fff">Confirm</span></div>
+      </div></div></div>
+      <p class="cap">The scary prompt. Many people cancel here, and it is why scanners flag the site.</p>
+    </div>
+    <div class="col">
+      <span class="tag tag--new">New</span>
+      <div class="phone"><div class="screen"><div class="modal">
+        <div class="body">
+          <div class="top"><b>All done</b><span class="x">✕</span></div>
+          <div class="bar"><div class="d"><i></i>Amount</div><div class="d"><i></i>Details</div><div class="d"><i></i>Pay</div><div class="d"><i></i>Get G$</div></div>
+          <div class="note g"><b style="font-size:20px">Your G$ has arrived.</b><div class="sm">It is in your wallet now. You can cash out any time. We've also sent you an email.</div></div>
+        </div>
+        <div class="foot"><span class="btn pri">Done</span></div>
+      </div></div></div>
+      <p class="cap">This screen is gone: no button, no wallet pop-up. They go straight to today's "All done".</p>
+    </div>
+  </div>
+
+  <h2>3. If Relay can't deliver (rare)</h2>
+  <div class="row">
+    <div class="col">
+      <span class="tag tag--new">New</span>
+      <div class="phone"><div class="screen"><div class="modal">
+        <div class="body">
+          <div class="top"><b>We sent your money back</b><span class="x">✕</span></div>
+          <div class="note y"><b>We couldn't turn it into G$ this time.</b><div class="sm">Your money is safe. It went back to your wallet as dollars. Message us and we'll sort it out.</div></div>
+        </div>
+        <div class="foot"><span class="btn pri">Message us</span></div>
+      </div></div></div>
+      <p class="cap">Relay refunds to the customer's own wallet on Base (the same place the dollars land today). Support helps from there.</p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h1 style="font-size:20px">What changes behind the screens</h1>
+    <div class="tblwrap"><table>
+      <tr><th>Part</th><th>Now</th><th>New</th></tr>
+      <tr><td>Order (server)</td><td>Payout partner sends USDC to the customer's wallet on Base.</td><td>Server first asks Relay for a one-time deposit address (to the customer's wallet, G$ or CELO), then tells the payout partner to send the USDC there.</td></tr>
+      <tr><td>Price check</td><td>Checked before the order and again before the signature.</td><td>Checked before the order. Relay fills at the price when the USDC lands, a few minutes later.</td></tr>
+      <tr><td>Refunds</td><td>USDC sits in the customer's wallet until they sign.</td><td>Relay sends it back to the customer's wallet on Base.</td></tr>
+      <tr><td>App</td><td>"Get my G$" screen and wallet signature.</td><td>Removed. Status follows the Relay request, like today's "Getting your G$".</td></tr>
+      <tr><td>Emails</td><td>"Ready, come back and tap" and "Arrived".</td><td>"Arrived" only.</td></tr>
+      <tr><td>Partners' widget</td><td>Same signature.</td><td>Same change, so partners' sites stop warning too.</td></tr>
+      <tr><td>Orders already open</td><td>Keep today's flow until they finish.</td><td>New orders only.</td></tr>
+    </table></div>
+  </div>
+
+  <div class="panel">
+    <h1 style="font-size:20px">Check before building</h1>
+    <ul>
+      <li><b>Relay deposit quotes need our API key.</b> Their public quote refused one without it. Test with our key on small amounts, about $0.70 and $3.</li>
+      <li><b>Small amounts.</b> Relay refunds a deposit too small to cover its fees. Confirm the smallest amount that fills, and set our minimum above it.</li>
+      <li><b>Payout partner.</b> Confirm they will send to an address that isn't the customer's own wallet. The KYC is about the person paying, so it should be fine.</li>
+      <li><b>Price drift.</b> Relay fills at the price when the USDC lands. Today's price watch still blocks orders when Relay's price looks broken.</li>
+    </ul>
+    <p style="margin-top:8px">After launch, send Blockaid a new top-up transaction that has no signature in it.</p>
+  </div>
+</div>

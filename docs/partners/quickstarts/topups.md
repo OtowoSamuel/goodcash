@@ -41,7 +41,17 @@ import { GoodCashProvider, TopUpButton } from '@goodcash/react';
 </GoodCashProvider>
 ```
 
-By default the customer connects their own wallet, pays by bank transfer, and approves **once** in their wallet.
+The customer connects their own wallet and pays by bank transfer. **That's all: there is nothing to approve or sign.**
+The dollars go straight from the payout partner to a one-time Relay deposit address that can only deliver to that
+customer's wallet, and the G$ or CELO arrives by itself, usually a few minutes after the naira. The customer can close
+the page; `topup.delivered` still fires (webhook and, while the page is open, `onEvent`).
+
+If Relay cannot deliver (rare), it sends the dollars back to the customer's own wallet on Base and the top-up becomes
+`failed`. GoodCash support helps from there.
+
+> **Changed 18 Dec 2026.** Top-ups used to end with one USDC signature on Base ("Get my G$"). Wallets showed that as a
+> high-risk request, so it is gone for every new order. The signing part of `signer` and `signTypedData` below is now
+> only used to finish orders made before the change.
 
 ## Your app already has the customer's wallet (email sign-in, Magic, Privy, Thirdweb...)
 

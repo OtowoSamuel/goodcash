@@ -50,6 +50,13 @@ export function useAddGsWatcher({ wallet, popupOpen, onReady, onArrived, interva
         if (server.arrived === true) {
           saveAddGs(null);
           setPhase(null);
+          // A no-signature order finishes by itself, often while the pop-up is closed: refresh the balance
+          if (server.auto) cb.current.onArrived();
+          return;
+        }
+        // No-signature order: nothing to tap, the G$ is on its way (or the swap service sent the dollars back)
+        if (server.auto && server.stage === 'done') {
+          setPhase(server.convert === 'refund' ? 'problem' : 'working');
           return;
         }
         if (s.swapRequestId) {

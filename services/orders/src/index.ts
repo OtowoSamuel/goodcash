@@ -12,6 +12,7 @@
 import { recordSend, listSends, type SentDeps } from './sentHistory';
 import { giveSendFee, sendFeeStatus, type SendFeeEnv } from './sendFee';
 import { priceLooksWrong, readRelayWatch, watchRelay } from './relayWatch';
+import { getDepositAddress, readDepositState, type DepositState } from './depositAddress';
 import { onrampMaxNaira, readOnrampWatch, watchOnrampPrice } from './onrampWatch';
 import { activeCampaigns, recordCampaignTap } from './campaigns';
 import { explorerUrl } from './explorer';
@@ -56,6 +57,8 @@ export interface Env {
   ROUTER_V2_DEPLOY_BLOCK?: string; // Block the one-tap router was deployed in (where history scanning starts)
   SENDER_FEE?: string;            // Optional GoodCash fee in USDT (needs SENDER_FEE_ADDRESS)
   RELAY_API_KEY?: string;         // Optional key for the swap service (a secret; raises its limits)
+  /** "off" goes back to dollars landing in the customer's wallet and a signature (depositAddress.ts). On otherwise. */
+  ONRAMP_DIRECT?: string;
   SENDER_FEE_ADDRESS?: string;    // Wallet that receives SENDER_FEE or SENDER_FEE_PERCENT
   SENDER_FEE_PERCENT?: string;    // GoodCash fee as a percent of each cash out (for example "1"). Needs SENDER_FEE_ADDRESS
   RESEND_API_KEY?: string;        // Optional: emails support tickets to SUPPORT_INBOX (secret)
@@ -2206,6 +2209,22 @@ async function handleCreateOnrampOrder(request: Request, env: Env): Promise<Resp
       : err('Adding G$ is not available right now. Please try again later.', 503);
   }
   const maxUsdc = onrampMaxUsdc(input.naira, orderRate);
+  const asset = parseAsset(input.asset);
+
+  // No signature (depositAddress.ts): the dollars go to a one-time Relay address that can only deliver to this wallet
+  let deposit: { address: string; requestId: string } | null = null;
+  if (env.ONRAMP_DIRECT !== 'off') {
+    try {
+      const d = await getDepositAddress(env, { wallet: input.wallet, asset, amountUsdc: maxUsdc });
+      const watched = (await readRelayWatch(env.ORDER_STORE).catch(() => null))?.[asset] ?? null;
+      const perUsd = Number(d.amountOut) / 1e18 / (Number(maxUsdc) / 1e6);
+      if (watched && priceLooksWrong(perUsd, watched.refPerUsd)) throw new Error(`price looks wrong: ${Math.round(perUsd)} per dollar`);
+      deposit = { address: d.address, requestId: d.requestId };
+    } catch (e) {
+      console.error('[onramp] no deposit address:', (e as Error)?.message);
+      return err('Adding G$ is not available right now. Please try again later. Nothing has been taken.', 503);
+    }
+  }
 
   const reference = generateRef('goodcash-in');
   const paycrestBody = {
@@ -2224,7 +2243,7 @@ async function handleCreateOnrampOrder(request: Request, env: Env): Promise<Resp
         },
       },
     },
-    destination: { type: 'crypto', currency: 'USDC', recipient: { address: input.wallet, network: 'base' } },
+    destination: { type: 'crypto', currency: 'USDC', recipient: { address: deposit?.address ?? input.wallet, network: 'base' } },
     reference,
   };
 
@@ -2254,7 +2273,6 @@ async function handleCreateOnrampOrder(request: Request, env: Env): Promise<Resp
     console.error('[onramp] unexpected partner response shape');
     return err('We could not start this order. Please try again.', 502);
   }
-  const asset = parseAsset(input.asset);
   const createdAt = Date.now();
   await env.ORDER_STORE.put(
     `onramp:${order.id}`,
@@ -2264,10 +2282,13 @@ async function handleCreateOnrampOrder(request: Request, env: Env): Promise<Resp
       asset,
       createdAt,
       usdc: maxUsdc.toString(),
+      ...(deposit ? { deposit: deposit.address, depositRequest: deposit.requestId } : {}),
       ...(inviterFrom(input.ref) ? { ref: inviterFrom(input.ref) } : {}),
     }),
     { expirationTtl: 14 * 24 * 3600 }
   );
+  // The scheduled job finishes no-signature orders (History, "arrived" email) even when the app is closed
+  if (deposit) await env.ORDER_STORE.put(`onrampdirect:${order.id}`, '1', { expirationTtl: 4 * 24 * 3600 }).catch(() => undefined);
   // History is a convenience. The order already exists at the partner, so a storage hiccup here must never turn into
   // an error for the customer (they would think nothing was created and might pay twice).
   try {
@@ -2290,6 +2311,8 @@ async function handleCreateOnrampOrder(request: Request, env: Env): Promise<Resp
       amountToTransfer: pa.amountToTransfer,
       validUntil: pa.validUntil,
       maxUsdc: maxUsdc.toString(),
+      // The G$ arrives by itself: the app shows no "Get my G$" step
+      ...(deposit ? { auto: true } : {}),
     },
     201
   );
@@ -2326,6 +2349,8 @@ async function handleRelayQuote(request: Request, env: Env): Promise<Response> {
   const amount = BigInt(parsed.data.amount);
   const cap = await onrampOrderCap(parsed.data.orderId, env).catch(() => null);
   if (!cap) return err('We could not find this order. Please try again.', 404);
+  // A no-signature order's dollars go straight to Relay: there is nothing in the wallet to sign for
+  if (await directOnrampMeta(parsed.data.orderId, env)) return err('Your G$ is on its way by itself. Nothing to sign.', 409);
   if (cap.wallet !== parsed.data.wallet.toLowerCase() || cap.asset !== asset) return err('Some details were missing or not right. Please try again.');
   if (amount > cap.maxUsdc) {
     console.error(`[relay] quote refused: ${amount} is more than the ${cap.maxUsdc} this order delivers`);
@@ -2944,6 +2969,7 @@ async function sendOnrampEmail(kind: 'ready' | 'arrived', orderId: string, to: O
 
 /** Sends "your money is ready" once, the first time the naira order is seen as delivered. */
 async function maybeSendOnrampReady(orderId: string, env: Env): Promise<void> {
+  if ((await directOnrampMeta(orderId, env)) !== null) return; // nothing to tap: only the "arrived" email is sent
   const raw = await env.ORDER_STORE.get(`onrampnotify:${orderId}`);
   if (!raw) return;
   const n = JSON.parse(raw) as OnrampNotify;
@@ -2981,6 +3007,70 @@ async function handleOnrampNotify(orderId: string, request: Request, env: Env): 
   return new Response(null, { status: 204 });
 }
 
+/** Sends "your G$ is in your wallet" once, if the customer left an email. */
+async function sendOnrampArrivedOnce(orderId: string, env: Env): Promise<void> {
+  const raw = await env.ORDER_STORE.get(`onrampnotify:${orderId}`);
+  if (!raw) return;
+  const n = JSON.parse(raw) as OnrampNotify;
+  await env.ORDER_STORE.delete(`onrampnotify:${orderId}`); // forget first: one email only
+  await sendOnrampEmail('arrived', orderId, n, env);
+}
+
+/** A no-signature order's wallet and one-time deposit address (depositAddress.ts); null for any other order. */
+async function directOnrampMeta(orderId: string, env: Env): Promise<{ wallet: string; deposit: string } | null> {
+  try {
+    const m = JSON.parse((await env.ORDER_STORE.get(`onramp:${orderId}`)) ?? 'null') as { wallet?: string; deposit?: string } | null;
+    return m && typeof m.wallet === 'string' && typeof m.deposit === 'string' ? { wallet: m.wallet, deposit: m.deposit } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where Relay is with a no-signature order. When it has delivered, History is marked and the "arrived" email goes
+ * out once; when it sent the dollars back, History says so and the team is told in the logs.
+ */
+async function followDirectOnramp(orderId: string, meta: { wallet: string; deposit: string }, env: Env): Promise<DepositState> {
+  const st = await readDepositState(env, meta.deposit);
+  if (st.state === 'done') {
+    const row = await env.ORDER_STORE.get(onrampHistoryKey(meta.wallet, orderId));
+    const already = row ? (JSON.parse(row) as OnrampHistoryEntry).arrived === true : false;
+    if (!already) {
+      await updateOnrampHistory(env, orderId, { arrived: true, stage: 'done', ...(st.txHash ? { txHash: st.txHash } : {}) });
+      await sendOnrampArrivedOnce(orderId, env);
+    }
+    await env.ORDER_STORE.delete(`onrampdirect:${orderId}`).catch(() => undefined);
+  } else if (st.state === 'refund') {
+    if (await env.ORDER_STORE.get(`onrampdirect:${orderId}`)) {
+      console.error(`[onramp] Relay sent order ${orderId} back to the customer's wallet on Base`);
+      await updateOnrampHistory(env, orderId, { stage: 'refund' });
+      await env.ORDER_STORE.delete(`onrampdirect:${orderId}`).catch(() => undefined);
+    }
+  }
+  return st;
+}
+
+/** Scheduled: finishes no-signature orders whose dollars have reached Relay, so the email goes out with the app closed. */
+async function finishDirectOnramps(env: Env): Promise<{ checked: number; done: number }> {
+  const list = await env.ORDER_STORE.list({ prefix: 'onrampdirect:', limit: 50 });
+  let done = 0;
+  for (const k of list.keys) {
+    const orderId = k.name.slice('onrampdirect:'.length);
+    const meta = await directOnrampMeta(orderId, env);
+    if (!meta) {
+      await env.ORDER_STORE.delete(k.name).catch(() => undefined);
+      continue;
+    }
+    try {
+      const st = await followDirectOnramp(orderId, meta, env);
+      if (st.state === 'done') done += 1;
+    } catch (e) {
+      console.error('[onramp-direct] status failed:', (e as Error)?.message);
+    }
+  }
+  return { checked: list.keys.length, done };
+}
+
 const OnrampArrivedSchema = z.object({ requestId: z.string().regex(/^0x[0-9a-fA-F]{64}$/) });
 
 /** The app says the G$ swap finished; we check with the swap service ourselves before sending anything. */
@@ -3006,11 +3096,7 @@ async function handleOnrampArrived(orderId: string, request: Request, env: Env):
   } catch {
     return err('Could not check this right now.', 503);
   }
-  const raw = await env.ORDER_STORE.get(`onrampnotify:${orderId}`);
-  if (!raw) return new Response(null, { status: 204 });
-  const n = JSON.parse(raw) as OnrampNotify;
-  await env.ORDER_STORE.delete(`onrampnotify:${orderId}`); // forget first: one email only
-  await sendOnrampEmail('arrived', orderId, n, env);
+  await sendOnrampArrivedOnce(orderId, env);
   return new Response(null, { status: 204 });
 }
 
@@ -3045,8 +3131,34 @@ async function handleGetOnrampOrder(orderId: string, env: Env): Promise<Response
       await countTopUpSafely(env.ORDER_STORE, orderId, env.STATS_EXCLUDE_WALLETS);
       await maybeSendOnrampReady(orderId, env);
     }
+    // No-signature order: once the dollars are sent, follow Relay turning them into G$
+    const direct = await directOnrampMeta(orderId, env);
+    let convert: DepositState['state'] | undefined;
+    if (direct) {
+      convert = arrived ? 'done' : 'waiting';
+      if (stage === 'done' && !arrived) {
+        try {
+          const st = await followDirectOnramp(orderId, direct, env);
+          convert = st.state;
+          if (st.state === 'done') {
+            arrived = true;
+            txHash = st.txHash ?? txHash;
+          }
+        } catch {
+          convert = 'working'; // Relay could not be read this time; the next check tries again
+        }
+      }
+    }
     const cap = await onrampOrderCap(orderId, env).catch(() => null);
-    return json({ orderId, status, stage, arrived, ...(txHash ? { txHash } : {}), ...(cap ? { maxUsdc: cap.maxUsdc.toString() } : {}) });
+    return json({
+      orderId,
+      status,
+      stage,
+      arrived,
+      ...(txHash ? { txHash } : {}),
+      ...(cap ? { maxUsdc: cap.maxUsdc.toString() } : {}),
+      ...(direct ? { auto: true, convert } : {}),
+    });
   } catch {
     return err('Could not check this order right now.', 502);
   }
@@ -3464,8 +3576,9 @@ const v1Deps: V1Deps = {
   async onrampOrderStatus(env: Env, orderId: string) {
     const res = await handleGetOnrampOrder(orderId, env);
     if (!res.ok) return null;
-    const b = (await res.json().catch(() => null)) as { stage?: string; arrived?: boolean; txHash?: string } | null;
-    return b?.stage ? { stage: b.stage, arrived: b.arrived === true, ...(b.txHash ? { txHash: b.txHash } : {}) } : null;
+    const b = (await res.json().catch(() => null)) as { stage?: string; arrived?: boolean; txHash?: string; convert?: string } | null;
+    if (!b?.stage) return null;
+    return { stage: b.convert === 'refund' ? 'refund' : b.stage, arrived: b.arrived === true, ...(b.txHash ? { txHash: b.txHash } : {}) };
   },
 };
 
@@ -3493,6 +3606,12 @@ export default {
       if (out.alerted > 0) console.error(`[slow-payout] alerted ${out.alerted} of ${out.checked} open orders`);
     } catch (e) {
       console.error('[slow-payout] check failed:', e);
+    }
+    try {
+      const out = await finishDirectOnramps(env);
+      if (out.done > 0) console.log(`[onramp-direct] finished ${out.done} of ${out.checked}`);
+    } catch (e) {
+      console.error('[onramp-direct] failed:', e);
     }
     try {
       await runPartnerSchedule(env, v1Deps);

@@ -46,7 +46,13 @@ export interface OnrampOrder {
   validUntil: string;
   /** The most dollars (6 decimals) this order's conversion may use: what the order itself delivers. */
   maxUsdc?: string;
+  /** The asset arrives by itself: the dollars go straight to the swap service, so there is nothing to sign */
+  auto?: boolean;
 }
+
+/** True when this order finishes by itself (no "Get my G$" step). */
+export const orderIsAuto = (api: AppApi, orderId: string) =>
+  api.get<{ auto?: boolean }>(`/onramp/orders/${orderId}`).then((r) => r.auto === true);
 
 export async function fetchInstitutions(api: AppApi): Promise<Institution[]> {
   const data = await api.get<{ institutions?: Institution[] }>('/institutions/NGN');

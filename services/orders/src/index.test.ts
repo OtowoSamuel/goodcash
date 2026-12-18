@@ -51,6 +51,7 @@ function makeEnv(kv: MockKV, overrides: Partial<Env> = {}): Env {
     PAYCREST_API_KEY: 'test-api-key',
     PAYCREST_API_SECRET: 'test-secret',
     PAYCREST_BASE_URL: 'https://api.paycrest.io',
+    ONRAMP_DIRECT: 'off',
     ORDER_STORE: kv as unknown as KVNamespace,
     ALLOWED_ORIGINS: 'https://goodcash.app',
     VERIFY_SWAP_ONCHAIN: 'false',

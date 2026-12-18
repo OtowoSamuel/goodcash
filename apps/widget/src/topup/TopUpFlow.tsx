@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GOODCASH_CSS, themeVars, type GoodCashTheme } from '@goodcash/react';
 import { TEST_WALLET, type GoodCash, type TopUp, type TopUpAsset, type TopUpQuote } from '@goodcash/sdk';
-import { createOrder, fetchInstitutions, fetchOrderLimit, findStuckOrder, formatNaira, ONRAMP_MIN_NAIRA, isAdultDate, makeAppApi, relayStatus, reportArrived, verifyAccountName, type Institution, type OnrampOrder } from './api';
+import { createOrder, fetchInstitutions, fetchOrderLimit, findStuckOrder, formatNaira, orderIsAuto, ONRAMP_MIN_NAIRA, isAdultDate, makeAppApi, relayStatus, reportArrived, verifyAccountName, type Institution, type OnrampOrder } from './api';
 import { MIN_DOLLARS_ATOMIC, convertibleDollars, signAndStart, walletStepMessage, type Eip1193 } from './chain';
 
 export type TopUpEventType = 'topup.created' | 'topup.paid_in' | 'topup.delivered' | 'topup.failed';
@@ -71,6 +71,11 @@ export function TopUpFlow({ client, theme, wallet, provider, apiBase, defaultNai
   const stageRef = useRef<Stage>('amount');
   stageRef.current = stage;
   const resumeChecked = useRef('');
+  /** Read inside the top-up watcher, which keeps the first render's values */
+  const autoRef = useRef(false);
+  autoRef.current = order?.auto === true;
+  /** The naira arrived: a failure after this is the swap service sending the dollars back to the wallet */
+  const paidRef = useRef(false);
 
   const amount = Math.floor(Number(naira.replace(/,/g, '')) || 0);
   const dark = theme.mode === 'dark' || (theme.mode === 'auto' && typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches);
@@ -90,7 +95,9 @@ export function TopUpFlow({ client, theme, wallet, provider, apiBase, defaultNai
     resumeChecked.current = who;
     let live = true;
     findStuckOrder(api, who)
-      .then((s) => {
+      .then(async (s) => {
+        // A no-signature order has no "Get my G$" step to bring back: it finishes by itself
+        if (s && (await orderIsAuto(api, s.orderId).catch(() => false))) return;
         if (!live || !s || stageRef.current !== 'amount') return;
         setAsset(s.asset);
         setNaira(String(s.naira));
@@ -153,8 +160,9 @@ export function TopUpFlow({ client, theme, wallet, provider, apiBase, defaultNai
         (t) => {
           setTopUp(t);
           if (t.status === 'paid_in') {
+            paidRef.current = true;
             emit('topup.paid_in', t);
-            setStage((s) => (s === 'pay' ? (test ? 'working' : 'collect') : s));
+            setStage((s) => (s === 'pay' ? (test || autoRef.current ? 'working' : 'collect') : s));
           }
           if (t.status === 'delivered') {
             emit('topup.paid_in', t);
@@ -460,7 +468,11 @@ export function TopUpFlow({ client, theme, wallet, provider, apiBase, defaultNai
             <span className="gcw-spin" aria-hidden />
             <b>{order ? `Turning your ${formatNaira(Number(order.amountToTransfer))} into ${what}…` : `Turning your money into ${what}…`}</b>
           </div>
-          <p className="gcw-sub">Almost there. It takes about a minute. Please keep this page open.</p>
+          <p className="gcw-sub">
+            {order?.auto
+              ? `It goes to your wallet by itself, usually in a few minutes. Nothing to tap. You can close this page.`
+              : 'Almost there. It takes about a minute. Please keep this page open.'}
+          </p>
         </div>
       )}
 
@@ -480,7 +492,14 @@ export function TopUpFlow({ client, theme, wallet, provider, apiBase, defaultNai
         <>
           <div className="gcw-card" role="alert">
             <b>{topUp?.status === 'expired' ? 'The payment window closed.' : 'This top-up did not finish.'}</b>
-            <p className="gcw-sub">If you sent a bank transfer, it is refunded to your bank account. Nothing was added to your wallet.</p>
+            {order?.auto && paidRef.current && topUp?.status === 'failed' ? (
+              <p className="gcw-sub">
+                Your money is safe. It went back to your wallet as dollars. Message GoodCash on{' '}
+                <a href="https://t.me/+-WdbjuIWbwMxNGM0" target="_blank" rel="noreferrer">Telegram</a> and we&apos;ll sort it out.
+              </p>
+            ) : (
+              <p className="gcw-sub">If you sent a bank transfer, it is refunded to your bank account. Nothing was added to your wallet.</p>
+            )}
           </div>
           <button type="button" className="gcw-btn" onClick={onClose}>
             Close
