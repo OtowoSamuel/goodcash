@@ -84,7 +84,7 @@ beforeEach(() => {
       const u = String(url);
       if (u.includes('/api?module=logs')) return Response.json({ message: 'No logs found', result: [] });
       if (u.includes('/v2/rates/')) return Response.json({ data: { buy: { rate: '1400' } } });
-      if (u === 'https://api.relay.link/quote/v2') {
+      if (u === 'https://api.relay.link/quote/v3') {
         const b = JSON.parse(String(init?.body)) as { useDepositAddress?: boolean; amount: string };
         if (!b.useDepositAddress) throw new Error('only deposit-address quotes are expected');
         if (relayQuoteStatus !== 200) return Response.json({ errorCode: 'UNAUTHORIZED' }, { status: relayQuoteStatus });

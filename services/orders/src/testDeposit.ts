@@ -2,7 +2,7 @@
 export const TEST_DEPOSIT = '0x856533b33e4526ca3df3b4df4205955056d9d3f0';
 
 export function fakeDeposit(url: string, init?: RequestInit, opts: { requests?: unknown[] } = {}): Response | null {
-  if (url === 'https://api.relay.link/quote/v2') {
+  if (url === 'https://api.relay.link/quote/v3') {
     const b = JSON.parse(String(init?.body)) as { useDepositAddress?: boolean; recipient: string; destinationCurrency: string; amount: string };
     if (!b.useDepositAddress) return null;
     return Response.json({

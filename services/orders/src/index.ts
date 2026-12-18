@@ -2250,8 +2250,8 @@ async function handleOnrampQuote(request: Request, env: Env): Promise<Response> 
   if (naira > ONRAMP_MAX_NAIRA) return err(`The most you can add at once is ₦${ONRAMP_MAX_NAIRA.toLocaleString('en-US')}.`, 400);
   if (wallet && !/^0x[0-9a-fA-F]{40}$/.test(wallet)) return err('Invalid wallet address', 400);
 
-  const unavailable = () => err('Adding G$ is not available right now. Please try again later.', 503);
   const label = ONRAMP_ASSETS[asset].label;
+  const unavailable = () => err(`Adding ${label} is not available right now. Please try again later.`, 503);
   const paused = () => err(`Adding ${label} with naira is paused right now. Please try again later. Nothing has been taken.`, 503);
 
   // What the two partners can take right now (onrampWatch.ts, relayWatch.ts)
@@ -2402,14 +2402,15 @@ async function handleCreateOnrampOrder(request: Request, env: Env): Promise<Resp
   if (notVerified) return notVerified;
 
   // The most this order's conversion may ever use: what the order is expected to deliver (see /relay/quote)
+  const asset = parseAsset(input.asset);
+  const label = ONRAMP_ASSETS[asset].label;
   const orderRate = await fetchOnrampRate(input.naira, env);
   if (orderRate === null) {
     return (await readOnrampWatch(env.ORDER_STORE))?.health === 'down'
-      ? err('Adding G$ with naira is paused right now. Please try again later. Nothing has been taken.', 503)
-      : err('Adding G$ is not available right now. Please try again later.', 503);
+      ? err(`Adding ${label} with naira is paused right now. Please try again later. Nothing has been taken.`, 503)
+      : err(`Adding ${label} is not available right now. Please try again later.`, 503);
   }
   const maxUsdc = onrampMaxUsdc(input.naira, orderRate);
-  const asset = parseAsset(input.asset);
 
   // No signature (depositAddress.ts): the dollars go to a one-time Relay address that can only deliver to this wallet
   // Never to the wallet itself: that would leave dollars the customer could only move with the old signature
@@ -2422,7 +2423,7 @@ async function handleCreateOnrampOrder(request: Request, env: Env): Promise<Resp
     deposit = { address: d.address, requestId: d.requestId };
   } catch (e) {
     console.error('[onramp] no deposit address:', (e as Error)?.message);
-    return err('Adding G$ is not available right now. Please try again later. Nothing has been taken.', 503);
+    return err(`Adding ${label} is not available right now. Please try again later. Nothing has been taken.`, 503);
   }
 
   const reference = generateRef('goodcash-in');

@@ -99,7 +99,7 @@ export async function getDepositAddress(
   input: { wallet: string; asset: DepositAsset; amountUsdc: bigint },
   fetchFn: typeof fetch = fetch,
 ): Promise<DepositAddress> {
-  const res = await fetchFn('https://api.relay.link/quote/v2', {
+  const res = await fetchFn('https://api.relay.link/quote/v3', {
     method: 'POST',
     headers: headers(env),
     body: JSON.stringify(depositQuoteBody(input.wallet.toLowerCase(), input.asset, input.amountUsdc)),
