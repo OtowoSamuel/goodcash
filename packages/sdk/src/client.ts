@@ -1,10 +1,10 @@
 import { checkCashOutTransaction, CELO_RPC_DEFAULT, encodeBalanceOf, G_DOLLAR, readWord, ROUTER_V2, type Hex } from './core';
 import { GoodCashError, type GoodCashErrorCode } from './errors';
-import type { Bank, CashOut, CreatedCashOut, Limits, Mode, NetworkFeeInfo, Page, PartnerInfo, Quote, Recipient, TopUp, TopUpAsset, TopUpQuote } from './types';
+import type { Bank, CashOut, CreatedCashOut, Limits, Mode, NetworkFeeInfo, Page, PartnerInfo, Quote, Recipient, RotatedKey, TopUp, TopUpAsset, TopUpQuote } from './types';
 import { findPaymentOnChain, sendTransaction, signerAddress, sleep, type Signer } from './wallet';
 
 export const DEFAULT_BASE_URL = 'https://api.goodcash.xyz';
-export const SDK_VERSION = '0.2.2';
+export const SDK_VERSION = '0.2.3';
 const FINAL: CashOut['status'][] = ['paid', 'failed', 'refunded', 'expired'];
 const TOPUP_FINAL: TopUp['status'][] = ['delivered', 'failed', 'expired'];
 /** Used in test mode when no wallet is connected (test cash outs never touch a wallet). */
@@ -134,6 +134,34 @@ export class GoodCash {
 
   partner(): Promise<PartnerInfo> {
     return this.api<PartnerInfo>('GET', '/v1/partner').then((r) => r.data);
+  }
+
+  // ---------------------------------------------------------------------------- your account (secret key, server only)
+  private requireSecretKey(what: string): void {
+    if (!this.key.startsWith('gc_sk_')) {
+      throw new GoodCashError('secret_key_required', { detail: `${what} needs your secret key (gc_sk_...), from your server.` });
+    }
+  }
+
+  /**
+   * Replace the sites your publishable key works on (up to 5 exact https origins, no path). The list is shared by your
+   * test and live keys, so `https://site` and `https://www.site` both need to be in it if you use both. Secret key only.
+   */
+  async updateAllowedOrigins(allowedOrigins: string[]): Promise<{ id: string; allowedOrigins: string[] }> {
+    this.requireSecretKey('updateAllowedOrigins()');
+    if (!Array.isArray(allowedOrigins) || allowedOrigins.length === 0) {
+      throw new GoodCashError('invalid_request', { detail: 'Pass at least one site, like ["https://game.example"].' });
+    }
+    return (await this.api<{ id: string; allowedOrigins: string[] }>('PATCH', '/v1/partner', { allowedOrigins })).data;
+  }
+
+  /**
+   * A new publishable key for this secret key's mode, returned once: store it, then use it in your site or app. The old
+   * publishable key stops working straight away. Your secret key does not change. Secret key only.
+   */
+  async rotatePublishableKey(): Promise<RotatedKey> {
+    this.requireSecretKey('rotatePublishableKey()');
+    return (await this.api<RotatedKey>('POST', '/v1/partner/keys/rotate', { kind: 'pk', mode: this.mode })).data;
   }
   limits(): Promise<Limits> {
     return this.api<Limits>('GET', '/v1/limits').then((r) => r.data);

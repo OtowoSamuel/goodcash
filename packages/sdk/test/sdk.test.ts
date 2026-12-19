@@ -358,3 +358,34 @@ describe('gToWei', () => {
     for (const bad of ['', '0', '0.0', '-1', '1e3', '1.0000001', ' 1', '1 ', 'abc', '1,000']) expect(gToWei(bad)).toBeNull();
   });
 });
+
+describe('your account (secret key only)', () => {
+  const SK_LIVE = 'gc_sk_live_' + 'c'.repeat(32);
+
+  it('updateAllowedOrigins sends PATCH /v1/partner with the list and returns it', async () => {
+    const { f, calls } = api(() => ok({ id: 'p_1', allowedOrigins: ['https://game.example', 'https://www.game.example'] }));
+    const gc = new GoodCash({ secretKey: SK_TEST, fetch: f });
+    const out = await gc.updateAllowedOrigins(['https://game.example', 'https://www.game.example']);
+    expect(out.allowedOrigins).toHaveLength(2);
+    expect(calls[0]).toMatchObject({ method: 'PATCH', url: 'https://api.goodcash.xyz/v1/partner', body: { allowedOrigins: ['https://game.example', 'https://www.game.example'] } });
+    expect(calls[0].headers.get('Authorization')).toBe(`Bearer ${SK_TEST}`);
+  });
+
+  it('rotatePublishableKey asks for the same mode as the secret key and returns the new key once', async () => {
+    const { f, calls } = api(() => ok({ kind: 'pk', mode: 'live', publishableKey: 'gc_pk_live_' + 'z'.repeat(40), replacedOld: true }, 201));
+    const out = await new GoodCash({ secretKey: SK_LIVE, fetch: f }).rotatePublishableKey();
+    expect(out).toMatchObject({ mode: 'live', replacedOld: true });
+    expect(calls[0]).toMatchObject({ method: 'POST', url: 'https://api.goodcash.xyz/v1/partner/keys/rotate', body: { kind: 'pk', mode: 'live' } });
+  });
+
+  it('refuses with a publishable key before any request, and passes server errors through', async () => {
+    const { f, calls } = api(() => ok({}));
+    const gc = new GoodCash({ publishableKey: PK_TEST, fetch: f });
+    await expect(gc.updateAllowedOrigins(['https://game.example'])).rejects.toMatchObject({ code: 'secret_key_required' });
+    await expect(gc.rotatePublishableKey()).rejects.toMatchObject({ code: 'secret_key_required' });
+    expect(calls).toHaveLength(0);
+    await expect(new GoodCash({ secretKey: SK_TEST, fetch: f }).updateAllowedOrigins([])).rejects.toMatchObject({ code: 'invalid_request' });
+    const bad = api(() => new Response(JSON.stringify({ error: { code: 'invalid_request', detail: 'Use just the address' } }), { status: 400 }));
+    await expect(new GoodCash({ secretKey: SK_TEST, fetch: bad.f }).updateAllowedOrigins(['https://game.example/x'])).rejects.toMatchObject({ code: 'invalid_request', status: 400 });
+  });
+});

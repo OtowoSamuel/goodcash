@@ -80,6 +80,17 @@ export interface PartnerInfo {
   logoUrl: string | null;
   accentColor: string | null;
   feePercent: number;
+  /** The sites your publishable key works on (change them with updateAllowedOrigins) */
+  allowedOrigins: string[];
+}
+
+/** A new publishable key from rotatePublishableKey(), shown only this once */
+export interface RotatedKey {
+  kind: 'pk';
+  mode: Mode;
+  publishableKey: string;
+  /** True when an older publishable key existed and has stopped working */
+  replacedOld: boolean;
 }
 
 export interface Page<T> {

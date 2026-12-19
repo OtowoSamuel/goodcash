@@ -2,6 +2,13 @@
 
 All notable changes to `@goodcash/sdk`. This package follows [semantic versioning](https://semver.org).
 
+## 0.2.3
+
+- `updateAllowedOrigins(origins)`: change the sites your publishable key works on yourself (secret key only).
+- `rotatePublishableKey()`: get a new publishable key for your secret key's mode, shown once (secret key only). Your
+  secret key does not change; to replace a secret key, contact GoodCash.
+- `partner()` now includes `allowedOrigins`.
+
 ## 0.2.2
 
 - `balanceG(wallet)`: the G$ a wallet holds right now, read from Celo (null with a test key).

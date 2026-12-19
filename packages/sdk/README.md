@@ -48,6 +48,16 @@ const event = await verifyWebhook(rawBody, req.headers['goodcash-signature'], pr
 if (event.type === 'cashout.paid') { /* credit, notify, ... (ignore event ids you already handled) */ }
 ```
 
+Your account, from your server (secret key only):
+
+```ts
+// The sites your publishable key works on. https://site and https://www.site are different sites: list both if you use both.
+await gc.updateAllowedOrigins(['https://game.example', 'https://www.game.example']);
+
+// A new publishable key for this secret key's mode, shown once. The old one stops working; the secret key does not change.
+const { publishableKey } = await gc.rotatePublishableKey();
+```
+
 Paying out from your own wallet (games, fintechs): pass a viem `WalletClient` with a local account, or your own
 `signer: async (tx) => hash` function, plus `wallet`. Keep that wallet's key in your own key management.
 
