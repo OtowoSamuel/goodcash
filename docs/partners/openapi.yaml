@@ -25,6 +25,48 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Partner' } } } }
         default: { $ref: '#/components/responses/Error' }
+    patch:
+      summary: Replace the sites your publishable key works on (secret key only, from your server)
+      description: The list is shared by your test and live keys. Up to 5 exact https origins, no path. http://localhost is allowed only before you have live keys.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [allowedOrigins]
+              properties:
+                allowedOrigins: { type: array, minItems: 1, maxItems: 5, items: { type: string, example: 'https://www.game.example' } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { id: { type: string }, allowedOrigins: { type: array, items: { type: string } } } } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/partner/keys/rotate:
+    post:
+      summary: Get a new publishable key (secret key only, from your server). Shown once; the old publishable key stops working.
+      description: Replaces the publishable key of the same mode as the secret key you call with. Your secret key is not changed. To replace a secret key, contact GoodCash.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              properties:
+                kind: { const: pk }
+                mode: { type: string, enum: [test, live], description: Optional. Must match your secret key's mode. }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  kind: { const: pk }
+                  mode: { type: string, enum: [test, live] }
+                  publishableKey: { type: string, example: gc_pk_live_... }
+                  replacedOld: { type: boolean }
+        default: { $ref: '#/components/responses/Error' }
   /v1/limits:
     get:
       summary: Minimum and maximum G$ per cash out, and the total fee percent

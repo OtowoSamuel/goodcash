@@ -29,7 +29,7 @@ with the same fields plus `status` and `requestId`.
 | `rate_limited` | 429 | Too many requests | Back off |
 | `unauthorized` | 401 | Missing/unknown key | Check the key |
 | `partner_disabled` | 403 | Your account is switched off | Contact GoodCash |
-| `forbidden_origin` | 403 | Publishable key used from a site/app not on your list | Ask GoodCash to add it |
+| `forbidden_origin` | 403 | Publishable key used from a site/app not on your list | Add it yourself with `PATCH /v1/partner` (secret key). Include both `https://site` and `https://www.site` if you use both |
 | `secret_key_in_browser` | 403 | Secret key sent from a browser | Use the publishable key there |
 | `secret_key_required` | 403 | Endpoint needs the secret key | Call it from your server |
 | `test_mode_only` | 400 | Simulation with a live key | Use a test key |

@@ -3,7 +3,7 @@
 Got your keys from the [self-serve page](https://pay.goodcash.xyz/docs/get-test-keys/)? Finish the list below, then ask for live access with your **test secret key** from your server: `POST https://api.goodcash.xyz/v1/live-access`. A person at GoodCash reviews it. When approved, GoodCash emails the address you signed up with a one-time link (valid 24 hours) that shows your live keys once. Nobody sends you keys in a chat.
 
 - [ ] Agreement with GoodCash signed (fees, acceptable use, user checks for server-wallet payouts).
-- [ ] Every site that loads the widget or uses the publishable key is on your allowed list (exact origins).
+- [ ] Every site that loads the widget or uses the publishable key is on your allowed list (exact origins; `https://site` and `https://www.site` are different sites). You can change the list yourself with `PATCH /v1/partner`, and get a new publishable key with `POST /v1/partner/keys/rotate`.
       Native apps: your app id is registered and sent as `X-GoodCash-App` (SDK option `appId`).
 - [ ] The secret key is only on your server (environment variable / secret manager), never in an app or repo.
 - [ ] Fees: you show every line from the quote, and pass the same quote to `cashOut()` (`feePercentShown`).

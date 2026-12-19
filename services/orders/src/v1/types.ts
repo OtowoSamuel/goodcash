@@ -33,6 +33,8 @@ export interface Partner {
   liveApprovedAt?: number;
   /** GoodCash has switched naira-in (top-ups) on for this partner in LIVE mode (test mode needs no switch) */
   topupEnabled?: boolean;
+  /** When the partner last changed allowedOrigins themselves (PATCH /v1/partner) */
+  originsChangedAt?: number;
 }
 
 export type TopUpAsset = 'g' | 'celo';

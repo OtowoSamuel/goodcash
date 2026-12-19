@@ -58,7 +58,7 @@ export async function authenticate(request: Request, env: Env): Promise<AuthCont
 
   if (origin) {
     if (partner.allowedOrigins.includes(origin) || widgetOrigins(env).includes(origin)) return { partner, kind, mode, corsOrigin: origin };
-    throw new V1Error('forbidden_origin', `The site ${origin} is not on this key's allowed list. Ask GoodCash to add it.`);
+    throw new V1Error('forbidden_origin', `The site ${origin} is not on this key's allowed list. Add it from your server with PATCH /v1/partner (secret key).`);
   }
   const app = request.headers.get('X-GoodCash-App');
   if (app && partner.appIds.includes(app)) return { partner, kind, mode, corsOrigin: null };

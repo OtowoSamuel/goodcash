@@ -10,6 +10,7 @@ import { requireSecret } from './auth';
 import type { CashOutRecord } from './types';
 import { handleSignup, isSignupPath, requestLiveAccess } from './signup';
 import { handleLiveKeys, isLiveKeysPath } from './liveKeys';
+import { rotatePublishableKey, updateAllowedOrigins } from './selfManage';
 import { createTopUp, getTopUp, listTopUps, sweepOpenTopUps, topUpQuote } from './topups';
 import { requestId, V1Error, v1ErrorResponse, v1Json, v1Preflight, withV1Headers } from './http';
 import { ethCallVia, feeLines, maxG, minimumG, parseAmountG, priceCashOut } from './pricing';
@@ -98,6 +99,9 @@ async function route(request: Request, env: Env, ctx: AuthContext, deps: V1Deps,
     // allowedOrigins are public web addresses; the widget uses them to decide where it may be shown and talk to
     return v1Json({ id: p.id, name: p.name, mode: ctx.mode, logoUrl: p.logoUrl ?? null, accentColor: p.accentColor ?? null, feePercent: p.feePercent, allowedOrigins: p.allowedOrigins });
   }
+  // The partner manages its own sites and publishable key with its secret key (selfManage.ts)
+  if (m === 'PATCH' && path === '/v1/partner') return updateAllowedOrigins(request, env, ctx);
+  if (m === 'POST' && path === '/v1/partner/keys/rotate') return rotatePublishableKey(request, env, ctx);
 
   // Naira in (top-ups): off unless PARTNER_ONRAMP_ENABLED. The customer's ID details never come through here.
   if (m === 'GET' && path === '/v1/topup/quote') return topUpQuote(env, ctx, deps, url);

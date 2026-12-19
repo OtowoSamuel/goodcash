@@ -526,3 +526,60 @@ describe('live cash out', () => {
     expect(q.fees.map((f) => f.type)).toEqual(['gooddollar_contribution', 'payout_fee']);
   });
 });
+
+describe('partners manage their own sites and publishable key (secret key only)', () => {
+  const NEW_SITE = 'https://www.game.example';
+  const err = async (r: Response) => ((await r.json()) as { error: { code: string; detail?: string } }).error;
+
+  it('PATCH /v1/partner replaces the allowed sites, and the publishable key then works on the new one', async () => {
+    expect((await call(req('GET', '/v1/banks', { key: KEYS.pkTest, origin: NEW_SITE }))).status).toBe(403);
+    const res = await server('PATCH', '/v1/partner', { allowedOrigins: [SITE, NEW_SITE] });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ id: 'p_1', allowedOrigins: [SITE, NEW_SITE] });
+    const stored = JSON.parse((await kv.get('partner:p_1'))!) as Partner & { originsChangedAt?: number };
+    expect(stored).toMatchObject({ name: 'Test Game', feePercent: 0.5, appIds: ['com.example.game'], allowedOrigins: [SITE, NEW_SITE] });
+    expect(stored.originsChangedAt).toBeGreaterThan(0);
+    expect((await call(req('GET', '/v1/banks', { key: KEYS.pkTest, origin: NEW_SITE }))).status).toBe(200);
+  });
+
+  it('refuses a publishable key, other fields, bad addresses, and localhost once live keys exist', async () => {
+    expect((await browser('PATCH', '/v1/partner', { allowedOrigins: [NEW_SITE] })).status).toBe(403);
+    expect((await err(await server('PATCH', '/v1/partner', { allowedOrigins: [SITE], feePercent: 3 }))).code).toBe('invalid_request');
+    expect((await err(await server('PATCH', '/v1/partner', { allowedOrigins: ['https://game.example/path'] }))).code).toBe('invalid_request');
+    expect((await err(await server('PATCH', '/v1/partner', { allowedOrigins: ['http://game.example'] }))).code).toBe('invalid_request');
+    expect((await err(await server('PATCH', '/v1/partner', { allowedOrigins: [] }))).code).toBe('invalid_request');
+    expect((await server('PATCH', '/v1/partner', { allowedOrigins: [SITE, 'http://localhost:3000'] }, KEYS.skLive)).status).toBe(400);
+    await kv.put('partnerkeys:p_1', JSON.stringify({ pk_live: 'x' }));
+    expect((await server('PATCH', '/v1/partner', { allowedOrigins: [SITE, 'http://localhost:3000'] })).status).toBe(400);
+    expect(JSON.parse((await kv.get('partner:p_1'))!).allowedOrigins).toEqual([SITE]);
+  });
+
+  it('a test-only partner may keep localhost for development', async () => {
+    const res = await server('PATCH', '/v1/partner', { allowedOrigins: [SITE, 'http://localhost:3000'] });
+    expect(res.status).toBe(200);
+  });
+
+  it('POST /v1/partner/keys/rotate gives a new publishable key for the same mode, once; the old one stops working', async () => {
+    await kv.put('partnerkeys:p_1', JSON.stringify({ pk_live: await sha256Hex(KEYS.pkLive), sk_live: await sha256Hex(KEYS.skLive) }));
+    const res = await server('POST', '/v1/partner/keys/rotate', { kind: 'pk' }, KEYS.skLive);
+    expect(res.status).toBe(201);
+    const out = (await res.json()) as { publishableKey: string; mode: string; replacedOld: boolean };
+    expect(out.mode).toBe('live');
+    expect(out.replacedOld).toBe(true);
+    expect(out.publishableKey).toMatch(/^gc_pk_live_[A-Za-z0-9]{40}$/);
+    expect((await browser('GET', '/v1/banks', undefined, KEYS.pkLive)).status).toBe(401);
+    fetchMock.mockResolvedValue(Response.json({ data: [] }));
+    expect((await browser('GET', '/v1/partner', undefined, out.publishableKey)).status).toBe(200);
+    // The secret key and the test keys are untouched
+    expect((await server('GET', '/v1/partner', undefined, KEYS.skLive)).status).toBe(200);
+    expect((await browser('GET', '/v1/partner', undefined, KEYS.pkTest)).status).toBe(200);
+    expect(JSON.parse((await kv.get('partnerkeys:p_1'))!).sk_live).toBe(await sha256Hex(KEYS.skLive));
+  });
+
+  it('refuses a publishable key, a secret-key rotation, and the other mode', async () => {
+    expect((await browser('POST', '/v1/partner/keys/rotate', { kind: 'pk' })).status).toBe(403);
+    expect((await err(await server('POST', '/v1/partner/keys/rotate', { kind: 'sk' }))).code).toBe('invalid_request');
+    expect((await err(await server('POST', '/v1/partner/keys/rotate', { kind: 'pk', mode: 'live' }))).code).toBe('invalid_request');
+    expect((await browser('GET', '/v1/partner', undefined, KEYS.pkLive)).status).toBe(200);
+  });
+});
