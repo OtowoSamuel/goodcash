@@ -74,18 +74,38 @@ describe('Phone Home round buttons', () => {
     expect(document.body.textContent).not.toMatch(/about ₦/);
   });
 
-  it('after claiming, the Claim button counts down to the next free G$, and still leads to the card', () => {
-    const nextAt = Date.now() + (5 * 60 + 12) * 60_000;
-    const h = hero({ claimNextAt: nextAt });
-    const button = screen.getByRole('button', { name: /Next free G\$ in 5h 1[12]m/ });
-    expect(button).toHaveTextContent(/In 5h 1[12]m/);
-    fireEvent.click(button);
-    expect(h.onClaimClick).toHaveBeenCalledTimes(1);
+  it('the row is Cash out, Add G$, Send, History, in that order; Claim lives on its own card', () => {
+    const h = hero({ onSendClick: vi.fn() });
+    const row = screen.getByRole('navigation', { name: 'Quick actions' });
+    expect(within(row).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cash out', 'Add G$', 'Send', 'History']);
+    expect(within(row).queryByRole('button', { name: 'Claim' })).not.toBeInTheDocument();
+    expect(h.onClaimClick).not.toHaveBeenCalled();
   });
 
-  it('once the next claim time has passed, the button simply says Claim again', () => {
-    hero({ claimNextAt: Date.now() - 1000 });
-    expect(screen.getByRole('button', { name: 'Claim' })).toBeInTheDocument();
+  it('Send opens Send, and is hidden without a wallet to send from', () => {
+    const onSendClick = vi.fn();
+    hero({ onSendClick });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(onSendClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('no Send button when it is not given', () => {
+    hero();
+    expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Desktop balance buttons (option B)', () => {
+  const desk = (props: Partial<React.ComponentProps<typeof ReadinessCard>> = {}) =>
+    render(<ReadinessCard variant="deskBalance" balanceG={999_999} language="en" ngnPerUsdt={1500} onCashOutClick={vi.fn()} onAddClick={vi.fn()} onSendClick={vi.fn()} {...props} />);
+
+  it('Cash out is the one purple button; Add G$ and Send follow in white', () => {
+    desk();
+    const buttons = Array.from(document.querySelectorAll('.gc-dbal__actions button'));
+    expect(buttons.map((b) => b.textContent)).toEqual(['Cash out', 'Add G$', 'Send']);
+    expect(buttons[0]).toHaveClass('gc-dbal__main--pu');
+    expect(buttons[1]).not.toHaveClass('gc-dbal__main--pu');
+    expect(buttons[2]).not.toHaveClass('gc-dbal__main--pu');
   });
 });
 

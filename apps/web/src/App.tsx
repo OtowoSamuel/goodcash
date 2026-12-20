@@ -643,8 +643,6 @@ export function App({
   const [claimShown, setClaimShown] = useState(false);
   /** Set once the Support GoodCash pop-up is ready; the claim card calls it after a claim */
   const afterClaimRef = useRef<(() => void) | null>(null);
-  /** When the next free G$ opens, once today's is claimed (the phone's Claim button counts down to it) */
-  const [claimNextAt, setClaimNextAt] = useState<number | null>(null);
   /** Get G$ faster: partner campaigns, shown only while the balance is below the cash out minimum */
   const campaigns = useCampaigns(!!walletAddress && !isDemoMode);
   const [fasterOpen, setFasterOpen] = useState(false);
@@ -723,7 +721,6 @@ export function App({
       }}
       onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined}
       onShownChange={setClaimShown}
-      onNextClaimChange={setClaimNextAt}
     />
   ) : null;
   const continueAfterVerify = () => {
@@ -1967,6 +1964,7 @@ export function App({
               dailyClaimG={123.48}
               onCashOutClick={() => setCurrentTab('cashout')}
               onAddClick={ADDG_ENABLED ? () => handleAddClick() : undefined}
+              onSendClick={walletAddress && !isDemoMode ? () => setSendOpen(true) : undefined}
               language={language}
               isStale={balanceIsStale}
               ngnPerUsdt={liveNgnRate}
@@ -2443,8 +2441,8 @@ export function App({
                 dailyClaimG={123.48}
                 onCashOutClick={() => setMobileView('cashout')}
                 onAddClick={ADDG_ENABLED ? () => handleAddClick() : undefined}
+                onSendClick={walletAddress && !isDemoMode ? () => setSendOpen(true) : undefined}
                 onClaimClick={claimCard && claimShown ? goToClaim : undefined}
-                claimNextAt={claimNextAt}
                 onHistoryClick={() => setMobileView('history')}
                 language={language}
                 isStale={balanceIsStale}

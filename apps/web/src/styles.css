@@ -2608,3 +2608,11 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 
 /* Free network fee for a send (board docs/design/send-free-fee.html) */
 .gc .gc-send__free { display: inline-flex; align-items: center; background: #d9f9e8; color: #0b6b3f; font-weight: 800; font-size: 12.5px; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+
+/* ── Desktop balance buttons, option B (board "Send on the home screen", 20 Dec 2026): Cash out is the one purple
+   button, Add G$ and Send are white under it, all the same width ── */
+.gc .gc-dhome .gc-btn.gc-dbal__main.gc-dbal__main--pu { background: var(--gc-pu); color: #fff; }
+.gc .gc-dhome .gc-btn.gc-dbal__main.gc-dbal__main--pu:hover:not(:disabled) { background: var(--gc-pu-press); }
+@media (min-width: 1100px) {
+  .gc .gc-dhome .gc-dbal > .gc-dbal__actions { min-width: 220px; }
+}

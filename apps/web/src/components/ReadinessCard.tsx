@@ -1,5 +1,5 @@
 import { nairaFromUsdt } from '../lib/units';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import type { Language } from '../lib/i18n';
 import { getTranslations } from '../lib/i18n';
 import { getCashoutRate, getMinimumCashOutG } from '../lib/rate';
@@ -7,7 +7,6 @@ import type { SwapHistoryItem } from './HistoryCard';
 import { SandDunes } from './SandDunes';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
-import { timeUntil } from '../lib/claim';
 import { useHiddenBalance } from '../lib/hiddenBalance';
 
 
@@ -43,12 +42,12 @@ interface ReadinessCardProps {
   variant?: 'phone' | 'phoneHero' | 'deskBalance' | 'deskCard';
   /** `phoneHero`: what sits at the top of the sand (wallet and help buttons) */
   topBar?: React.ReactNode;
-  /** `phoneHero`: the Claim round button; it shows only when given */
+  /** Opens Send G$ to another wallet (board "Send on the home screen", 20 Dec 2026). The button shows only when given */
+  onSendClick?: () => void;
+  /** `phoneHero`: where "Claim free G$" in the cash out explanation goes (the free G$ card); left out hides it */
   onClaimClick?: () => void;
   /** `phoneHero`: the History round button; it shows only when given */
   onHistoryClick?: () => void;
-  /** `phoneHero`: when the next free G$ opens (today's is claimed); the Claim button then shows the countdown */
-  claimNextAt?: number | null;
   /** `phoneHero`: shown between the balance and the round buttons (the "You have enough" card) */
   afterBalance?: React.ReactNode;
 }
@@ -81,9 +80,9 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
   onSeeCosts,
   variant = 'phone',
   topBar,
+  onSendClick,
   onClaimClick,
   onHistoryClick,
-  claimNextAt = null,
   afterBalance,
 }) => {
   const t = getTranslations('en');
@@ -108,15 +107,6 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
     celoShort?.celoUsd && ngnPerUsdt ? Math.max(10, Math.ceil((missingCelo * celoShort.celoUsd * ngnPerUsdt) / 10) * 10) : null;
   const [hidden, toggleHidden] = useHiddenBalance();
   const [explainOpen, setExplainOpen] = useState(false);
-  // The Claim button counts down to the next free G$; it ticks every 30 seconds while waiting
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!claimNextAt) return;
-    setNow(Date.now());
-    const iv = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(iv);
-  }, [claimNextAt]);
-  const claimWaiting = !!claimNextAt && claimNextAt > now;
 
   const statusKind = needsCelo ? 'warn' : minimumReached ? 'ok' : 'wait';
   const freeFee = needsCelo && !!onFreeFee;
@@ -188,15 +178,10 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
               <span>Add G$</span>
             </button>
           )}
-          {onClaimClick && (
-            <button
-              type="button"
-              className={`gc-pact gc-hit${claimWaiting ? ' gc-pact--wait' : ''}`}
-              onClick={onClaimClick}
-              aria-label={claimWaiting ? `Next free G$ in ${timeUntil(claimNextAt as number, now)}` : undefined}
-            >
-              <span className="gc-pact__icon"><Icon name="gift" size={24} /></span>
-              <span>{claimWaiting ? `In ${timeUntil(claimNextAt as number, now)}` : 'Claim'}</span>
+          {onSendClick && (
+            <button type="button" className="gc-pact gc-hit" onClick={onSendClick}>
+              <span className="gc-pact__icon"><Icon name="send" size={24} /></span>
+              <span>Send</span>
             </button>
           )}
           {onHistoryClick && (
@@ -297,7 +282,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
         {needsCelo && !freeFee && <div className="gc-help gc-dbal__help">Smallest top-up is ₦1,000. The rest stays in your wallet.</div>}
         <div className="gc-dbal__actions">
           {freeFee ? (
-            <button type="button" onClick={onFreeFee} className="gc-btn gc-hit gc-dbal__main">
+            <button type="button" onClick={onFreeFee} className="gc-btn gc-hit gc-dbal__main gc-dbal__main--pu">
               <Icon name="cashOut" size={20} />
               {t.cashOut}
             </button>
@@ -307,7 +292,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
               Add CELO to cash out
             </button>
           ) : minimumReached ? (
-            <button type="button" onClick={onCashOutClick} className="gc-btn gc-hit gc-dbal__main">
+            <button type="button" onClick={onCashOutClick} className="gc-btn gc-hit gc-dbal__main gc-dbal__main--pu">
               <Icon name="cashOut" size={20} />
               {t.cashOut}
             </button>
@@ -319,7 +304,13 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
           {onAddClick && (
             <button type="button" onClick={onAddClick} className="gc-btn gc-btn--white gc-hit gc-dbal__main">
               <Icon name="plus" size={20} />
-              Buy G$ or CELO with naira
+              Add G$
+            </button>
+          )}
+          {onSendClick && (
+            <button type="button" onClick={onSendClick} className="gc-btn gc-btn--white gc-hit gc-dbal__main">
+              <Icon name="send" size={20} />
+              Send
             </button>
           )}
         </div>
