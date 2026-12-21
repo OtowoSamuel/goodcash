@@ -166,17 +166,26 @@
     while (next < GOALS.length - 1 && (GOALS[next][0] < today || met(GOALS[next]))) next++;
     $('g-due').textContent = 'Next check: ' + goalDay(GOALS[next][0]);
     $('g-due').hidden = false;
+    // The last milestone whose every goal is met (founder, 22 Dec 2026: show it as reached and move on)
+    var reached = -1;
+    GOALS.forEach(function (gl, j) { if (met(gl)) reached = j; });
+    $('g-reached').textContent = reached >= 0 ? goalDay(GOALS[reached][0]) + ' milestone reached \u2713' : '';
+    $('g-reached').hidden = reached < 0;
     keys.forEach(function (k, i) {
       var v = have[i];
-      var goal = GOALS[next][i + 1];
+      // Each box counts toward its own next goal that is not met yet, never one already passed
+      var gi = next;
+      while (gi < GOALS.length - 1 && v != null && v >= GOALS[gi][i + 1]) gi++;
+      var goal = GOALS[gi][i + 1];
+      var all = v != null && v >= GOALS[GOALS.length - 1][i + 1];
       var b = $('g-' + k);
       b.textContent = v == null ? '–' : fmt[i](v);
-      var of = el('small', '', 'of ' + fmt[i](goal)); b.appendChild(of);
+      var of = el('small', '', all ? 'all goals met' : 'of ' + fmt[i](goal) + ' by ' + goalDay(GOALS[gi][0])); b.appendChild(of);
       var pct = v == null ? 0 : Math.min(100, (v / goal) * 100);
       $('gb-' + k).style.width = pct + '%';
       var done = v != null && v >= goal;
       $('gbw-' + k).classList.toggle('done', done);
-      var p = $('gp-' + k); p.textContent = done ? 'Done \u2713' : Math.floor(pct) + '%'; p.classList.toggle('done', done);
+      var p = $('gp-' + k); p.textContent = all ? 'All met \u2713' : done ? 'Done \u2713' : Math.floor(pct) + '%'; p.classList.toggle('done', done);
       $('gs-' + k).textContent = 'Goals: ' + GOALS.map(function (gl) {
         var met1 = v != null && v >= gl[i + 1];
         return fmt[i](gl[i + 1]) + ' by ' + goalDay(gl[0]) + (met1 ? ' \u2713' : '');

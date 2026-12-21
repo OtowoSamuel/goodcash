@@ -52,6 +52,9 @@
 .gbar.done i{background:#2fbf71}
 .g .what{font-size:13px;color:var(--muted);margin-top:8px}
 .g .steps{font-size:12.5px;color:var(--muted);margin-top:2px}
+.dues{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.due.ok{background:var(--mi);color:var(--mi-ink)}
+@media (max-width:640px){.dues{justify-content:flex-start}}
 .due{display:inline-flex;font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;background:var(--lav);color:var(--pu-text)}
 
 /* Weekly chart */
@@ -158,7 +161,7 @@ td.n,th.n{text-align:right}
   <section class="card" id="goals-card">
     <div class="head">
       <div><h2 class="h2">GoodBuilders milestones</h2><p class="def">Counted like the GoodBuilders dashboard. Claims are not included.</p></div>
-      <span class="due" id="g-due" hidden></span>
+      <div class="dues"><span class="due ok" id="g-reached" hidden></span><span class="due" id="g-due" hidden></span></div>
     </div>
     <div class="goals skel" id="goals">
       <div class="g"><div class="top"><span class="name">Users</span><span class="pct" id="gp-users"></span></div><b id="g-users">000</b><div class="gbar" id="gbw-users"><i id="gb-users"></i></div><div class="what">Wallets that cashed out or added naira</div><div class="steps" id="gs-users"></div></div>
