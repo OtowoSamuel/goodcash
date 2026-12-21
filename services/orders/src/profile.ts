@@ -221,7 +221,21 @@ export async function findByWallet(deps: ProfileDeps, wallet: string): Promise<F
 
 export type UpdateResult =
   | { ok: true; profile: PublicProfile }
-  | { ok: false; error: 'bad_request' | 'bad_signature' | 'expired' | 'name_invalid' | 'name_reserved' | 'name_taken' | 'name_wait'; nextNameChangeAt?: number };
+  | { ok: false; error: 'bad_request' | 'bad_signature' | 'expired' | 'name_invalid' | 'name_reserved' | 'name_taken' | 'name_wait'; nextNameChangeAt?: number; suggestions?: string[] };
+
+/** Up to 3 free names close to one that is taken: otto -> otto1, otto2, otto3 (skipping any that are taken too) */
+export async function freeNamesLike(deps: Pick<ProfileDeps, 'kv' | 'random'>, taken: string): Promise<string[]> {
+  const base = taken.replace(/[0-9]+$/, '') || taken;
+  const fit = (suffix: string) => `${base.slice(0, 20 - suffix.length)}${suffix}`;
+  const tries = [...['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(fit), ...Array.from({ length: 4 }, () => fit(String(Math.floor(deps.random() * 90) + 10)))];
+  const out: string[] = [];
+  for (const n of [...new Set(tries)]) {
+    if (out.length === 3) break;
+    if (n === taken || nameProblem(n)) continue;
+    if (!(await deps.kv.get(`uname:${n}`))) out.push(n);
+  }
+  return out;
+}
 
 export async function updateProfile(deps: ProfileDeps, body: unknown): Promise<UpdateResult> {
   const b = (body ?? {}) as { wallet?: unknown; name?: unknown; avatar?: unknown; issuedAt?: unknown; signature?: unknown };
@@ -244,10 +258,10 @@ export async function updateProfile(deps: ProfileDeps, body: unknown): Promise<U
   if (name !== undefined && name !== p.name) {
     if (p.nameChangedAt && deps.now() - p.nameChangedAt < NAME_CHANGE_DAYS * DAY) return { ok: false, error: 'name_wait', nextNameChangeAt: p.nameChangedAt + NAME_CHANGE_DAYS * DAY };
     const holder = await deps.kv.get(`uname:${name}`);
-    if (holder && holder !== owner) return { ok: false, error: 'name_taken' };
+    if (holder && holder !== owner) return { ok: false, error: 'name_taken', suggestions: await freeNamesLike(deps, name) };
     await deps.kv.put(`uname:${name}`, owner);
     // KV has no locks: read back, and give way if someone else wrote the same name at the same moment
-    if ((await deps.kv.get(`uname:${name}`)) !== owner) return { ok: false, error: 'name_taken' };
+    if ((await deps.kv.get(`uname:${name}`)) !== owner) return { ok: false, error: 'name_taken', suggestions: await freeNamesLike(deps, name) };
     await deps.kv.delete(`uname:${p.name}`);
     p.name = name;
     p.nameChangedAt = deps.now();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { privateKeyToAccount } from 'viem/accounts';
 import { recoverMessageAddress, type Hex } from 'viem';
-import { AVATAR_COUNT, avatarFor, buildProfileMessage, ensureProfile, findByName, findByWallet, nameProblem, updateProfile, type ProfileDeps } from './profile';
+import { AVATAR_COUNT, avatarFor, buildProfileMessage, ensureProfile, findByName, findByWallet, freeNamesLike, nameProblem, updateProfile, type ProfileDeps } from './profile';
 
 function memKv() {
   const m = new Map<string, string>();
@@ -97,7 +97,17 @@ describe('profiles: changing them', () => {
     await ensureProfile(deps, bob.address);
     await updateProfile(deps, await signed(alice, { name: 'tunde' }, now()));
     tick(1000);
-    expect(await updateProfile(deps, await signed(bob, { name: 'tunde' }, now()))).toMatchObject({ ok: false, error: 'name_taken' });
+    expect(await updateProfile(deps, await signed(bob, { name: 'tunde' }, now()))).toMatchObject({ ok: false, error: 'name_taken', suggestions: ['tunde1', 'tunde2', 'tunde3'] });
+  });
+
+  it('a taken name comes with free names close to it, skipping taken ones and keeping to 20 letters', async () => {
+    const { deps, store } = setup();
+    store.map.set('uname:otto', '0xa');
+    store.map.set('uname:otto2', '0xb');
+    expect(await freeNamesLike(deps, 'otto')).toEqual(['otto1', 'otto3', 'otto4']);
+    expect(await freeNamesLike(deps, 'otto5')).toEqual(['otto1', 'otto3', 'otto4']);
+    const long = 'abcdefghijklmnopqrst';
+    for (const n of await freeNamesLike(deps, long)) expect(n).toMatch(/^[a-z0-9]{3,20}$/);
   });
 
   it('someone else cannot change your profile, and an old signature cannot undo a newer change', async () => {

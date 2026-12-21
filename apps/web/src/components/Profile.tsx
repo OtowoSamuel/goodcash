@@ -1,14 +1,37 @@
 import React, { useState } from 'react';
 import { Modal } from './Modal';
-import { AVATAR_COUNT, NAME_RULE, ProfileSaveError, avatarUrl, saveErrorText, saveProfile, type Profile } from '../lib/profile';
+import {
+  AVATAR_COUNT,
+  NAME_RULE,
+  ProfileSaveError,
+  avatarUrl,
+  saveErrorText,
+  saveProfile,
+  type Profile
+} from '../lib/profile';
 
 /** A round avatar picture (Notionists by Zoish, CC0; public/avatars) */
-export const Avatar: React.FC<{ index: number; size?: number; className?: string }> = ({ index, size = 30, className }) => (
-  <img src={avatarUrl(index)} width={size} height={size} alt="" className={`gc-avatar${className ? ` ${className}` : ''}`} draggable={false} />
+export const Avatar: React.FC<{ index: number; size?: number; className?: string }> = ({
+  index,
+  size = 30,
+  className
+}) => (
+  <img
+    src={avatarUrl(index)}
+    width={size}
+    height={size}
+    alt=""
+    className={`gc-avatar${className ? ` ${className}` : ''}`}
+    draggable={false}
+  />
 );
 
 /** "This is you": shown once, after a first win or on the second visit (board "Your avatar and @name"). */
-export const ProfileIntro: React.FC<{ profile: Profile; onDone: () => void; onChange: () => void }> = ({ profile, onDone, onChange }) => (
+export const ProfileIntro: React.FC<{
+  profile: Profile;
+  onDone: () => void;
+  onChange: () => void;
+}> = ({ profile, onDone, onChange }) => (
   <Modal
     label="This is you"
     title="This is you"
@@ -28,7 +51,10 @@ export const ProfileIntro: React.FC<{ profile: Profile; onDone: () => void; onCh
     <div className="gc-pintro">
       <Avatar index={profile.avatar} size={96} />
       <div className="gc-pintro__name">@{profile.name}</div>
-      <p className="gc-pintro__text">This is how you show up on GoodCash. Change your avatar any time, and your name once a month.</p>
+      <p className="gc-pintro__text">
+        This is how you show up on GoodCash. Change your avatar any time, and your name once a
+        month.
+      </p>
     </div>
   </Modal>
 );
@@ -45,6 +71,7 @@ export const ProfileModal: React.FC<{
   const [name, setName] = useState(profile.name);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [ideas, setIdeas] = useState<string[]>([]);
   const clean = name.trim().replace(/^@/, '').toLowerCase();
   const nameChanged = clean !== profile.name;
   const nameLocked = profile.nextNameChangeAt !== null && profile.nextNameChangeAt > Date.now();
@@ -56,12 +83,21 @@ export const ProfileModal: React.FC<{
     if (nameChanged && !nameOk) return setError(saveErrorText('name_invalid'));
     setBusy(true);
     setError(null);
+    setIdeas([]);
     try {
-      const saved = await save(wallet, { ...(nameChanged ? { name: clean } : {}), ...(avatar !== profile.avatar ? { avatar } : {}) });
+      const saved = await save(wallet, {
+        ...(nameChanged ? { name: clean } : {}),
+        ...(avatar !== profile.avatar ? { avatar } : {})
+      });
       onSaved(saved);
     } catch (e) {
       const err = e instanceof ProfileSaveError ? e : new ProfileSaveError('error');
-      setError(saveErrorText(err.code, err.nextNameChangeAt));
+      setError(
+        err.code === 'name_taken' && err.suggestions.length === 0
+          ? 'Someone already has that name. Try another.'
+          : saveErrorText(err.code, err.nextNameChangeAt)
+      );
+      setIdeas(err.code === 'name_taken' ? err.suggestions : []);
     } finally {
       setBusy(false);
     }
@@ -74,7 +110,13 @@ export const ProfileModal: React.FC<{
       onClose={onClose}
       z={96}
       footer={
-        <button type="button" className="gc-btn gc-hit" style={{ width: '100%', height: 50 }} onClick={() => void submit()} disabled={busy}>
+        <button
+          type="button"
+          className="gc-btn gc-hit"
+          style={{ width: '100%', height: 50 }}
+          onClick={() => void submit()}
+          disabled={busy}
+        >
           {busy ? 'Check your wallet…' : 'Save'}
         </button>
       }
@@ -95,28 +137,55 @@ export const ProfileModal: React.FC<{
           </button>
         ))}
       </div>
-      <label className="gc-pmodal__label" htmlFor="gc-pname">
-        Your name
-      </label>
-      <div className={`gc-pmodal__field${nameLocked ? ' gc-pmodal__field--locked' : ''}`}>
-        <span aria-hidden="true">@</span>
-        <input
-          id="gc-pname"
-          value={name}
-          onChange={(e) => setName(e.target.value.replace(/\s/g, ''))}
-          maxLength={21}
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          readOnly={nameLocked}
-        />
-      </div>
-      <p className="gc-pmodal__help">{nameLocked ? saveErrorText('name_wait', profile.nextNameChangeAt) : '3 to 20 small letters or numbers. You can change it once a month.'}</p>
-      {error && (
-        <p className="gc-pmodal__err" role="alert">
-          {error}
+      <div className="gc-pmodal__name">
+        <label className="gc-pmodal__label" htmlFor="gc-pname">
+          Your name
+        </label>
+        <div className={`gc-pmodal__field${nameLocked ? ' gc-pmodal__field--locked' : ''}`}>
+          <span aria-hidden="true">@</span>
+          <input
+            id="gc-pname"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value.replace(/\s/g, ''));
+              setIdeas([]);
+            }}
+            maxLength={21}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            readOnly={nameLocked}
+          />
+        </div>
+        <p className="gc-pmodal__help">
+          {nameLocked
+            ? saveErrorText('name_wait', profile.nextNameChangeAt)
+            : '3 to 20 small letters or numbers. You can change it once a month.'}
         </p>
-      )}
+        {error && (
+          <p className="gc-pmodal__err" role="alert">
+            {error}
+          </p>
+        )}
+        {ideas.length > 0 && (
+          <div className="gc-pmodal__ideas" aria-label="Free names">
+            {ideas.map((n) => (
+              <button
+                key={n}
+                type="button"
+                className="gc-pmodal__idea gc-hit"
+                onClick={() => {
+                  setName(n);
+                  setIdeas([]);
+                  setError(null);
+                }}
+              >
+                @{n}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     </Modal>
   );
 };

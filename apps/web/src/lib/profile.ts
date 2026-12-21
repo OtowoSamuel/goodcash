@@ -72,7 +72,7 @@ export function saveErrorText(e: SaveError, nextAt?: number | null): string {
     case 'name_reserved':
       return "That name can't be used. Try another.";
     case 'name_taken':
-      return 'Someone already has that name. Try another.';
+      return 'Someone already has that name. Try another, or tap one of these.';
     case 'name_wait':
       return nextAt ? `You can change your name again on ${new Date(nextAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}.` : 'You can change your name once a month.';
     case 'declined':
@@ -85,10 +85,13 @@ export function saveErrorText(e: SaveError, nextAt?: number | null): string {
 export class ProfileSaveError extends Error {
   code: SaveError;
   nextNameChangeAt: number | null;
-  constructor(code: SaveError, nextNameChangeAt: number | null = null) {
+  /** Free names close to a taken one, to tap instead */
+  suggestions: string[];
+  constructor(code: SaveError, nextNameChangeAt: number | null = null, suggestions: string[] = []) {
     super(code);
     this.code = code;
     this.nextNameChangeAt = nextNameChangeAt;
+    this.suggestions = suggestions;
   }
 }
 
@@ -119,14 +122,15 @@ export async function saveProfile(
   } catch {
     throw new ProfileSaveError('error');
   }
-  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; profile?: Profile; error?: string; nextNameChangeAt?: number };
+  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; profile?: Profile; error?: string; nextNameChangeAt?: number; suggestions?: unknown };
   if (data.ok && data.profile) {
     remember(wallet, data.profile);
     return data.profile;
   }
   const known: SaveError[] = ['name_invalid', 'name_reserved', 'name_taken', 'name_wait'];
   const e = known.includes(data.error as SaveError) ? (data.error as SaveError) : 'error';
-  throw new ProfileSaveError(e, data.nextNameChangeAt ?? null);
+  const suggestions = Array.isArray(data.suggestions) ? data.suggestions.filter((n): n is string => typeof n === 'string' && NAME_RULE.test(n)).slice(0, 3) : [];
+  throw new ProfileSaveError(e, data.nextNameChangeAt ?? null, suggestions);
 }
 
 // ── "This is you": shown once per wallet, after a first win or on the second visit ──

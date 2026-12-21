@@ -50,6 +50,20 @@ describe('Your profile', () => {
     expect(save).toHaveBeenCalledWith('0xabc', { name: 'tunde' });
   });
 
+  it('a taken name offers free names close to it; tapping one fills it in', async () => {
+    const save = vi.fn().mockRejectedValueOnce(new ProfileSaveError('name_taken', null, ['otto1', 'otto3', 'otto4'])).mockResolvedValue({ ...me, name: 'otto3' });
+    const onSaved = vi.fn();
+    render(<ProfileModal wallet="0xabc" profile={me} onClose={vi.fn()} onSaved={onSaved} save={save} />);
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'otto' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(await screen.findByRole('button', { name: '@otto3' }));
+    expect(screen.getByLabelText('Your name')).toHaveValue('otto3');
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith({ ...me, name: 'otto3' }));
+    expect(save).toHaveBeenLastCalledWith('0xabc', { name: 'otto3' });
+  });
+
   it('within a month of a change, the name is locked and says when it opens again', () => {
     const later = Date.UTC(2027, 0, 15, 12);
     render(<ProfileModal wallet="0xabc" profile={{ ...me, nextNameChangeAt: later }} onClose={vi.fn()} onSaved={vi.fn()} save={vi.fn()} />);
