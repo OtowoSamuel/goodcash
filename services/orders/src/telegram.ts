@@ -221,7 +221,7 @@ export function looksLikeQuestion(text: string): boolean {
 
 interface TgUser { id: number; is_bot?: boolean; first_name?: string; username?: string }
 interface TgChat { id: number; type: 'private' | 'group' | 'supergroup' | 'channel'; title?: string }
-interface TgMessage { message_id: number; chat: TgChat; from?: TgUser; text?: string; new_chat_members?: TgUser[] }
+interface TgMessage { message_id: number; chat: TgChat; from?: TgUser; text?: string; new_chat_members?: TgUser[]; is_automatic_forward?: boolean; sender_chat?: { id: number } }
 export interface TgUpdate { update_id: number; message?: TgMessage }
 
 export type Action =
@@ -288,6 +288,8 @@ export async function decide(update: TgUpdate, env: Pick<TelegramEnv, 'TELEGRAM_
 
   const text = (msg.text ?? '').trim();
   if (!text || msg.from?.is_bot) return [];
+  // Our own channel posts, copied into the linked group by Telegram (or anything sent as a channel): never answered
+  if (msg.is_automatic_forward || msg.sender_chat || msg.from?.id === 777000) return [];
 
   // Commands: "/cashout" or "/cashout@GoodCashSupportBot"
   const cmd = /^\/([a-z]+)(@\w+)?\b/i.exec(text)?.[1]?.toLowerCase();

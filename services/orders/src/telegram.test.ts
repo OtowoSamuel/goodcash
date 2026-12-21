@@ -253,6 +253,12 @@ describe('the questions people really ask (22 Dec 2026)', () => {
     expect(own).toEqual([{ kind: 'send', chatId: 555, text: TEXT.unknownPrivate }]);
   });
 
+  it('never answers our own channel posts copied into the group', async () => {
+    const post = 'Someone owes you G$? Send them a link instead of your 0x address.';
+    expect(await decide(group(post, { is_automatic_forward: true, from: { id: 777000, first_name: 'Telegram' }, sender_chat: { id: -1001 } }), { TELEGRAM_OWNER_ID: OWNER }, free)).toEqual([]);
+    expect(await decide(group(post, { sender_chat: { id: -1001 } }), { TELEGRAM_OWNER_ID: OWNER }, free)).toEqual([]);
+  });
+
   it('pasted secret words get a warning and are never passed on', async () => {
     const seed = 'apple river stone cloud happy tiger lemon music paper green window orange';
     expect(looksLikeSeed(seed)).toBe(true);
