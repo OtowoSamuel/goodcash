@@ -2698,9 +2698,12 @@ const ARRIVAL_CHECK_MS = 15 * 60 * 1000;
  * Which of a wallet's naira orders did each delivery fulfil?
  * Orders that already know their transaction are matched exactly. The rest go oldest first, and each delivery is used
  * once: the first unused delivery made after the order began, of the same asset.
+ * An order whose real delivery was already read (`actual`) only ever takes its own transaction: otherwise an older
+ * finished order, whose own delivery is too old to be in the list, would take a newer order's delivery (seen 21 Dec
+ * 2026: six no-signature top-ups kept the expected amount because older orders took their deliveries).
  */
 export function matchOnrampDeliveries(
-  orders: Array<{ orderId: string; asset: OnrampAsset; at: number; txHash?: string }>,
+  orders: Array<{ orderId: string; asset: OnrampAsset; at: number; txHash?: string; actual?: boolean }>,
   deliveries: OnrampDelivery[]
 ): Map<string, OnrampDelivery> {
   const pool = [...deliveries].sort((a, b) => a.at - b.at).map((d) => ({ d, used: false }));
@@ -2714,7 +2717,7 @@ export function matchOnrampDeliveries(
     }
   }
   for (const o of [...orders].sort((a, b) => a.at - b.at)) {
-    if (found.has(o.orderId)) continue;
+    if (found.has(o.orderId) || o.actual) continue;
     const c = pool.find((x) => !x.used && x.d.at >= o.at - 60 && x.d.asset === o.asset);
     if (c) {
       c.used = true;
@@ -2728,7 +2731,7 @@ export function matchOnrampDeliveries(
  * G$ / CELO that reached this wallet since `sinceSec`, from the explorer's transfer list, keeping only the ones
  * delivered by the cross-chain relayer (checked on the chain). Null when the explorer could not be reached.
  */
-async function fetchDeliveries(wallet: string, sinceSec: number, env: Env): Promise<OnrampDelivery[] | null> {
+async function fetchDeliveries(wallet: string, sinceSec: number, env: Env, assets?: ReadonlySet<OnrampAsset>): Promise<OnrampDelivery[] | null> {
   let items: Array<Record<string, any>>;
   try {
     const res = await fetch(explorerUrl(env, `/api/v2/addresses/${wallet.toLowerCase()}/token-transfers?type=ERC-20&filter=to`), {
@@ -2749,9 +2752,11 @@ async function fetchDeliveries(wallet: string, sinceSec: number, env: Env): Prom
     const at = Date.parse(String(it?.timestamp ?? '')) / 1000;
     const decimals = Number(it?.total?.decimals ?? 18);
     const out = Number(BigInt(String(it?.total?.value ?? '0'))) / 10 ** decimals;
-    if (!asset || !/^0x[0-9a-fA-F]{64}$/.test(txHash) || !Number.isFinite(at) || at < sinceSec - 60 || !(out > 0)) continue;
+    if (!asset || (assets && !assets.has(asset)) || !/^0x[0-9a-fA-F]{64}$/.test(txHash) || !Number.isFinite(at) || at < sinceSec - 60 || !(out > 0)) continue;
     candidates.push({ txHash: txHash.toLowerCase(), out, at, asset });
-    if (candidates.length >= 8) break; // newest first: more than this many since the oldest open order is not a purchase pattern
+    // Newest first, and only the assets still waiting (a wallet that also receives G$ often must not push its CELO
+    // deliveries out). Each candidate costs one chain call, so the list stays short.
+    if (candidates.length >= 12) break;
   }
   const verified = await Promise.all(
     candidates.map(async (c) => {
@@ -2826,10 +2831,12 @@ async function listWalletOnramps(wallet: string, env: Env): Promise<OnrampHistor
   const waiting = entries.filter(({ entry }) => entry.actual !== true && (entry.arrived === true || entry.stage === 'done') && (!entry.arrivalCheckedAt || stamp - entry.arrivalCheckedAt > ARRIVAL_CHECK_MS));
   if (waiting.length > 0) {
     const since = Math.min(...waiting.map(({ entry }) => entry.at));
-    const deliveries = await fetchDeliveries(wallet, since, env);
+    const deliveries = await fetchDeliveries(wallet, since, env, new Set(waiting.map(({ entry }) => entry.asset ?? 'g')));
     const found = deliveries
       ? matchOnrampDeliveries(
-          entries.filter(({ entry }) => entry.arrived === true || entry.stage === 'done' || entry.actual === true).map(({ orderId, entry }) => ({ orderId, asset: entry.asset ?? 'g', at: entry.at, txHash: entry.txHash })),
+          entries
+            .filter(({ entry }) => entry.arrived === true || entry.stage === 'done' || entry.actual === true)
+            .map(({ orderId, entry }) => ({ orderId, asset: entry.asset ?? 'g', at: entry.at, txHash: entry.txHash, actual: entry.actual === true })),
           deliveries
         )
       : new Map<string, OnrampDelivery>();

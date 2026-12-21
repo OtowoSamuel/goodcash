@@ -379,3 +379,43 @@ describe('History fills in the real delivery', () => {
     expect(await rowOf()).toMatchObject({ arrived: false });
   });
 });
+
+describe('older finished orders never take a newer order\'s delivery (21 Dec 2026)', () => {
+  const pad = (s: string) => `0x${s.padEnd(64, '0')}`;
+  const iso = (sec: number) => new Date(sec * 1000).toISOString();
+
+  it('D5. an order whose real delivery is known only takes its own transaction', () => {
+    const T0 = 1_794_223_810;
+    const m = matchOnrampDeliveries(
+      [
+        { orderId: 'old', asset: 'celo', at: T0 - 86_400, txHash: pad('01d'), actual: true },
+        { orderId: 'new', asset: 'celo', at: T0 },
+      ],
+      [delivery({ at: T0 + 300, txHash: pad('ne3'), asset: 'celo', out: 28.18 })]
+    );
+    expect(m.has('old')).toBe(false);
+    expect(m.get('new')?.out).toBe(28.18);
+  });
+
+  it('H21. a no-signature CELO top-up shows what really arrived and its receipt, even with older top-ups and many G$ transfers', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const w = WALLET.toLowerCase();
+    // Three older top-ups, already read from the chain; their own deliveries are older than the explorer list we get
+    for (let i = 1; i <= 3; i++) {
+      await kv.put(`onramp-wallet:${w}:old-${i}`, JSON.stringify({ naira: 2000, asset: 'celo', at: now - 86_400 * (i + 1), stage: 'done', arrived: true, actual: true, out: 26, txHash: pad(`01d${i}`) }));
+    }
+    // The new one: marked arrived by Relay's status, still showing the quote (26.61) and no receipt
+    await kv.put(`onramp-wallet:${w}:new-1`, JSON.stringify({ naira: 2000, asset: 'celo', at: now - 600, stage: 'done', arrived: true, out: 26.61 }));
+    // Newest first, as the explorer returns them: ten G$ transfers, then the CELO delivery
+    scanItems = [
+      ...Array.from({ length: 10 }, (_, i) => item({ at: iso(now - 60 - i), tx: pad(`9${i}`) })),
+      item({ at: iso(now - 300), token: CELO, symbol: 'CELO', value: '28180362382713415000', tx: pad('ab8caf') }),
+    ];
+    const rows = (await history()).onramps as Array<Record<string, unknown>>;
+    const row = rows.find((r) => r.orderId === 'new-1')!;
+    expect(row).toMatchObject({ arrived: true, actual: true, txHash: pad('ab8caf') });
+    expect(row.out).toBeCloseTo(28.18, 2);
+    // The older rows keep their own receipts
+    for (let i = 1; i <= 3; i++) expect(rows.find((r) => r.orderId === `old-${i}`)).toMatchObject({ actual: true, txHash: pad(`01d${i}`) });
+  });
+});
