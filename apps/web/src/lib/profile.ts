@@ -146,3 +146,93 @@ export function countVisit(wallet: string): number {
   safeStorage.setItem(visitsKey(wallet), String(n));
   return n;
 }
+
+// ── Send to @name and Ask for money (board "Send to @name", 21 Dec 2026) ──
+
+export interface FoundProfile {
+  name: string;
+  avatar: number;
+  /** Where G$ sent to this name goes */
+  wallet: string;
+}
+
+/** The typed text as a name to look up ("@Tunde " -> "tunde"), or null when it is not a name (empty, or a 0x address) */
+export function nameFromInput(typed: string): string | null {
+  const t = typed.trim();
+  if (!t || /^0x/i.test(t)) return null;
+  return t.replace(/^@/, '').toLowerCase();
+}
+
+/** Who has this @name, or this wallet's profile. 'none' when nobody; null when the lookup itself failed. */
+export async function findProfile(by: { name: string } | { wallet: string }, fetchImpl: typeof fetch = fetch): Promise<FoundProfile | 'none' | null> {
+  const q = 'name' in by ? `name=${encodeURIComponent(by.name)}` : `wallet=${encodeURIComponent(by.wallet)}`;
+  try {
+    const res = await fetchImpl(`${ORDERS_API_BASE}/profile/find?${q}`);
+    if (res.status === 404) return 'none';
+    if (!res.ok) return null;
+    const p = (await res.json()) as FoundProfile;
+    if (typeof p?.name !== 'string' || !Number.isInteger(p?.avatar) || typeof p?.wallet !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(p.wallet)) return null;
+    return p;
+  } catch {
+    return null;
+  }
+}
+
+/** A name one letter away from a name they've sent to before ("tunde1" vs "tunde"), to ask "Did you mean @tunde?" */
+export function nearName(name: string, known: string[]): string | null {
+  for (const k of known) if (k !== name && editDistanceAtMostOne(name, k)) return k;
+  return null;
+}
+
+function editDistanceAtMostOne(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++;
+    else if (a.length < b.length) j++;
+    else {
+      i++;
+      j++;
+    }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}
+
+export const SITE = 'https://goodcash.xyz';
+export const NOTE_MAX = 40;
+
+/** A note for a request: short plain text. Anything that looks like a link is dropped, so a request can't send people elsewhere. */
+export function cleanNote(raw: string | null | undefined): string {
+  const t = (raw ?? '').replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]/g, '').replace(/\s+/g, ' ').trim().slice(0, NOTE_MAX);
+  if (/https?:|www\.|\.(com|xyz|org|net|io|ng|app|link|me|co)\b|@\S+\.\S+|t\.me|wa\.me/i.test(t)) return '';
+  return t;
+}
+
+/** A G$ amount for a link: whole or up to 2 decimals, more than 0 and at most 100 million. Null otherwise. */
+export function cleanAskAmount(raw: string | null | undefined): number | null {
+  const t = (raw ?? '').replace(/,/g, '').trim();
+  if (!/^\d{1,9}(\.\d{1,2})?$/.test(t)) return null;
+  const n = Number(t);
+  return n > 0 && n <= 100_000_000 ? n : null;
+}
+
+/** goodcash.xyz/@name[/amount][?note=…] */
+export function askLink(name: string, amount: number | null, note: string): string {
+  const n = cleanNote(note);
+  return `${SITE}/@${name}${amount ? `/${amount}` : ''}${n ? `?note=${encodeURIComponent(n)}` : ''}`;
+}
+
+/** The request a /@name link carries, or null when the path isn't one */
+export function parseAskPath(pathname: string, search: string): { name: string; amount: number | null; note: string } | null {
+  const m = /^\/@([a-z0-9]{3,20})(?:\/([0-9.,]{1,14}))?\/?$/i.exec(pathname);
+  if (!m) return null;
+  return { name: m[1].toLowerCase(), amount: m[2] ? cleanAskAmount(m[2]) : null, note: cleanNote(new URLSearchParams(search).get('note')) };
+}

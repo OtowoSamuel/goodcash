@@ -64,7 +64,7 @@ import { PendingPayoutCard } from './components/PendingPayoutCard';
 import { GetFasterCard, GetFasterModal, useCampaigns } from './components/GetFaster';
 import { reportIssue } from './lib/diag';
 import { Avatar, ProfileIntro, ProfileModal } from './components/Profile';
-import { cachedProfile, countVisit, fetchProfile, introSeen, markIntroSeen, type Profile } from './lib/profile';
+import { cachedProfile, cleanAskAmount, countVisit, fetchProfile, introSeen, markIntroSeen, type Profile } from './lib/profile';
 
 export const PENDING_PAYOUT_KEY = 'goodcash_pending_payout';
 
@@ -149,6 +149,20 @@ const INITIAL_HISTORY: SwapHistoryItem[] = [
     },
   },
 ];
+
+/** Read once when the page opens (not inside React, which may run setup twice): "Pay with G$" from a /@name link */
+const PAY_LINK: { to: string; amount: string } | null = (() => {
+  if (typeof window === 'undefined') return null;
+  const q = new URLSearchParams(window.location.search);
+  const name = (q.get('pay') ?? '').toLowerCase();
+  if (!/^[a-z0-9]{3,20}$/.test(name)) return null;
+  const amount = cleanAskAmount(q.get('amount'));
+  q.delete('pay');
+  q.delete('amount');
+  const rest = q.toString();
+  window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
+  return { to: `@${name}`, amount: amount ? String(amount) : '' };
+})();
 
 export interface AppProps {
   isDemoMode?: boolean;
@@ -822,8 +836,13 @@ export function App({
   const [walletSheetOpen, setWalletSheetOpen] = useState(false);
   // Send G$ to another wallet: only email wallets, which have no wallet app of their own to send from
   const [sendOpen, setSendOpen] = useState(false);
+  // Came from a goodcash.xyz/@name link's "Pay with G$": open Send filled in once a wallet is connected
+  const [payLink, setPayLink] = useState<{ to: string; amount: string } | null>(PAY_LINK);
   // Profiles (board "Your avatar and @name", 21 Dec 2026): given automatically, shown in the wallet button
   const [profile, setProfile] = useState<Profile | null>(null);
+  useEffect(() => {
+    if (payLink && walletAddress && !isDemoMode) setSendOpen(true);
+  }, [payLink, walletAddress, isDemoMode]);
   const [profileOpen, setProfileOpen] = useState(false);
   const [introOpen, setIntroOpen] = useState(false);
   /** A claim or a top-up just finished: a good moment for "This is you" */
@@ -1897,11 +1916,14 @@ export function App({
       {sendOpen && walletAddress && (
         <SendModal
           wallet={walletAddress}
+          me={profile}
+          initialTo={payLink?.to}
+          initialAmount={payLink?.amount}
           balanceG={balanceG}
           ngnPerUsd={liveNgnRate}
           celoUsd={networkFee?.celoUsd ?? null}
-          onClose={() => setSendOpen(false)}
-          onAddCelo={ADDG_ENABLED ? () => { setSendOpen(false); handleAddClick('celo'); } : undefined}
+          onClose={() => { setSendOpen(false); setPayLink(null); }}
+          onAddCelo={ADDG_ENABLED ? () => { setSendOpen(false); setPayLink(null); handleAddClick('celo'); } : undefined}
           onSent={(sent) => {
             upsertHistory({ id: `send-${sent.hash.slice(2, 14)}`, txHash: sent.hash, timestamp: Date.now(), amountInG: sent.amountG, amountOutUsdt: 0, route: 'Sent to another wallet', kind: 'send', sentTo: sent.to });
             // So the send shows in History on the person's other devices too

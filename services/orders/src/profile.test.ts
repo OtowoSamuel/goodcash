@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { privateKeyToAccount } from 'viem/accounts';
 import { recoverMessageAddress, type Hex } from 'viem';
-import { AVATAR_COUNT, buildProfileMessage, ensureProfile, nameProblem, updateProfile, type ProfileDeps } from './profile';
+import { AVATAR_COUNT, avatarFor, buildProfileMessage, ensureProfile, findByName, findByWallet, nameProblem, updateProfile, type ProfileDeps } from './profile';
 
 function memKv() {
   const m = new Map<string, string>();
@@ -38,24 +38,23 @@ async function signed(account: typeof alice, change: { name?: string; avatar?: n
 }
 
 describe('profiles: given automatically', () => {
-  it('the first look makes an avatar and a friendly name, and the next person gets the next avatar', async () => {
+  it('the first look makes an avatar and a friendly name', async () => {
     const { deps } = setup();
     const a = await ensureProfile(deps, alice.address);
     const b = await ensureProfile(deps, bob.address);
     expect(a.name).toMatch(/^[a-z]+[0-9]{2,4}$/);
-    expect(a.avatar).toBe(0);
-    expect(b.avatar).toBe(1);
+    expect(a.avatar).toBe(avatarFor(alice.address.toLowerCase()));
     expect(a.name).not.toBe(b.name);
     expect(a.nextNameChangeAt).toBeNull();
     // asking again gives the same profile
     expect(await ensureProfile(deps, alice.address)).toEqual(a);
   });
 
-  it('avatars go round all 11', async () => {
-    const { deps } = setup();
-    const seen = new Set<number>();
-    for (let i = 0; i < AVATAR_COUNT + 1; i++) seen.add((await ensureProfile(deps, `0x${String(i + 1).padStart(40, '0')}`)).avatar);
-    expect(seen.size).toBe(AVATAR_COUNT);
+  it('avatars are spread evenly over all 11', () => {
+    const counts = new Array(AVATAR_COUNT).fill(0);
+    for (let i = 0; i < 1100; i++) counts[avatarFor(`0x${(i * 2654435761 >>> 0).toString(16).padStart(40, '0')}`)]++;
+    expect(Math.min(...counts)).toBeGreaterThan(60);
+    expect(Math.max(...counts)).toBeLessThan(140);
   });
 
   it('a verified person keeps one profile across their linked wallets', async () => {
@@ -121,11 +120,17 @@ describe('profiles: changing them', () => {
     expect(nameProblem('goodcashhelp')).toBe('name_reserved');
     expect(nameProblem('support')).toBe('name_reserved');
     expect(nameProblem('bisi2026')).toBeNull();
+    // numbers that look like letters can't pose as us
+    expect(nameProblem('g00dcash')).toBe('name_reserved');
+    expect(nameProblem('supp0rt')).toBe('name_reserved');
+    expect(nameProblem('4dm1n')).toBe('name_reserved');
   });
 
-  it('a signature older than a day is refused', async () => {
+  it('a signature older than a day, or from a clock far ahead, is refused', async () => {
     const { deps, now } = setup();
     expect(await updateProfile(deps, await signed(alice, { avatar: 1 }, now() - 25 * 3600 * 1000))).toMatchObject({ ok: false, error: 'expired' });
+    expect(await updateProfile(deps, await signed(alice, { avatar: 1 }, now() + 3600 * 1000))).toMatchObject({ ok: false, error: 'expired' });
+    expect(await updateProfile(deps, await signed(alice, { avatar: 1 }, now() + 60 * 1000))).toMatchObject({ ok: true });
   });
 });
 
@@ -134,5 +139,44 @@ describe('profile message', () => {
     expect(buildProfileMessage('0xABCdef0000000000000000000000000000000001', { name: 'tunde', avatar: 2 }, Date.UTC(2026, 11, 21, 9, 30, 15, 500))).toBe(
       'Update your GoodCash profile.\n\nName: @tunde\nAvatar: 3\nWallet: 0xabcdef0000000000000000000000000000000001\nIssued at: 2026-12-21T09:30:15Z',
     );
+  });
+});
+
+describe('finding people to send to', () => {
+  it('@name finds the wallet that last opened GoodCash, exact names only', async () => {
+    const root = '0x3333333333333333333333333333333333333333';
+    const { deps } = setup({ [alice.address.toLowerCase()]: root, [bob.address.toLowerCase()]: root });
+    const p = await ensureProfile(deps, alice.address);
+    expect(await findByName(deps, '@' + p.name)).toEqual({ name: p.name, avatar: p.avatar, wallet: alice.address.toLowerCase() });
+    await ensureProfile(deps, bob.address); // the same person, now on their other wallet
+    expect((await findByName(deps, p.name))?.wallet).toBe(bob.address.toLowerCase());
+    expect(await findByName(deps, p.name.slice(0, -1))).toBeNull();
+    expect(await findByName(deps, 'nobodyhere')).toBeNull();
+  });
+
+  it('a name only counts when both records agree, and the one who lost a same-moment race gets a fresh name', async () => {
+    const { deps, store } = setup();
+    await ensureProfile(deps, alice.address);
+    const b = await ensureProfile(deps, bob.address);
+    const a = alice.address.toLowerCase();
+    // Two places wrote the same name at once: uname points to bob, but alice's record says she has it too
+    const aliceRec = JSON.parse(store.map.get(`profile:${a}`)!);
+    store.map.set(`profile:${a}`, JSON.stringify({ ...aliceRec, name: b.name, nameChangedAt: 1 }));
+    expect((await findByName(deps, b.name))?.wallet).toBe(bob.address.toLowerCase());
+    const healed = await ensureProfile(deps, alice.address);
+    expect(healed.name).not.toBe(b.name);
+    expect(healed.nextNameChangeAt).toBeNull();
+    expect((await findByName(deps, healed.name))?.wallet).toBe(a);
+    // and a name pointing at a profile that no longer holds it finds nobody
+    store.map.set('uname:ghostname', a);
+    expect(await findByName(deps, 'ghostname')).toBeNull();
+  });
+
+  it('a pasted wallet shows its profile if it has one, and looking never makes one', async () => {
+    const { deps, store } = setup();
+    expect(await findByWallet(deps, alice.address)).toBeNull();
+    expect(store.map.has(`profile:${alice.address.toLowerCase()}`)).toBe(false);
+    const p = await ensureProfile(deps, alice.address);
+    expect(await findByWallet(deps, alice.address)).toEqual({ name: p.name, avatar: p.avatar, wallet: alice.address.toLowerCase() });
   });
 });

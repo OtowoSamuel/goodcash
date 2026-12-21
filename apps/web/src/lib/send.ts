@@ -124,6 +124,9 @@ export interface RecentSend {
   to: string;
   amountG: number;
   at: number;
+  /** Their @name and avatar when the send went to a name */
+  name?: string;
+  avatar?: number;
 }
 
 const recentKey = (wallet: string) => `gc:sent:${wallet.toLowerCase()}`;

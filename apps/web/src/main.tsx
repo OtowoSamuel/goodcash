@@ -4,6 +4,8 @@ import { registerSW } from 'virtual:pwa-register';
 import App from './App';
 import './styles.css';
 import { captureReferral } from './lib/referral';
+import { PayPage } from './components/PayPage';
+import { parseAskPath } from './lib/profile';
 
 // A friend's link: remember it on this device until the first top-up
 captureReferral();
@@ -16,8 +18,9 @@ registerSW({
   },
 });
 
+// goodcash.xyz/@name: someone asks for money. A small page of its own, not the whole app.
+const ask = parseAskPath(window.location.pathname, window.location.search);
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
+  <React.StrictMode>{ask ? <PayPage ask={ask} /> : <App />}</React.StrictMode>
 );

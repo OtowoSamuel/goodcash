@@ -2537,7 +2537,31 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-send__to { display: flex; flex-direction: column; gap: 6px; }
 .gc .gc-send__addr { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 14px; font-weight: 700; line-height: 1.6; word-spacing: 4px; color: var(--gc-ink); word-break: break-word; }
 .gc .gc-send__ok { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; background: #d9f9e8; color: #0b6b3f; font-size: 12.5px; font-weight: 800; border-radius: 999px; padding: 4px 10px; }
-.gc .gc-send__warn { background: #fff1bf; color: #6b4e00; border-radius: 16px; padding: 11px 13px; font-size: 13.5px; font-weight: 600; line-height: 1.45; }
+.gc .gc-send__warn { display: flex; align-items: flex-start; gap: 10px; background: #fff1bf; color: #6b4e00; border-radius: 16px; padding: 12px 14px; font-size: 13.5px; font-weight: 600; line-height: 1.45; }
+.gc .gc-send__warn > svg { flex: none; margin-top: 1px; }
+.gc .gc-send__warn--bad { background: #fde8e8; color: #a32121; }
+/* Send to @name and Ask for money (board "Send to @name", 21 Dec 2026) */
+.gc .gc-send__tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: #ebe8fe; border-radius: 999px; padding: 4px; }
+.gc .gc-send__tab { border: 0; background: transparent; color: var(--gc-muted); font: inherit; font-size: 14px; font-weight: 800; border-radius: 999px; min-height: 40px; padding: 0 10px; cursor: pointer; white-space: nowrap; transition: background-color 0.15s ease, color 0.15s ease; }
+.gc .gc-send__tab[aria-selected='true'] { background: #fff; color: var(--gc-ink); box-shadow: 0 1px 3px rgba(52, 28, 120, 0.12); }
+.gc .gc-send__tab:focus-visible { outline: 2px solid var(--gc-pu); outline-offset: 2px; }
+.gc .gc-send__match { display: flex; align-items: center; gap: 12px; margin-top: 8px; border: 2px solid var(--gc-pu); background: #fff; border-radius: 16px; padding: 10px 12px; }
+.gc .gc-send__matchtext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gc .gc-send__matchtext b { font-size: 15px; font-weight: 800; color: var(--gc-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gc .gc-send__matchtext small { font-size: 12.5px; font-weight: 600; color: var(--gc-muted); font-variant-numeric: tabular-nums; }
+.gc .gc-send__ok--sm { align-self: center; flex: none; font-size: 12px; padding: 4px 9px; gap: 4px; }
+.gc .gc-send__mean { margin-top: 6px; border: 0; background: #ebe8fe; color: var(--gc-pu-text); font: inherit; font-size: 13.5px; font-weight: 800; border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+.gc .gc-send__who { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 4px 0 2px; }
+.gc .gc-send__who .gc-send__ok { align-self: center; }
+.gc .gc-send__whoname { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; color: var(--gc-ink); line-height: 1.2; max-width: 100%; overflow-wrap: anywhere; }
+.gc .gc-send__whoaddr { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12.5px; font-weight: 600; line-height: 1.6; word-spacing: 2px; color: var(--gc-muted); }
+.gc .gc-send__av--big { width: 64px; height: 64px; font-size: 20px; }
+.gc .gc-send__line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
+.gc .gc-send__line > b { text-align: right; }
+.gc .gc-send__linkrow { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.gc .gc-send__linktext { flex: 1; min-width: 0; font-size: 14px; font-weight: 800; color: var(--gc-ink); overflow-wrap: anywhere; user-select: all; }
+.gc .gc-btn.gc-send__go:disabled { background: #d4cbf5; color: #fff; cursor: not-allowed; box-shadow: none; }
+.gc .gc-send__said { color: #0b6b3f; font-weight: 700; text-align: center; }
 .gc .gc-send__actions { display: flex; flex-direction: column; gap: 8px; }
 .gc .gc-send__done { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 8px 0; }
 .gc .gc-send__tick { width: 64px; height: 64px; border-radius: 999px; background: #d9f9e8; color: #0b6b3f; display: grid; place-items: center; }
@@ -2639,3 +2663,26 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-pmodal__err { margin: 10px 0 0; color: #9b1c1c; font-size: 14px; font-weight: 600; }
 .gc .gc-wsheet__profile { width: 100%; height: 52px; justify-content: flex-start; gap: 10px; padding: 0 14px 0 10px; margin-bottom: 12px; font-weight: 700; }
 .gc .gc-wsheet__edit { margin-left: auto; color: var(--gc-pu-text); font-size: 14px; }
+
+/* Pay page: goodcash.xyz/@name (board "Send to @name", 21 Dec 2026) */
+.gc.gc-paypage { min-height: 100vh; min-height: 100dvh; background: #f5f4fd; display: flex; flex-direction: column; align-items: center; padding: max(20px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(32px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); font-family: Manrope, system-ui, sans-serif; color: #1c1434; }
+.gc .gc-paypage__top { width: 100%; max-width: 420px; padding: 4px 4px 20px; }
+.gc .gc-paypage__brand { font-size: 22px; font-weight: 800; letter-spacing: -0.03em; color: #1c1434; text-decoration: none; }
+.gc .gc-paypage__card { width: 100%; max-width: 420px; background: #fff; border-radius: 22px; padding: 28px 22px 24px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; box-shadow: 0 12px 40px rgba(52, 28, 120, 0.08); }
+.gc .gc-paypage__name { margin: 6px 0 0; font-size: 21px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; overflow-wrap: anywhere; }
+.gc .gc-paypage__ok { align-self: center; }
+.gc .gc-paypage__asks { margin: 12px 0 0; color: #5c5670; font-size: 15px; font-weight: 600; }
+.gc .gc-paypage__amount { font-size: 40px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.gc .gc-paypage__worth { color: #5c5670; font-size: 15px; font-weight: 600; }
+.gc .gc-paypage__note { margin: 8px 0 0; background: #ebe8fe; border-radius: 14px; padding: 10px 14px; font-weight: 700; font-size: 15px; max-width: 100%; overflow-wrap: anywhere; }
+.gc .gc-paypage__btn { width: 100%; height: 52px; margin-top: 18px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.gc .gc-paypage__small { margin: 4px 0 0; color: #5c5670; font-size: 13px; line-height: 1.45; max-width: 300px; }
+.gc .gc-paypage__title { margin: 4px 0 0; font-size: 20px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.gc .gc-paypage__text { margin: 0; color: #5c5670; font-size: 14.5px; }
+.gc .gc-paypage__icon { width: 64px; height: 64px; border-radius: 999px; background: #ebe8fe; color: #5b39a9; display: grid; place-items: center; }
+.gc .gc-paypage__loading { display: flex; gap: 8px; padding: 40px 0; }
+.gc .gc-paypage__loading span { width: 10px; height: 10px; border-radius: 999px; background: #bcaef9; animation: gc-paydot 1s ease-in-out infinite; }
+.gc .gc-paypage__loading span:nth-child(2) { animation-delay: 0.15s; }
+.gc .gc-paypage__loading span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes gc-paydot { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .gc .gc-paypage__loading span { animation: none; } }

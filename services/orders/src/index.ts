@@ -34,7 +34,7 @@ import { checkWaitingFriends, inviterFrom, isWallet, joinReferral, liveChain, pa
 import { recordClaim, type ClaimRecordEnv } from './claimRecord';
 import { parseRegisterBody, registerWithFlowState } from './vote';
 import { giveVoteFee, tankStatusInfo, tankStatus, personOf, type TankEnv, type TankDeps } from './voteTank';
-import { ensureProfile, liveProfileDeps, profileStatus, updateProfile } from './profile';
+import { ensureProfile, findByName, findByWallet, liveProfileDeps, profileStatus, updateProfile } from './profile';
 
 // The lock service (a Durable Object class) must be exported from the worker's entry file
 export { KeyLock } from './lock';
@@ -3235,6 +3235,25 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   // Requests that carry free text can't be huge
   if (m === 'POST' && (['/support', '/diag', '/notify', '/vote/register', '/vote/tank', '/cashout/fee', '/send/fee', '/profile'].includes(pathname) || /^\/onramp\/orders\/[^/]+\/(notify|arrived)$/i.test(pathname))) {
     if (Number(request.headers.get('Content-Length') ?? '0') > 16_384) return err('Request too large', 413);
+  }
+
+  // Who has this @name, or this wallet's profile (board "Send to @name", 21 Dec 2026). Read-only, never makes a profile.
+  // Exact names only, and its own limit, so nobody can list our users by guessing names quickly.
+  if (pathname === '/profile/find' && m === 'GET') {
+    const limited = await checkRateLimit(request, env, 'profile-find', 'normal');
+    if (limited) return limited;
+    const name = url.searchParams.get('name');
+    const wallet = url.searchParams.get('wallet');
+    if (wallet !== null && !isWallet(wallet)) return err('Unknown wallet', 400);
+    if (name === null && wallet === null) return err('Missing name', 400);
+    try {
+      const deps = liveProfileDeps(env, (w) => personOf({ rpc: rpcFor(env) } as unknown as TankDeps, w));
+      const found = wallet !== null ? await findByWallet(deps, wallet) : await findByName(deps, name ?? '');
+      return found ? json(found, 200, { 'Cache-Control': 'no-store' }) : json({ error: 'not_found' }, 404, { 'Cache-Control': 'no-store' });
+    } catch (e) {
+      console.error('[profile] find failed', e);
+      return err('Please try again.', 503);
+    }
   }
 
   // Profiles: everyone's avatar and @name (board "Your avatar and @name", 21 Dec 2026). GET makes one the first time.
