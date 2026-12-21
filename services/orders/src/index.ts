@@ -3231,7 +3231,7 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   }
 
   // Telegram bot updates (checked with a secret header; before the rate limits, Telegram sends from few addresses)
-  if (m === 'POST' && pathname === TELEGRAM_WEBHOOK_PATH) return handleTelegramWebhook(request, env, { readMoneyPeople: () => readMoneyPeople(env) });
+  if (m === 'POST' && pathname === TELEGRAM_WEBHOOK_PATH) return handleTelegramWebhook(request, env, { readMoneyPeople: () => readMoneyPeople(env), readRate: () => fetchNgnRate(env) });
 
   // Read-only endpoints share a looser limit (many people sit behind one phone-network address)
   if (m === 'GET' && (pathname === '/rates' || pathname === '/onramp/quote' || /^\/(institutions|orders|swaps\/0x)/i.test(pathname) || pathname === '/stats' || pathname === '/referral/me' || pathname === '/referral/stats' || pathname === '/vote/tank/status' || pathname === '/verified' || pathname === '/campaigns' || pathname === '/bonus/me' || pathname === '/profile')) {

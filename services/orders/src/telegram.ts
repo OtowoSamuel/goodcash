@@ -5,7 +5,9 @@
 //    the daily claim, adding G$, when naira lands, staying safe);
 //  - welcomes new members with the three steps to cash out;
 //  - tells only the founder (TELEGRAM_OWNER_ID), in a private chat, how many people have moved money: once every
-//    evening and whenever they send /count. It never posts numbers in a group.
+//    evening and whenever they send /count. It never posts numbers in a group;
+//  - passes questions it cannot answer to the founder in private, so a person is never left waiting on the bot;
+//  - warns anyone who pastes what looks like secret words (a seed phrase), and never passes that message on.
 //
 // Safety:
 //  - the bot token is the Worker secret TELEGRAM_BOT_TOKEN. It is never logged, returned or stored;
@@ -28,10 +30,10 @@ export interface TelegramEnv {
 export const WEBHOOK_PATH = '/telegram/webhook';
 const API = 'https://api.telegram.org';
 /** Bump when the webhook address or commands change, so the schedule sets them again once */
-const SETUP_VERSION = '2';
+const SETUP_VERSION = '3';
 /** The goal and its date, for the founder's private count only */
-export const MONEY_GOAL = 150;
-export const GOAL_DATE = '15 December';
+export const MONEY_GOAL = 450;
+export const GOAL_DATE = '31 January';
 /** The founder's evening count goes out at this hour, Lagos time (UTC+1) */
 const REPORT_HOUR_LAGOS = 20;
 
@@ -67,11 +69,17 @@ GoodCash will never ask for your secret words (seed phrase) or private key. Admi
 
   help: `I can help with:
 /cashout How to cash out G$ to your bank
+/naira When your naira lands
+/problem Something went wrong
+/rate Today's rate
+/fees What it costs
+/send Send G$ to an @name
+/ask Ask someone to pay you
+/name Your @name and picture
 /minimum The smallest cash out
 /celo The network fee and CELO
 /claim Your free G$ every day
 /topup Add G$ with naira
-/naira When your naira lands
 /safety Staying safe
 /remind Get a message when you can cash out
 
@@ -110,7 +118,55 @@ Your G$ lands in your wallet once your payment is received.`,
   naira: `You can follow every cash out in GoodCash on the Paying screen and in History.
 
 Shows Paid? Check your bank app, the naira is there.
-Not Paid after an hour? Reply here with the time of your cash out and an admin will check. Never share your secret words with anyone.`,
+Not Paid after an hour? In GoodCash, open History, tap the cash out, then tap Contact support. The team gets your order details and emails you back. Never share your secret words with anyone.`,
+
+  problem: `Sorry for the trouble. Here is what to do:
+
+Cash out sent back? The money comes back to your own wallet. Open History, tap the cash out, then tap Send to my bank again.
+
+Cash out stuck or failed? Open History, tap the cash out, then tap Contact support. The team gets your order details and emails you back.
+
+App not loading or you can't sign in? Make sure you are on ${SITE}, refresh the page, and sign in the same way as before (same email or same wallet).
+
+Still stuck? Ask in our community group and an admin will help.`,
+
+  fees: `GoodCash shows every cost before you confirm. On Review you see the GoodCash fee, the network fee, and the naira you receive.
+
+The network fee is a tiny amount of CELO from your wallet (tap /celo). Nothing is taken until you confirm in your wallet.`,
+
+  send: `To send G$ to someone on GoodCash:
+1. Open ${SITE} and tap Send
+2. Type their @name (or paste a wallet address)
+3. Check their picture and name, then tap Review and confirm in your wallet
+
+A send can't be undone, so check the picture and name first. It shows in their wallet in a few seconds.`,
+
+  ask: `To ask someone to pay you in G$:
+1. Open ${SITE}, tap Send, then Ask for money
+2. Add the amount and what it's for (both optional)
+3. Tap Share link and send it on WhatsApp or anywhere
+
+They open the link, connect their wallet, check your name and pay you in G$.`,
+
+  name: `Everyone on GoodCash gets an @name and a profile picture the first time they open the app.
+
+To change them, tap your name at the top, then Edit. Change your picture any time and your name once a month. Names are 3 to 20 small letters or numbers.`,
+
+  wallet: `To use GoodCash, open ${SITE} and connect your wallet, or sign in with your email.
+
+Use the same wallet that holds your G$ and that you verified with GoodDollar. If you signed in with email before, use the same email so you see the same wallet.`,
+
+  seed: `Please delete that message now. It looks like secret words (a seed phrase). Anyone who has them can take everything in your wallet.
+
+GoodCash and our admins will never ask for them. If someone asked you for them, they are not us.`,
+
+  unknownGroup: `I don't have the answer to that one yet, so I've told the team. An admin will reply here. Tap /help to see what I can answer right away.`,
+
+  unknownPrivate: `I don't have the answer to that one yet, so I've passed your question to the team.
+
+For a problem with a cash out, open History in GoodCash, tap the cash out, then tap Contact support. You can also ask in our community group.
+
+Tap /help to see what I can answer right away.`,
 
   safety: `Staying safe:
 • GoodCash will never ask for your secret words (seed phrase) or private key
@@ -119,18 +175,36 @@ Not Paid after an hour? Reply here with the time of your cash out and an admin w
 • Your G$ stays in your own wallet until you confirm a cash out yourself`,
 };
 
-export type Topic = 'cashout' | 'minimum' | 'celo' | 'claim' | 'topup' | 'naira' | 'safety';
+export type Topic = 'cashout' | 'minimum' | 'celo' | 'claim' | 'topup' | 'naira' | 'safety' | 'problem' | 'fees' | 'send' | 'ask' | 'name' | 'wallet' | 'rate';
 
 /** Most specific first: "my naira has not arrived" is about naira landing, not about cashing out. */
 const TOPICS: Array<[Topic, RegExp]> = [
   ['safety', /\b(scam|scammer|seed|phrase|private key|secret words?|hack(ed)?|fake|legit)\b/i],
-  ['naira', /\b(not (yet )?(arrive|arrived|receive|received|come|came|land|landed|paid|credited)|pending|stuck|delay(ed)?|still waiting|when will (my|i)|haven'?t (got|gotten|received)|credited)\b/i],
+  ['problem', /\b(fail(ed|s|ing)?|refund(ed)?|sent back|reversed|error|not working|no dey work|doesn'?t work|isn'?t working|broken|can'?t (log ?in|sign ?in|open|load|connect)|cannot (log ?in|sign ?in|open|load|connect)|won'?t (load|open)|not loading|problem|issue|bug)\b/i],
+  ['naira', /\b(not (yet )?(arrive|arrived|receive|received|come|came|land|landed|paid|credited)|pending|stuck|delay(ed)?|still waiting|when will (my|i)|haven'?t (got|gotten|received)|credited|no see (my )?(money|naira|alert)|never (enter|land|reach|come)|no (enter|reach|land)|no alert|e never)\b/i],
   ['celo', /\b(celo|gas|network fee)\b/i],
-  ['minimum', /\b(minimum|min|smallest|lowest|too small|not enough|reach the)\b/i],
+  ['rate', /\b(rate|exchange|price|how much is|worth|value)\b/i],
+  ['fees', /\b(fee|fees|charge|charges|cost|costs|commission)\b/i],
+  ['minimum', /\b(minimum|smallest|lowest|too small|not enough|reach the)\b/i],
+  ['name', /\b(user ?name|change (my )?(name|picture|avatar|photo)|profile|avatar|@ ?name)\b/i],
+  ['ask', /\b(ask (for|someone)|request (money|payment|g\$?)|pay ?link|payment link|link to pay|get paid|pay me)\b/i],
+  ['send', /\b(send|transfer)\b(?![^.?!]*\b(to (my )?bank|naira)\b)/i],
   ['claim', /\b(claim|claiming|free g\$?|ubi|verify|verification|face ?(check|verification|scan))\b/i],
   ['topup', /\b(top ?up|add g\$?|buy g\$?|buy celo|deposit|fund my)\b/i],
   ['cashout', /\b(cash ?out|withdraw|withdrawal|convert|sell|to (my )?bank|to naira|into naira)\b/i],
+  ['wallet', /\b(connect|log ?in|sign ?in|wallet)\b/i],
 ];
+
+/** 12 to 24 short lowercase words and nothing else: very likely a pasted seed phrase */
+export function looksLikeSeed(text: string): boolean {
+  const words = text.trim().split(/\s+/);
+  return words.length >= 12 && words.length <= 24 && words.every((w) => /^[a-z]{3,8}$/.test(w));
+}
+
+/** A question that is plainly about GoodCash, even when the bot has no answer for it */
+function aboutGoodCash(text: string): boolean {
+  return /\b(goodcash|good cash|g\$|gooddollar|good dollar|naira|wallet|app|cash ?out|bank|send|transfer|pay|paid|money|account)\b/i.test(text);
+}
 
 export function topicOf(text: string): Topic | null {
   for (const [topic, re] of TOPICS) if (re.test(text)) return topic;
@@ -139,7 +213,7 @@ export function topicOf(text: string): Topic | null {
 
 /** In groups the bot speaks only when someone is clearly asking something. */
 export function looksLikeQuestion(text: string): boolean {
-  return /\?/.test(text) || /^\s*(how|what|when|why|where|which|who|can|could|pls|please|plz|abeg|help|i can'?t|i cannot|i couldn'?t|my|is|does|do|anyone|any one)\b/i.test(text);
+  return /\?/.test(text) || /^\s*(how|what|when|why|where|which|who|can|could|pls|please|plz|abeg|help|i can'?t|i cannot|i couldn'?t|my|is|does|do|anyone|any one|wetin|una|i no|e never|how i go|how far|admin)\b/i.test(text);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -153,6 +227,7 @@ export interface TgUpdate { update_id: number; message?: TgMessage }
 export type Action =
   | { kind: 'send'; chatId: number; text: string; replyTo?: number; html?: boolean }
   | { kind: 'count'; chatId: number }
+  | { kind: 'rate'; chatId: number; replyTo?: number }
   | { kind: 'remind'; chatId: number; wallet: string }
   | { kind: 'stop'; chatId: number };
 
@@ -163,7 +238,27 @@ export interface Cooldowns {
 
 const COMMANDS: Record<string, Topic | 'help'> = {
   start: 'help', help: 'help', cashout: 'cashout', minimum: 'minimum', celo: 'celo', claim: 'claim', topup: 'topup', naira: 'naira', safety: 'safety',
+  problem: 'problem', fees: 'fees', send: 'send', ask: 'ask', name: 'name', rate: 'rate', wallet: 'wallet',
 };
+
+/** Today's rate, with the live dollar price when it can be read */
+export function rateText(ngnPerUsd: number | null): string {
+  const live = ngnPerUsd && ngnPerUsd > 0 ? `Today's rate: $1 = ₦${Math.round(ngnPerUsd).toLocaleString('en-US')}.\n\n` : '';
+  return `${live}To see what your G$ is worth in naira, open ${SITE}. Home shows it at today's price, and the Cash out screen shows exactly what you get before you confirm.`;
+}
+
+/** What the founder gets about a question the bot could not answer. Plain text, never HTML. */
+export function ownerNote(msg: { chat: { type: string; title?: string }; from?: { username?: string; first_name?: string; id: number } }, text: string): string {
+  const where = msg.chat.type === 'private' ? 'a private chat' : `the group ${msg.chat.title ?? ''}`.trim();
+  const who = msg.from?.username ? `@${msg.from.username}` : `${(msg.from?.first_name ?? 'someone').slice(0, 40)} (id ${msg.from?.id ?? '?'})`;
+  return `Question the bot could not answer, in ${where}, from ${who}:\n\n${text.slice(0, 500)}`;
+}
+
+/** One answer for a topic: a fixed text, or the live rate */
+function answer(topic: Topic, chatId: number, replyTo?: number): Action {
+  if (topic === 'rate') return { kind: 'rate', chatId, ...(replyTo ? { replyTo } : {}) };
+  return { kind: 'send', chatId, text: TEXT[topic], replyTo };
+}
 
 function escapeHtml(t: string): string {
   return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -214,16 +309,34 @@ export async function decide(update: TgUpdate, env: Pick<TelegramEnv, 'TELEGRAM_
     }
     const t = COMMANDS[cmd];
     if (!t) return isPrivate ? [{ kind: 'send', chatId, text: TEXT.help }] : [];
-    return [{ kind: 'send', chatId, text: TEXT[t], replyTo: isPrivate ? undefined : msg.message_id }];
+    if (t === 'help') return [{ kind: 'send', chatId, text: TEXT.help, replyTo: isPrivate ? undefined : msg.message_id }];
+    return [answer(t, chatId, isPrivate ? undefined : msg.message_id)];
   }
 
+  // Pasted secret words: warn at once, everywhere, and never pass the message on
+  if (looksLikeSeed(text)) return [{ kind: 'send', chatId, text: TEXT.seed, replyTo: isPrivate ? undefined : msg.message_id }];
+
+  const owner = Number(env.TELEGRAM_OWNER_ID);
+  const tellOwner = async (): Promise<Action[]> =>
+    owner && msg.from?.id !== owner && (await cool.take(`owner:${chatId}`, 60)) ? [{ kind: 'send', chatId: owner, text: ownerNote(msg, text) }] : [];
+
   const topic = topicOf(text);
-  if (isPrivate) return [{ kind: 'send', chatId, text: topic ? TEXT[topic] : TEXT.help }];
+  if (isPrivate) {
+    if (topic) return [answer(topic, chatId)];
+    // A real question it can't answer goes to the founder; a greeting gets the menu
+    if (looksLikeQuestion(text)) return [{ kind: 'send', chatId, text: TEXT.unknownPrivate }, ...(await tellOwner())];
+    return [{ kind: 'send', chatId, text: TEXT.help }];
+  }
 
   // Groups: only clear questions about GoodCash, and the same answer at most every 10 minutes
-  if (!topic || !looksLikeQuestion(text)) return [];
+  if (!looksLikeQuestion(text)) return [];
+  if (!topic) {
+    if (!aboutGoodCash(text)) return [];
+    const reply: Action[] = (await cool.take(`answer:${chatId}:unknown`, 600)) ? [{ kind: 'send', chatId, text: TEXT.unknownGroup, replyTo: msg.message_id }] : [];
+    return [...reply, ...(await tellOwner())];
+  }
   if (!(await cool.take(`answer:${chatId}:${topic}`, 600))) return [];
-  return [{ kind: 'send', chatId, text: TEXT[topic], replyTo: msg.message_id }];
+  return [answer(topic, chatId, msg.message_id)];
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -278,6 +391,8 @@ export interface BotDeps {
   chain?: RemindDeps['chain'];
   /** People who moved money so far (from the stats) */
   readMoneyPeople: () => Promise<number | null>;
+  /** Naira per dollar right now, for /rate (null when unavailable) */
+  readRate?: () => Promise<number | null>;
   now?: () => number;
 }
 
@@ -297,7 +412,10 @@ export async function handleTelegramWebhook(request: Request, env: TelegramEnv, 
     const actions = await decide(update, env, kvCooldowns(env.ORDER_STORE));
     for (const a of actions) {
       if (a.kind === 'send') await sendMessage(token, a.chatId, a.text, a.replyTo, deps.fetchFn, a.html === true);
-      else if (a.kind === 'remind') {
+      else if (a.kind === 'rate') {
+        const r = deps.readRate ? await deps.readRate().catch(() => null) : null;
+        await sendMessage(token, a.chatId, rateText(r), a.replyTo, deps.fetchFn);
+      } else if (a.kind === 'remind') {
         await saveReminder(env.ORDER_STORE, a.chatId, a.wallet);
         const chain = deps.chain ?? liveChain(env.CELO_RPC_URL || 'https://forno.celo.org', deps.fetchFn as typeof fetch | undefined);
         const st = (await chain([a.wallet]).catch(() => null))?.get(a.wallet);
@@ -351,11 +469,17 @@ export async function runTelegramSchedule(env: TelegramEnv, origin: string, deps
       commands: [
         { command: 'help', description: 'What I can help with' },
         { command: 'cashout', description: 'Cash out G$ to your bank' },
+        { command: 'naira', description: 'When your naira lands' },
+        { command: 'problem', description: 'Something went wrong' },
+        { command: 'rate', description: "Today's rate" },
+        { command: 'fees', description: 'What it costs' },
+        { command: 'send', description: 'Send G$ to an @name' },
+        { command: 'ask', description: 'Ask someone to pay you' },
+        { command: 'name', description: 'Your @name and picture' },
         { command: 'minimum', description: 'The smallest cash out' },
         { command: 'celo', description: 'The network fee and CELO' },
         { command: 'claim', description: 'Your free G$ every day' },
         { command: 'topup', description: 'Add G$ with naira' },
-        { command: 'naira', description: 'When your naira lands' },
         { command: 'safety', description: 'Staying safe' },
         { command: 'remind', description: 'Get a message when you can cash out' },
         { command: 'stop', description: 'Stop reminders' },

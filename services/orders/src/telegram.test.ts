@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { countText, decide, mentionOf, handleTelegramWebhook, looksLikeQuestion, runTelegramSchedule, TEXT, topicOf, webhookSecret, type Cooldowns, type TgUpdate } from './telegram';
+import { countText, decide, looksLikeSeed, ownerNote, rateText, mentionOf, handleTelegramWebhook, looksLikeQuestion, runTelegramSchedule, TEXT, topicOf, webhookSecret, type Cooldowns, type TgUpdate } from './telegram';
 
 const TOKEN = '123:test-token-made-up';
 const OWNER = '555';
@@ -173,8 +173,9 @@ describe('schedule', () => {
 
 describe('count text', () => {
   it('says how many to go, and when the goal is reached', () => {
-    expect(countText(82, null)).toContain('68 to go');
-    expect(countText(150, null)).toContain('Reached');
+    expect(countText(82, null)).toContain('368 to go');
+    expect(countText(82, null)).toContain('by 31 January');
+    expect(countText(450, null)).toContain('Reached');
   });
 });
 
@@ -185,5 +186,91 @@ describe('tagging new members', () => {
   });
   it('the welcome text itself is safe to send as HTML', () => {
     expect(TEXT.welcome('X')).not.toMatch(/[<>&]/);
+  });
+});
+
+describe('the questions people really ask (22 Dec 2026)', () => {
+  const cases: Array<[string, string]> = [
+    ['How do I send G$ to my friend?', 'send'],
+    ['How can I change my username?', 'name'],
+    ['how do I ask someone to pay me?', 'ask'],
+    ['What is the rate today?', 'rate'],
+    ['How much is 10000 G$ in naira?', 'rate'],
+    ['what are the charges?', 'fees'],
+    ['My cash out failed, what do I do?', 'problem'],
+    ['I was refunded, how do I get my money?', 'problem'],
+    ['The app is not working', 'problem'],
+    ['I cannot log in', 'problem'],
+    ['e never enter my account o', 'naira'],
+    ['I no see my money', 'naira'],
+    ['how do I connect my wallet?', 'wallet'],
+    ['how do I send my G$ to my bank?', 'cashout'],
+    ['my naira has not arrived', 'naira'],
+    ['is this legit?', 'safety'],
+    ['My name is Tunde, how do I cash out?', 'cashout'],
+    ['How do I cash out from my wallet?', 'cashout'],
+  ];
+  it.each(cases)('%s → %s', (q, t) => expect(topicOf(q)).toBe(t));
+
+  it('Pidgin questions count as questions in groups', () => {
+    expect(looksLikeQuestion('e never enter my account o')).toBe(true);
+    expect(looksLikeQuestion('I no see my money')).toBe(true);
+    expect(looksLikeQuestion('wetin be the rate')).toBe(true);
+  });
+
+  it('the rate answer uses the live price, and still helps when it is not available', () => {
+    expect(rateText(1486.14)).toContain('$1 = ₦1,486.');
+    expect(rateText(null)).not.toContain('₦');
+    expect(rateText(null)).toContain('Cash out screen');
+  });
+
+  it('/rate and a rate question become a live rate answer', async () => {
+    expect(await decide(dm('/rate'), {}, free)).toEqual([{ kind: 'rate', chatId: 7 }]);
+    expect(await decide(group('What is the rate today?'), {}, free)).toEqual([{ kind: 'rate', chatId: -100, replyTo: 9 }]);
+  });
+
+  it('a GoodCash question with no answer: one reply in the group, and the founder is told', async () => {
+    const out = await decide(group('Can I use GoodCash from Ghana?'), { TELEGRAM_OWNER_ID: OWNER }, free);
+    expect(out[0]).toEqual({ kind: 'send', chatId: -100, text: TEXT.unknownGroup, replyTo: 9 });
+    expect(out[1]).toMatchObject({ kind: 'send', chatId: 555 });
+    expect((out[1] as { text: string }).text).toContain('Can I use GoodCash from Ghana?');
+    expect((out[1] as { text: string }).text).toContain('the group GoodCash');
+  });
+
+  it('stays quiet on group questions that are not about GoodCash', async () => {
+    expect(await decide(group('who is watching the match tonight?'), { TELEGRAM_OWNER_ID: OWNER }, free)).toEqual([]);
+  });
+
+  it('a private question with no answer says the team was told, and tells the founder', async () => {
+    const out = await decide(dm('Can I use GoodCash from Ghana?'), { TELEGRAM_OWNER_ID: OWNER }, free);
+    expect(out[0]).toEqual({ kind: 'send', chatId: 7, text: TEXT.unknownPrivate });
+    expect(out[1]).toMatchObject({ kind: 'send', chatId: 555 });
+  });
+
+  it('the founder is not told twice within a minute from the same chat, and never about their own messages', async () => {
+    expect(await decide(dm('Can I use GoodCash from Ghana?'), { TELEGRAM_OWNER_ID: OWNER }, busy)).toEqual([{ kind: 'send', chatId: 7, text: TEXT.unknownPrivate }]);
+    const own = await decide(dm('Can I use GoodCash from Ghana?', 555), { TELEGRAM_OWNER_ID: OWNER }, free);
+    expect(own).toEqual([{ kind: 'send', chatId: 555, text: TEXT.unknownPrivate }]);
+  });
+
+  it('pasted secret words get a warning and are never passed on', async () => {
+    const seed = 'apple river stone cloud happy tiger lemon music paper green window orange';
+    expect(looksLikeSeed(seed)).toBe(true);
+    expect(looksLikeSeed('how do I cash out my G$ to my bank account today please help me')).toBe(false);
+    expect(looksLikeSeed('apple river stone')).toBe(false);
+    expect(await decide(dm(seed), { TELEGRAM_OWNER_ID: OWNER }, free)).toEqual([{ kind: 'send', chatId: 7, text: TEXT.seed }]);
+    expect(await decide(group(seed), { TELEGRAM_OWNER_ID: OWNER }, free)).toEqual([{ kind: 'send', chatId: -100, text: TEXT.seed, replyTo: 9 }]);
+  });
+
+  it('the note to the founder is plain and short', () => {
+    const n = ownerNote({ chat: { type: 'private' }, from: { id: 9, first_name: 'Ada' } }, 'x'.repeat(900));
+    expect(n).toContain('a private chat');
+    expect(n).toContain('Ada (id 9)');
+    expect(n.length).toBeLessThan(700);
+  });
+
+  it('the old "reply here and an admin will check" promise is gone', () => {
+    expect(TEXT.naira).not.toMatch(/reply here/i);
+    expect(TEXT.naira).toContain('Contact support');
   });
 });
