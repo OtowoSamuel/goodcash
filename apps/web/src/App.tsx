@@ -63,6 +63,8 @@ import { MAGIC_ENABLED, finishMagicLogin, restoreMagic, disconnectMagic, magicEm
 import { PendingPayoutCard } from './components/PendingPayoutCard';
 import { GetFasterCard, GetFasterModal, useCampaigns } from './components/GetFaster';
 import { reportIssue } from './lib/diag';
+import { Avatar, ProfileIntro, ProfileModal } from './components/Profile';
+import { cachedProfile, countVisit, fetchProfile, introSeen, markIntroSeen, type Profile } from './lib/profile';
 
 export const PENDING_PAYOUT_KEY = 'goodcash_pending_payout';
 
@@ -718,6 +720,7 @@ export function App({
         setTimeout(refresh, 4000);
         // Right after a claim, someone who has not voted for GoodCash yet may be asked to support it
         afterClaimRef.current?.();
+        setProfileMoment(true);
       }}
       onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined}
       onShownChange={setClaimShown}
@@ -811,6 +814,7 @@ export function App({
     popupOpen: addOpen,
     onArrived: () => {
       setOkNotice('Your G$ is in your wallet.');
+      setProfileMoment(true);
       refreshGBalance();
     },
   });
@@ -818,6 +822,26 @@ export function App({
   const [walletSheetOpen, setWalletSheetOpen] = useState(false);
   // Send G$ to another wallet: only email wallets, which have no wallet app of their own to send from
   const [sendOpen, setSendOpen] = useState(false);
+  // Profiles (board "Your avatar and @name", 21 Dec 2026): given automatically, shown in the wallet button
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [introOpen, setIntroOpen] = useState(false);
+  /** A claim or a top-up just finished: a good moment for "This is you" */
+  const [profileMoment, setProfileMoment] = useState(false);
+  const visitsRef = useRef(0);
+  useEffect(() => {
+    setProfile(null);
+    setIntroOpen(false);
+    setProfileMoment(false);
+    if (!walletAddress || isDemoMode) return;
+    setProfile(cachedProfile(walletAddress));
+    visitsRef.current = countVisit(walletAddress);
+    let live = true;
+    void fetchProfile(walletAddress).then((p) => live && p && setProfile(p));
+    return () => {
+      live = false;
+    };
+  }, [walletAddress, isDemoMode]);
   // Email wallets: the email they signed in with, so a cash out emails them without typing it
   const [signInEmail, setSignInEmail] = useState<string | null>(null);
   useEffect(() => {
@@ -1684,6 +1708,22 @@ export function App({
   );
   afterClaimRef.current = votePrompt.afterClaim;
 
+  // "This is you", once: after a first win (a claim, a top-up, or a paid cash out) or on the second visit, and only on
+  // Home with nothing else open, so it never gets in the way of money moving
+  const profileGate =
+    onHome && !showWelcome && !appVoteOpen && !verifyGateOpen && !verifyReturn && !addOpen && !walletSheetOpen && !magicOpen && !pendingQuote && !trackerData && !votePrompt.open && !sendOpen && !profileOpen;
+  const hadWin = profileMoment || history.some((h) => h.steps?.paidInNaira === 'completed');
+  useEffect(() => {
+    if (!walletAddress || !profile || introOpen || !profileGate || introSeen(walletAddress)) return;
+    if (!hadWin && visitsRef.current < 2) return;
+    const t = setTimeout(() => setIntroOpen(true), 1500);
+    return () => clearTimeout(t);
+  }, [walletAddress, profile, introOpen, profileGate, hadWin]);
+  const closeIntro = () => {
+    if (walletAddress) markIntroSeen(walletAddress);
+    setIntroOpen(false);
+  };
+
   return (
     <div className="gc gc-root min-h-screen flex flex-col">
       {magicOpen && (
@@ -1779,6 +1819,28 @@ export function App({
           onClose={() => setFasterOpen(false)}
         />
       )}
+      {introOpen && profile && walletAddress && (
+        <ProfileIntro
+          profile={profile}
+          onDone={closeIntro}
+          onChange={() => {
+            closeIntro();
+            setProfileOpen(true);
+          }}
+        />
+      )}
+      {profileOpen && profile && walletAddress && (
+        <ProfileModal
+          wallet={walletAddress}
+          profile={profile}
+          onClose={() => setProfileOpen(false)}
+          onSaved={(p) => {
+            setProfile(p);
+            setProfileOpen(false);
+            setOkNotice('Profile saved.');
+          }}
+        />
+      )}
       {walletSheetOpen && walletAddress && (
         <Modal
           label="Your wallet"
@@ -1796,6 +1858,20 @@ export function App({
             </div>
           }
         >
+          {profile && (
+            <button
+              type="button"
+              className="gc-btn gc-btn--white gc-hit gc-wsheet__profile"
+              onClick={() => {
+                setWalletSheetOpen(false);
+                setProfileOpen(true);
+              }}
+            >
+              <Avatar index={profile.avatar} size={28} />
+              @{profile.name}
+              <span className="gc-wsheet__edit">Edit</span>
+            </button>
+          )}
           <div className="gc-card">
             <div className="gc-lab">Connected</div>
             <div className="gc-copyrow" style={{ marginTop: 4 }}>
@@ -1931,6 +2007,8 @@ export function App({
         onConnectWallet={handleConnectWallet}
         onDisconnectWallet={handleDisconnectWallet}
         onSend={walletAddress ? () => setSendOpen(true) : undefined}
+        profile={walletAddress ? profile : null}
+        onEditProfile={walletAddress && profile ? () => setProfileOpen(true) : undefined}
         language={language}
         isDemoMode={isDemoMode}
       />
@@ -2429,8 +2507,12 @@ export function App({
                       className="gc-phero__wallet gc-hit"
                       onClick={walletAddress ? () => setWalletSheetOpen(true) : () => void handleConnectWallet()}
                     >
-                      <span className="gc-phero__avatar"><Icon name="user" size={18} /></span>
-                      {walletAddress ? <>{walletAddress.slice(0, 6) + '…' + walletAddress.slice(-4)}<Icon name="chevronDown" size={16} /></> : 'Connect wallet'}
+                      {walletAddress && profile ? (
+                        <span className="gc-phero__avatar gc-phero__avatar--img"><Avatar index={profile.avatar} size={30} /></span>
+                      ) : (
+                        <span className="gc-phero__avatar"><Icon name="user" size={18} /></span>
+                      )}
+                      {walletAddress ? <>{profile ? `@${profile.name}` : walletAddress.slice(0, 6) + '…' + walletAddress.slice(-4)}<Icon name="chevronDown" size={16} /></> : 'Connect wallet'}
                     </button>
                     <button type="button" className="gc-phero__help gc-hit" aria-label="Help and more" onClick={() => setMoreTick((n) => n + 1)}>
                       <Icon name="question" size={22} />

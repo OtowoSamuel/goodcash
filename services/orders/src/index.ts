@@ -33,7 +33,8 @@ import { askClaimGas } from './claimGas';
 import { checkWaitingFriends, inviterFrom, isWallet, joinReferral, liveChain, payRewards, referralSummary, rpcFor, type ReferralEnv } from './referral';
 import { recordClaim, type ClaimRecordEnv } from './claimRecord';
 import { parseRegisterBody, registerWithFlowState } from './vote';
-import { giveVoteFee, tankStatusInfo, tankStatus, type TankEnv } from './voteTank';
+import { giveVoteFee, tankStatusInfo, tankStatus, personOf, type TankEnv, type TankDeps } from './voteTank';
+import { ensureProfile, liveProfileDeps, profileStatus, updateProfile } from './profile';
 
 // The lock service (a Durable Object class) must be exported from the worker's entry file
 export { KeyLock } from './lock';
@@ -3226,14 +3227,34 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   if (m === 'POST' && pathname === TELEGRAM_WEBHOOK_PATH) return handleTelegramWebhook(request, env, { readMoneyPeople: () => readMoneyPeople(env) });
 
   // Read-only endpoints share a looser limit (many people sit behind one phone-network address)
-  if (m === 'GET' && (pathname === '/rates' || pathname === '/onramp/quote' || /^\/(institutions|orders|swaps\/0x)/i.test(pathname) || pathname === '/stats' || pathname === '/referral/me' || pathname === '/referral/stats' || pathname === '/vote/tank/status' || pathname === '/verified' || pathname === '/campaigns' || pathname === '/bonus/me')) {
+  if (m === 'GET' && (pathname === '/rates' || pathname === '/onramp/quote' || /^\/(institutions|orders|swaps\/0x)/i.test(pathname) || pathname === '/stats' || pathname === '/referral/me' || pathname === '/referral/stats' || pathname === '/vote/tank/status' || pathname === '/verified' || pathname === '/campaigns' || pathname === '/bonus/me' || pathname === '/profile')) {
     const limited = await checkRateLimit(request, env, 'read', 'read');
     if (limited) return limited;
   }
 
   // Requests that carry free text can't be huge
-  if (m === 'POST' && (['/support', '/diag', '/notify', '/vote/register', '/vote/tank', '/cashout/fee', '/send/fee'].includes(pathname) || /^\/onramp\/orders\/[^/]+\/(notify|arrived)$/i.test(pathname))) {
+  if (m === 'POST' && (['/support', '/diag', '/notify', '/vote/register', '/vote/tank', '/cashout/fee', '/send/fee', '/profile'].includes(pathname) || /^\/onramp\/orders\/[^/]+\/(notify|arrived)$/i.test(pathname))) {
     if (Number(request.headers.get('Content-Length') ?? '0') > 16_384) return err('Request too large', 413);
+  }
+
+  // Profiles: everyone's avatar and @name (board "Your avatar and @name", 21 Dec 2026). GET makes one the first time.
+  if (pathname === '/profile' && (m === 'GET' || m === 'POST')) {
+    const deps = liveProfileDeps(env, (w) => personOf({ rpc: rpcFor(env) } as unknown as TankDeps, w));
+    if (m === 'GET') {
+      const wallet = url.searchParams.get('wallet') ?? '';
+      if (!isWallet(wallet)) return err('Unknown wallet', 400);
+      try {
+        return json(await ensureProfile(deps, wallet), 200, { 'Cache-Control': 'no-store' });
+      } catch (e) {
+        console.error('[profile] read failed', e);
+        return err('Please try again.', 503);
+      }
+    }
+    const limited = await checkRateLimit(request, env, 'profile', 'strict');
+    if (limited) return limited;
+    const body = await request.json().catch(() => null);
+    const result = await updateProfile(deps, body);
+    return json(result, profileStatus(result));
   }
 
   // Get G$ faster: the partner campaigns that are live now, and a count each time someone taps Open on one

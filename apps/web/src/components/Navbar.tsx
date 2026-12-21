@@ -4,6 +4,8 @@ import type { Language } from '../lib/i18n';
 import { getTranslations } from '../lib/i18n';
 import { ROUTER_ADDRESS, BLOCKSCOUT_URL } from './SafetyBanner';
 import { CopyButton } from './CopyButton';
+import { Avatar } from './Profile';
+import type { Profile } from '../lib/profile';
 
 export interface NavbarProps {
   currentTab: 'home' | 'cashout' | 'history' | 'offramp';
@@ -13,6 +15,10 @@ export interface NavbarProps {
   onDisconnectWallet: () => void;
   /** Send G$ to another wallet (email wallets only); left out hides the menu item */
   onSend?: () => void;
+  /** The person's avatar and @name; shown in place of the address when known */
+  profile?: Profile | null;
+  /** Opens "Your profile"; left out hides the menu item */
+  onEditProfile?: () => void;
   language: Language;
   isDemoMode?: boolean;
 }
@@ -24,6 +30,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onConnectWallet,
   onDisconnectWallet,
   onSend,
+  profile = null,
+  onEditProfile,
   language,
   isDemoMode = false,
 }) => {
@@ -95,8 +103,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               {walletAddress ? (
                 <>
-                  <span className="gc-chip__avatar"><Icon name="user" size={16} /></span>
-                  {shortenAddress(walletAddress)}
+                  {profile ? (
+                    <span className="gc-chip__avatar gc-chip__avatar--img"><Avatar index={profile.avatar} size={26} /></span>
+                  ) : (
+                    <span className="gc-chip__avatar"><Icon name="user" size={16} /></span>
+                  )}
+                  {profile ? `@${profile.name}` : shortenAddress(walletAddress)}
                   <Icon name="chevronDown" size={16} />
                 </>
               ) : t.connectWallet}
@@ -131,6 +143,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   View on Blockscout ↗
                 </a>
+                {onEditProfile && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onEditProfile();
+                      setWalletMenuOpen(false);
+                    }}
+                    className="gc-btn gc-btn--white gc-hit"
+                    style={{ height: '36px', fontSize: '13px', marginBottom: '8px' }}
+                  >
+                    Edit profile
+                  </button>
+                )}
                 {onSend && (
                   <button
                     type="button"
@@ -189,8 +214,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               {walletAddress ? (
                 <>
-                  <span className="gc-chip__avatar"><Icon name="user" size={16} /></span>
-                  {shortenAddress(walletAddress)}
+                  {profile ? (
+                    <span className="gc-chip__avatar gc-chip__avatar--img"><Avatar index={profile.avatar} size={26} /></span>
+                  ) : (
+                    <span className="gc-chip__avatar"><Icon name="user" size={16} /></span>
+                  )}
+                  {profile ? `@${profile.name}` : shortenAddress(walletAddress)}
                   <Icon name="chevronDown" size={16} />
                 </>
               ) : t.connectWallet}
