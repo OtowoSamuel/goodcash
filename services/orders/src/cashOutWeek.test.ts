@@ -75,20 +75,29 @@ describe('Cash Out Week: GoodCash pays the network fee', () => {
     expect(await giveCashOutFee(s.env, await signed(), s.deps)).toMatchObject({ ok: true, status: 'sent' });
     const again = setup({ env: {} });
     for (const [k, v] of s.k.m) again.k.m.set(k, v);
-    expect(await giveCashOutFee({ ...again.env }, await signed(), again.deps)).toMatchObject({ ok: true, status: 'sent' });
+    expect(await giveCashOutFee({ ...again.env }, await signed(), again.deps, async () => true)).toMatchObject({ ok: true, status: 'sent' }); // after a cash out
   });
 
-  it('at most 3 a day per person (security audit 22 Dec 2026), then "already"; a new day starts again', async () => {
+  it('no limit, but the next fee waits until the last one was used for a cash out (security audit 22 Dec 2026)', async () => {
     const s = setup();
-    for (let i = 0; i < 3; i++) {
-      s.deps.rpc = ((orig) => async (m: string, p: unknown[]) => (m === 'eth_getBalance' && String(p[0]).toLowerCase() === ME ? '0x0' : orig(m, p)))(s.deps.rpc);
-      expect(await giveCashOutFee(s.env, await signed(), s.deps)).toMatchObject({ ok: true, status: 'sent' });
+    let cashedOut: boolean | null = false;
+    const check = async () => cashedOut;
+    const empty = () => { s.deps.rpc = ((orig) => async (m: string, p: unknown[]) => (m === 'eth_getBalance' && String(p[0]).toLowerCase() === ME ? '0x0' : orig(m, p)))(s.deps.rpc); };
+    empty();
+    expect(await giveCashOutFee(s.env, await signed(), s.deps, check)).toMatchObject({ ok: true, status: 'sent' });
+    // CELO moved away without a cash out: no second fee
+    empty();
+    expect(await giveCashOutFee(s.env, await signed(), s.deps, check)).toEqual({ ok: false, reason: 'already' });
+    // The explorer cannot answer: try again later, nothing sent
+    cashedOut = null;
+    expect(await giveCashOutFee(s.env, await signed(), s.deps, check)).toEqual({ ok: false, reason: 'busy' });
+    // They cashed out: the next fee is given, and again after each cash out
+    for (let i = 0; i < 4; i++) {
+      cashedOut = true;
+      empty();
+      expect(await giveCashOutFee(s.env, await signed(), s.deps, check)).toMatchObject({ ok: true, status: 'sent' });
     }
-    expect(await giveCashOutFee(s.env, await signed(), s.deps)).toEqual({ ok: false, reason: 'already' });
-    expect(s.sends).toHaveLength(3);
-    const tomorrow = setup({ now: NOW + 86_400_000 });
-    for (const [k, v] of s.k.m) tomorrow.k.m.set(k, v);
-    expect(await giveCashOutFee(tomorrow.env, await signed(NOW + 86_400_000), tomorrow.deps)).toMatchObject({ ok: true, status: 'sent' });
+    expect(s.sends).toHaveLength(5);
   });
 
   it('only for verified people whose G$ already covers the minimum', async () => {

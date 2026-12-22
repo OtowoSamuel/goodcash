@@ -16,12 +16,14 @@ import { recoverMessageAddress, type Hex } from 'viem';
 import { claimLock } from './lock';
 import { G_TOKEN } from './referral';
 import { VOTE_CHAIN_ID } from './vote';
+import { explorerUrl } from './explorer';
 import { balanceOf, celoToWei, liveDeps, personOf, toCelo, type TankDeps, type TankEnv } from './voteTank';
 
 export interface CashOutFeeEnv extends TankEnv {
   CASHOUT_FEE_ENABLED?: string;
-  /** Most free fees one person gets in a day (default 3) */
-  CASHOUT_FEE_PER_PERSON?: string;
+  ROUTER_V2_ADDRESS?: string;
+  BLOCKSCOUT_URL?: string;
+  BLOCKSCOUT_API_KEY?: string;
   /** Last moment it can be asked for (ISO date). Default: 15 Dec 2026, 23:59:59 Lagos time */
   CASHOUT_FEE_UNTIL?: string;
   /** G$ the wallet must already hold (default 5000) */
@@ -75,7 +77,36 @@ export interface CashOutFeeInput {
   signature: string;
 }
 
-export async function giveCashOutFee(env: CashOutFeeEnv, input: CashOutFeeInput, deps: TankDeps | null = liveDeps(env)): Promise<CashOutFeeResult> {
+/**
+ * Did this wallet send G$ to the cash out router after `sinceMs`? Asked of the block explorer (one call). Null when the
+ * explorer cannot answer, so the caller can say "try again" rather than guess.
+ */
+export type CashedOutSince = (wallet: string, sinceMs: number) => Promise<boolean | null>;
+
+export function liveCashedOutSince(env: CashOutFeeEnv, fetchFn: typeof fetch = fetch): CashedOutSince {
+  const router = (env.ROUTER_V2_ADDRESS ?? '').toLowerCase();
+  return async (wallet, sinceMs) => {
+    if (!/^0x[0-9a-f]{40}$/.test(router)) return null;
+    try {
+      const res = await fetchFn(explorerUrl(env, `/api/v2/addresses/${wallet.toLowerCase()}/token-transfers?type=ERC-20&filter=from&token=${G_TOKEN}`), {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) return null;
+      const d = (await res.json()) as { items?: Array<{ to?: { hash?: string }; timestamp?: string }> };
+      return (d.items ?? []).some((it) => String(it.to?.hash ?? '').toLowerCase() === router && Date.parse(String(it.timestamp ?? '')) >= sinceMs - 60_000);
+    } catch {
+      return null;
+    }
+  };
+}
+
+export async function giveCashOutFee(
+  env: CashOutFeeEnv,
+  input: CashOutFeeInput,
+  deps: TankDeps | null = liveDeps(env),
+  cashedOutSince: CashedOutSince = liveCashedOutSince(env),
+): Promise<CashOutFeeResult> {
   if (env.CASHOUT_FEE_ENABLED !== 'true' || !deps) return { ok: false, reason: 'off' };
   if (!cashOutFeeOpen(env, deps.now())) return { ok: false, reason: 'ended' };
 
@@ -119,17 +150,34 @@ export async function giveCashOutFee(env: CashOutFeeEnv, input: CashOutFeeInput,
     return { ok: false, reason: 'error' };
   }
   if (!lock.ok) return { ok: false, reason: 'busy' };
-  // A few a day per person (security audit 22 Dec 2026): with no limit, one verified person with 5,000 G$ could take the
-  // fee again and again and empty the tank that also pays vote and send fees. CASHOUT_FEE_PER_PERSON changes it.
+  // No limit on how often (founder, 15 and 22 Dec 2026), but each fee must be used for a cash out before the next one
+  // (security audit 22 Dec 2026: otherwise one person with 5,000 G$ could take it again and again and empty the tank
+  // that also pays vote and send fees). After a fee, the next one waits until that person's G$ reaches the cash out
+  // router. If they never cash out, the wait ends after a day.
   const day = new Date(deps.now()).toISOString().slice(0, 10);
   const markerKey = `cashfee:${person}:${deps.now()}`;
-  const personDayKey = `cashfee:p:${person}:${day}`;
+  const waitKey = `cashfee:wait:${person}`;
   let markerWritten = false;
   try {
-    const mine = Number((await env.ORDER_STORE.get(personDayKey)) ?? '0') || 0;
-    const perRaw = Number(env.CASHOUT_FEE_PER_PERSON ?? '3');
-    const per = Number.isFinite(perRaw) && perRaw > 0 ? perRaw : 3;
-    if (mine >= per) return { ok: false, reason: 'already' };
+    const waitRaw = await env.ORDER_STORE.get(waitKey);
+    if (waitRaw) {
+      let w: { wallet?: string; at?: number } = {};
+      try {
+        w = JSON.parse(waitRaw) as typeof w;
+      } catch {
+        w = {};
+      }
+      const since = Number(w.at) || 0;
+      const wallets = [...new Set([String(w.wallet ?? '').toLowerCase(), wallet].filter((x) => /^0x[0-9a-f]{40}$/.test(x)))];
+      let used = false;
+      let unknown = false;
+      for (const x of wallets) {
+        const r = await cashedOutSince(x, since);
+        if (r === true) used = true;
+        if (r === null) unknown = true;
+      }
+      if (!used) return { ok: false, reason: unknown ? 'busy' : 'already' };
+    }
     const dayKey = `cashfee:day:${day}`;
     const used = Number((await env.ORDER_STORE.get(dayKey)) ?? '0') || 0;
     const capRaw = Number(env.CASHOUT_FEE_DAILY_CAP ?? '80');
@@ -148,7 +196,7 @@ export async function giveCashOutFee(env: CashOutFeeEnv, input: CashOutFeeInput,
     const hash = await deps.tank.send(wallet, amount);
     await env.ORDER_STORE.put(markerKey, JSON.stringify({ at: deps.now(), wallet, hash, celo: toCelo(amount) }), { expirationTtl: 400 * 86400 });
     await env.ORDER_STORE.put(dayKey, String(used + 1), { expirationTtl: DAY_SECONDS });
-    await env.ORDER_STORE.put(personDayKey, String(mine + 1), { expirationTtl: 2 * DAY_SECONDS });
+    await env.ORDER_STORE.put(waitKey, JSON.stringify({ wallet, at: deps.now() }), { expirationTtl: DAY_SECONDS });
     return { ok: true, status: 'sent', hash, amountCelo: toCelo(amount) };
   } catch (e) {
     if (markerWritten) await env.ORDER_STORE.delete(markerKey).catch(() => undefined);

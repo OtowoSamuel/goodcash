@@ -91,8 +91,6 @@ SEND_FEE_ENABLED = "true"
 SEND_FEE_PER_PERSON = "5"
 SEND_FEE_DAILY_CAP = "200"
 CASHOUT_FEE_MIN_G = "5000"
-# At most this many free cash out fees per person per day (security audit 22 Dec 2026: no limit let one person empty the tank)
-CASHOUT_FEE_PER_PERSON = "3"
 CASHOUT_FEE_DAILY_CAP = "80"
 BONUS_ENABLED = "true"
 BONUS_G = "1900"
