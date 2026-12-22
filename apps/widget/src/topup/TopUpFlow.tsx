@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GOODCASH_CSS, themeVars, type GoodCashTheme } from '@goodcash/react';
 import { TEST_WALLET, type GoodCash, type TopUp, type TopUpAsset, type TopUpQuote } from '@goodcash/sdk';
+import { WalletCard, type WalletSource } from './WalletCard';
 import { createOrder, fetchInstitutions, formatNaira, ONRAMP_MIN_NAIRA, isAdultDate, makeAppApi, verifyAccountName, type Institution, type OnrampOrder } from './api';
 
 export type TopUpEventType = 'topup.created' | 'topup.paid_in' | 'topup.delivered' | 'topup.failed';
@@ -10,6 +11,10 @@ interface Props {
   theme: GoodCashTheme;
   /** The customer's wallet (live mode). Test mode needs none. Nothing is signed: the G$ arrives in it by itself. */
   wallet?: string;
+  /** How we know the wallet is the customer's; 'link' (only written in the link) needs a tap to confirm */
+  walletSource?: WalletSource;
+  /** The partner app's name, shown on a wallet it passed */
+  partnerName?: string;
   apiBase: string;
   defaultNaira?: string;
   defaultAsset?: TopUpAsset;
@@ -36,13 +41,15 @@ function amountText(n: number, asset: TopUpAsset): string {
 }
 
 /** Add G$ (or CELO) with naira: amount, details, pay by bank transfer, then it arrives in the wallet by itself. */
-export function TopUpFlow({ client, theme, wallet, apiBase, defaultNaira, defaultAsset, partnerRef, onEvent, onClose }: Props) {
+export function TopUpFlow({ client, theme, wallet, walletSource = 'connected', partnerName, apiBase, defaultNaira, defaultAsset, partnerRef, onEvent, onClose }: Props) {
   ensureStyles();
   const test = client.mode === 'test';
   const api = useMemo(() => makeAppApi(apiBase), [apiBase]);
   const who = test ? TEST_WALLET : wallet ?? '';
 
   const [stage, setStage] = useState<Stage>('amount');
+  const needsTap = walletSource === 'link';
+  const [mine, setMine] = useState(false);
   const [naira, setNaira] = useState(defaultNaira ?? '');
   const [asset, setAsset] = useState<TopUpAsset>(defaultAsset ?? 'g');
   const [quote, setQuote] = useState<TopUpQuote | null>(null);
@@ -282,9 +289,10 @@ export function TopUpFlow({ client, theme, wallet, apiBase, defaultNaira, defaul
               ))}
             </div>
           )}
+          {who && <WalletCard wallet={who} apiBase={apiBase} what={what} source={walletSource} partnerName={partnerName} confirmed={mine} onConfirm={setMine} />}
           {quoteError && <p className="gcw-err">{quoteError}</p>}
           {error && <p className="gcw-err">{error}</p>}
-          <button type="button" className="gcw-btn" disabled={!quote || busy || (!test && !who)} onClick={start}>
+          <button type="button" className="gcw-btn" disabled={!quote || busy || (!test && !who) || (needsTap && !mine)} onClick={start}>
             {busy ? 'Please wait…' : 'Continue'}
           </button>
         </>
@@ -373,6 +381,7 @@ export function TopUpFlow({ client, theme, wallet, apiBase, defaultNaira, defaul
                   <div className="gcw-row"><span>Account number</span><b>{order.bank.accountIdentifier}</b></div>
                   <div className="gcw-row"><span>Account name</span><b>{order.bank.accountName}</b></div>
                 </div>
+                <WalletCard wallet={who} apiBase={apiBase} what={what} source={walletSource === 'link' ? 'proven' : walletSource} partnerName={partnerName} confirmed onConfirm={() => undefined} />
               </>
             )
           )}

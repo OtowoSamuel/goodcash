@@ -101,6 +101,11 @@
       if (e.source !== from) return;
       var d = e.data || {};
       if (d.source !== 'goodcash') return;
+      // The widget asks which wallet this page passed, so a link written by someone else cannot pick the wallet
+      if (d.type === 'hello') {
+        e.source.postMessage({ source: 'goodcash-host', type: 'hello', nonce: d.nonce, wallet: o.wallet || null }, WIDGET);
+        return;
+      }
       if (d.type === 'sign_request') {
         sendWithSigner(o.signer, o.wallet, d.tx).then(
           function (hash) {

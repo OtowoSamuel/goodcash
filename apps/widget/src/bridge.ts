@@ -3,6 +3,7 @@ import type { SendFunction } from '@goodcash/sdk';
 
 export type HostMessage =
   | { source: 'goodcash'; type: 'ready' }
+  | { source: 'goodcash'; type: 'hello'; nonce: string }
   | { source: 'goodcash'; type: 'cashout.created' | 'cashout.sent' | 'cashout.paid' | 'cashout.failed'; cashOut: unknown }
   | { source: 'goodcash'; type: 'topup.created' | 'topup.paid_in' | 'topup.delivered' | 'topup.failed'; topUp: unknown }
   | { source: 'goodcash'; type: 'closed' }
@@ -43,4 +44,31 @@ export function hostSigner(origin: string, timeoutMs = 10 * 60_000): SendFunctio
       window.addEventListener('message', onMsg);
       postToHost(origin, { source: 'goodcash', type: 'sign_request', id, tx });
     });
+}
+
+/**
+ * Asks the page that opened this window which wallet it passed. Only an answer from that exact page (its origin and its
+ * window) with our one-time nonce counts, so a link written by someone else can never choose where the G$ goes.
+ * Resolves true when the page confirms this wallet, false otherwise (no answer within the time, or a different wallet).
+ */
+export function confirmHostWallet(origin: string, wallet: string, timeoutMs = 3000): Promise<boolean> {
+  const w = hostWindow();
+  if (!w) return Promise.resolve(false);
+  const nonce = `n_${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => done(false), timeoutMs);
+    function done(ok: boolean) {
+      clearTimeout(timer);
+      window.removeEventListener('message', onMsg);
+      resolve(ok);
+    }
+    function onMsg(e: MessageEvent) {
+      if (e.origin !== origin || e.source !== w) return;
+      const d = e.data as { source?: string; type?: string; nonce?: string; wallet?: string | null };
+      if (d?.source !== 'goodcash-host' || d.type !== 'hello' || d.nonce !== nonce) return;
+      done(typeof d.wallet === 'string' && d.wallet.toLowerCase() === wallet.toLowerCase());
+    }
+    window.addEventListener('message', onMsg);
+    postToHost(origin, { source: 'goodcash', type: 'hello', nonce });
+  });
 }

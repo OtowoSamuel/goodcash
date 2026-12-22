@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { GoodCash, type Signer } from '@goodcash/sdk';
 import { CashOutFlow, GoodCashProvider, type CashOutEvent } from '@goodcash/react';
 import { checkHost, readParams, type WidgetParams } from './params';
-import { hostSigner, postToHost } from './bridge';
+import { confirmHostWallet, hostSigner, postToHost } from './bridge';
+import type { WalletSource } from './topup/WalletCard';
 import { ConnectGate } from './ConnectGate';
 import type { ConnectedWallet } from './wallet';
 import { TopUpFlow, type TopUpEventType } from './topup/TopUpFlow';
@@ -30,6 +31,16 @@ function Problem({ text, flow = 'cashout' }: { text: string; flow?: 'cashout' | 
 function Widget({ p }: { p: WidgetParams }) {
   const [state, setState] = useState<{ ready: boolean; problem?: string; client?: GoodCash; name?: string }>({ ready: false });
   const [conn, setConn] = useState<ConnectedWallet | null>(null);
+  // Popup mode: true once the page that opened us confirms the wallet it passed (see confirmHostWallet)
+  const [hostProven, setHostProven] = useState(false);
+  useEffect(() => {
+    if (!state.ready || p.mode !== 'popup' || !p.bridge || !p.wallet || !p.hostOrigin) return;
+    let live = true;
+    void confirmHostWallet(p.hostOrigin, p.wallet).then((ok) => live && setHostProven(ok));
+    return () => {
+      live = false;
+    };
+  }, [state.ready, p]);
 
   useEffect(() => {
     if (p.mode === 'embed') document.body.classList.add('gc-embedded');
@@ -70,6 +81,8 @@ function Widget({ p }: { p: WidgetParams }) {
   if (!state.ready || !state.client) return <div aria-busy="true" style={{ font: '600 15px system-ui', padding: 20 }}>Loading…</div>;
 
   const viaHost = p.bridge && !!p.wallet && !!p.hostOrigin;
+  // Embed: the browser vouches for the page around us. Popup: the page that opened us must confirm the wallet itself.
+  const hostSource: WalletSource = p.mode === 'embed' || hostProven ? 'proven' : 'link';
   const theme = { accent: p.accent, mode: p.theme ?? ('light' as const) };
 
   const close = () => {
@@ -99,6 +112,8 @@ function Widget({ p }: { p: WidgetParams }) {
         client={state.client}
         theme={theme}
         wallet={wallet}
+        walletSource={conn?.address ? 'connected' : hostSource}
+        partnerName={state.name}
         apiBase={API_BASE}
         defaultNaira={p.amountNaira}
         defaultAsset={p.asset}

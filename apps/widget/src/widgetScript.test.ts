@@ -44,6 +44,20 @@ describe('widget.js: a top-up from the partner page', () => {
     expect(child.postMessage).not.toHaveBeenCalled();
   });
 
+  it('tells the widget which wallet it passed, only to the widget window it opened (security audit 22 Dec 2026)', () => {
+    g().GoodCash.open({ publishableKey: KEY, flow: 'topup', wallet: WALLET });
+    const ask = (origin: string, from: unknown) => {
+      const ev = new MessageEvent('message', { data: { source: 'goodcash', type: 'hello', nonce: 'n1' }, origin });
+      Object.defineProperty(ev, 'source', { value: from });
+      window.dispatchEvent(ev);
+    };
+    ask('https://evil.example', child);
+    ask(WIDGET, { postMessage: vi.fn() });
+    expect(child.postMessage).not.toHaveBeenCalled();
+    ask(WIDGET, child);
+    expect(child.postMessage).toHaveBeenCalledWith({ source: 'goodcash-host', type: 'hello', nonce: 'n1', wallet: WALLET }, WIDGET);
+  });
+
   it('says which version this is', () => {
     expect((g().GoodCash as unknown as { version: string }).version).toBe('0.4.0');
   });
