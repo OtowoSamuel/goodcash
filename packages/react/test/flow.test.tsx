@@ -104,7 +104,7 @@ describe('CashOutFlow', () => {
     const user = userEvent.setup();
     setup(<CashOutFlow signer={send} wallet={WALLET} />);
     await user.type(screen.getByLabelText('How much G$?'), '10');
-    await screen.findByText(/smallest cash out is about 4,700 G\$/);
+    await screen.findByText(/smallest cash out is 4,700 G\$/);
     expect((screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

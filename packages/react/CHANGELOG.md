@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+
+- `<CashOutFlow />` wording: "You get" with "At least ₦…" below it (was "You get about"), and "The smallest cash out is …"
+  (was "is about"). No code or prop changes.
+
 ## 0.2.2
 
 - `<TopUpButton />`: a top-up needs no signature any more (the G$ or CELO arrives in the wallet by itself), so `signer`

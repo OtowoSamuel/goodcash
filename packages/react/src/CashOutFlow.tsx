@@ -167,12 +167,12 @@ export function CashOutFlow({ signer, wallet, defaultAmountG, partnerRef, onEven
             )}
           </div>
           <div className="gcw-card gcw-card--ok" aria-live="polite">
-            <span className="gcw-lab">You get about</span>
+            <span className="gcw-lab">You get</span>
             <div className="gcw-big">{quote ? naira(quote.receive.naira) : quoting ? '…' : '₦0'}</div>
-            {quote && <div className="gcw-row">at least {naira(quote.receive.minimumNaira)}</div>}
+            {quote && <div className="gcw-row">At least {naira(quote.receive.minimumNaira)}</div>}
           </div>
           {tooMuch && <p className="gcw-err">That's more G$ than your wallet holds. You have {balanceText}.</p>}
-          {quote && !quote.enough && !tooMuch && <p className="gcw-note">The smallest cash out is about {gText(quote.minimumG)}.</p>}
+          {quote && !quote.enough && !tooMuch && <p className="gcw-note">The smallest cash out is {gText(quote.minimumG)}.</p>}
           {quoteError && <p className="gcw-err">{quoteError.message}</p>}
           <button type="button" className="gcw-btn" disabled={!enough} onClick={() => setStage('bank')}>
             Next
@@ -235,10 +235,10 @@ export function CashOutFlow({ signer, wallet, defaultAmountG, partnerRef, onEven
       {stage === 'review' && quote && bank && accountName && (
         <>
           <div className="gcw-card gcw-card--ok">
-            <span className="gcw-lab">You get about</span>
+            <span className="gcw-lab">You get</span>
             <div className="gcw-big">{naira(quote.receive.naira)}</div>
             <div className="gcw-row">
-              for {gText(amount)} · at least {naira(quote.receive.minimumNaira)}
+              for {gText(amount)}. At least {naira(quote.receive.minimumNaira)}.
             </div>
           </div>
           <div className="gcw-card">
