@@ -43,6 +43,7 @@ let scanItems: unknown[] = [];
 let scanCalls = 0;
 let scanHttp = 200;
 let txSender: Record<string, string> = {};
+const rpcFails = new Set<string>();
 const SOLVER = '0xf70da97812cb96acdf810712aa562db8dfa3dbef';
 
 const call = (method: string, path: string, body?: unknown) =>
@@ -69,6 +70,7 @@ beforeEach(() => {
   scanCalls = 0;
   scanHttp = 200;
   txSender = {};
+  rpcFails.clear();
   env = {
     PAYCREST_API_KEY: 'k',
     PAYCREST_API_SECRET: 's',
@@ -86,7 +88,10 @@ beforeEach(() => {
       if (dq) return dq;
       if (u.includes('forno.celo.org')) {
         const { method, params } = JSON.parse(String(init?.body)) as { method: string; params: string[] };
-        if (method === 'eth_getTransactionByHash') return Response.json({ result: { from: txSender[String(params[0]).toLowerCase()] ?? SOLVER } });
+        if (method === 'eth_getTransactionByHash') {
+          if (rpcFails.has(String(params[0]).toLowerCase())) return new Response('rate limited', { status: 429 });
+          return Response.json({ result: { from: txSender[String(params[0]).toLowerCase()] ?? SOLVER } });
+        }
         return Response.json({ result: method === 'eth_blockNumber' ? '0x100000' : [] });
       }
       if (u.includes('/api/v2/addresses/') && u.includes('/token-transfers')) {
@@ -417,5 +422,44 @@ describe('older finished orders never take a newer order\'s delivery (21 Dec 202
     expect(row.out).toBeCloseTo(28.18, 2);
     // The older rows keep their own receipts
     for (let i = 1; i <= 3; i++) expect(rows.find((r) => r.orderId === `old-${i}`)).toMatchObject({ actual: true, txHash: pad(`01d${i}`) });
+  });
+});
+
+describe('one delivery missing never shifts the others (22 Dec 2026)', () => {
+  const pad = (x: string) => `0x${x.padEnd(64, '0')}`;
+  const iso = (sec: number) => new Date(sec * 1000).toISOString();
+
+  it('D6. a delivery more than 12 hours after an order is not that order\'s', () => {
+    const T0 = 1_794_223_810;
+    const m = matchOnrampDeliveries(
+      [{ orderId: 'a', asset: 'celo', at: T0 }, { orderId: 'b', asset: 'celo', at: T0 + 20 * 3600 }],
+      [delivery({ at: T0 + 20 * 3600 + 60, asset: 'celo', txHash: pad('bb'), out: 26.4 })]
+    );
+    expect(m.has('a')).toBe(false);
+    expect(m.get('b')?.out).toBe(26.4);
+  });
+
+  it('H22. if the chain cannot confirm one delivery, nothing is matched and it is tried again later', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const w = WALLET.toLowerCase();
+    await kv.put(`onramp-wallet:${w}:o1`, JSON.stringify({ naira: 2000, asset: 'celo', at: now - 7200, stage: 'done', arrived: true, out: 25 }));
+    await kv.put(`onramp-wallet:${w}:o2`, JSON.stringify({ naira: 2000, asset: 'celo', at: now - 3600, stage: 'done', arrived: true, out: 25 }));
+    scanItems = [
+      item({ at: iso(now - 3500), token: CELO, symbol: 'CELO', value: '26400000000000000000', tx: pad('d2') }),
+      item({ at: iso(now - 7100), token: CELO, symbol: 'CELO', value: '26300000000000000000', tx: pad('d1') }),
+    ];
+    rpcFails.add(pad('d1')); // the older delivery's check fails this time
+    let rows = (await history()).onramps as Array<Record<string, unknown>>;
+    expect(rows.find((r) => r.orderId === 'o2')).not.toMatchObject({ actual: true });
+    expect(rows.find((r) => r.orderId === 'o1')).not.toMatchObject({ actual: true });
+    // 16 minutes later the check works, and each order gets its own delivery
+    rpcFails.clear();
+    for (const id of ['o1', 'o2']) {
+      const k = `onramp-wallet:${w}:${id}`;
+      await kv.put(k, JSON.stringify({ ...JSON.parse((await kv.get(k))!), arrivalCheckedAt: Date.now() - 16 * 60_000 }));
+    }
+    rows = (await history()).onramps as Array<Record<string, unknown>>;
+    expect(rows.find((r) => r.orderId === 'o1')).toMatchObject({ actual: true, txHash: pad('d1') });
+    expect(rows.find((r) => r.orderId === 'o2')).toMatchObject({ actual: true, txHash: pad('d2') });
   });
 });

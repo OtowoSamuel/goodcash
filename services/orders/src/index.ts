@@ -2693,6 +2693,10 @@ const DELIVERY_SENDER = '0xf70da97812cb96acdf810712aa562db8dfa3dbef';
 const CELO_TOKEN = '0x471ece3750da237f93b8e339c536989b8978a438';
 /** The explorer and the chain are asked about a wallet at most this often. */
 const ARRIVAL_CHECK_MS = 15 * 60 * 1000;
+/** A delivery fulfils an order only if it lands within this long after the order began (naira is paid within the
+ * hour and delivery takes minutes). Without a limit, one delivery missing from the list shifts every later order onto
+ * the next one (seen 22 Dec 2026). An order delivered later than this keeps the expected amount, which is safe. */
+const DELIVERY_WINDOW_SEC = 12 * 3600;
 
 /**
  * Which of a wallet's naira orders did each delivery fulfil?
@@ -2718,7 +2722,7 @@ export function matchOnrampDeliveries(
   }
   for (const o of [...orders].sort((a, b) => a.at - b.at)) {
     if (found.has(o.orderId) || o.actual) continue;
-    const c = pool.find((x) => !x.used && x.d.at >= o.at - 60 && x.d.asset === o.asset);
+    const c = pool.find((x) => !x.used && x.d.at >= o.at - 60 && x.d.at <= o.at + DELIVERY_WINDOW_SEC && x.d.asset === o.asset);
     if (c) {
       c.used = true;
       found.set(o.orderId, c.d);
@@ -2758,17 +2762,20 @@ async function fetchDeliveries(wallet: string, sinceSec: number, env: Env, asset
     // deliveries out). Each candidate costs one chain call, so the list stays short.
     if (candidates.length >= 12) break;
   }
-  const verified = await Promise.all(
-    candidates.map(async (c) => {
-      try {
-        const tx = (await rpcCall(env, 'eth_getTransactionByHash', [c.txHash])) as { from?: string } | null;
-        return tx?.from?.toLowerCase() === DELIVERY_SENDER ? c : null;
-      } catch {
-        return null;
-      }
-    })
-  );
-  return verified.filter((c): c is OnrampDelivery => c !== null);
+  // Checked one at a time (a burst trips the public node's limit). If any check cannot be made, the whole answer waits
+  // for the next try: a delivery silently missing from the list would let a later order take the wrong one.
+  const verified: OnrampDelivery[] = [];
+  for (const c of candidates) {
+    let tx: { from?: string } | null;
+    try {
+      tx = (await rpcCall(env, 'eth_getTransactionByHash', [c.txHash])) as { from?: string } | null;
+    } catch {
+      return null;
+    }
+    if (!tx) return null;
+    if (tx.from?.toLowerCase() === DELIVERY_SENDER) verified.push(c);
+  }
+  return verified;
 }
 
 /** This wallet's naira-in orders, newest first, refreshed from the partner at most a few at a time. */
