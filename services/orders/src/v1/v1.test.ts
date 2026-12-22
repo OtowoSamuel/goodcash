@@ -127,8 +127,10 @@ describe('switch and keys', () => {
     expect(body.error.code).toBe('unauthorized');
     expect(body.error.message).not.toMatch(/key|api/i);
     expect(body.error.detail).toMatch(/Bearer/);
+    expect(a.headers.get('Access-Control-Allow-Origin')).toBe(SITE);
     const b = await browser('GET', '/v1/banks', undefined, 'gc_pk_test_' + 'z'.repeat(32));
     expect(b.status).toBe(401);
+    expect(b.headers.get('Access-Control-Allow-Origin')).toBe(SITE);
   });
 
   it('publishable key works only from an allowed site or a registered app', async () => {
@@ -140,7 +142,8 @@ describe('switch and keys', () => {
     const wrong = await call(req('GET', '/v1/banks', { key: KEYS.pkTest, origin: 'https://evil.example' }));
     expect(wrong.status).toBe(403);
     expect(((await wrong.json()) as { error: { code: string } }).error.code).toBe('forbidden_origin');
-    expect(wrong.headers.get('Access-Control-Allow-Origin')).toBeNull();
+    // the refusal itself is readable, so the partner's screen shows the reason, not "couldn't reach GoodCash"
+    expect(wrong.headers.get('Access-Control-Allow-Origin')).toBe('https://evil.example');
 
     const noOrigin = await call(req('GET', '/v1/banks', { key: KEYS.pkTest }));
     expect(noOrigin.status).toBe(403);

@@ -73,9 +73,15 @@ export async function handleV1(request: Request, env: Env, deps: V1Deps, waitUnt
     const res = await route(request, env, ctx, deps, waitUntil);
     return withV1Headers(res, reqId, ctx.corsOrigin);
   } catch (e) {
-    if (e instanceof V1Error) return withV1Headers(v1ErrorResponse(e), reqId, ctx?.corsOrigin ?? null);
+    // Error replies carry no data, so any browser may read them. Without this, a wrong key, a site not on the list or a
+    // rate limit shows on the partner's screen as "We couldn't reach GoodCash" (LearnIt, 22 Dec 2026), hiding the reason.
+    const cors = ctx?.corsOrigin ?? request.headers.get('Origin');
+    if (e instanceof V1Error) {
+      if (!ctx) console.warn(`[v1] ${reqId} refused ${e.code} origin=${request.headers.get('Origin') ?? '-'} ${request.method} ${new URL(request.url).pathname}`);
+      return withV1Headers(v1ErrorResponse(e), reqId, cors);
+    }
     console.error(`[v1] ${reqId} unexpected error:`, (e as Error)?.message ?? e);
-    return withV1Headers(v1ErrorResponse(new V1Error('unavailable')), reqId, ctx?.corsOrigin ?? null);
+    return withV1Headers(v1ErrorResponse(new V1Error('unavailable')), reqId, cors);
   }
 }
 
