@@ -49,3 +49,14 @@ describe('where the widget may run', () => {
     }
   });
 });
+
+describe('redirect mode trusts nothing about a host (security audit 22 Dec 2026)', () => {
+  it('drops origin, wallet and bridge from a redirect link', () => {
+    const p = readParams(`?key=gc_pk_live_${'a'.repeat(24)}&mode=redirect&returnUrl=x://y&origin=https://evil.example&bridge=1&wallet=0x${'1'.repeat(40)}`);
+    expect(p).toMatchObject({ mode: 'redirect', hostOrigin: null, bridge: false, wallet: undefined });
+  });
+  it('keeps them in popup mode', () => {
+    const p = readParams(`?key=gc_pk_live_${'a'.repeat(24)}&mode=popup&origin=https://game.example&bridge=1&wallet=0x${'1'.repeat(40)}`);
+    expect(p).toMatchObject({ mode: 'popup', hostOrigin: 'https://game.example', bridge: true });
+  });
+});

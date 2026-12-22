@@ -69,7 +69,7 @@ export async function handleV1(request: Request, env: Env, deps: V1Deps, waitUnt
   let ctx: AuthContext | null = null;
   try {
     ctx = await authenticate(request, env);
-    await partnerRateLimit(env, ctx);
+    await partnerRateLimit(env, ctx, request);
     const res = await route(request, env, ctx, deps, waitUntil);
     return withV1Headers(res, reqId, ctx.corsOrigin);
   } catch (e) {
@@ -79,10 +79,20 @@ export async function handleV1(request: Request, env: Env, deps: V1Deps, waitUnt
   }
 }
 
-async function partnerRateLimit(env: Env, ctx: AuthContext): Promise<void> {
-  if (!env.RATE_LIMITER_PARTNER) return;
+/**
+ * Secret-key and publishable-key calls count separately, so public traffic on a partner's site can never use up the
+ * quota of the partner's own server; and each caller of a publishable key gets its own smaller limit first (security
+ * audit 22 Dec 2026: anyone can copy a pk from a partner's page and send its Origin header).
+ */
+async function partnerRateLimit(env: Env, ctx: AuthContext, request: Request): Promise<void> {
   try {
-    const { success } = await env.RATE_LIMITER_PARTNER.limit({ key: `partner:${ctx.partner.id}:${ctx.mode}` });
+    if (ctx.kind === 'pk' && env.RATE_LIMITER_PARTNER_IP) {
+      const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+      const { success } = await env.RATE_LIMITER_PARTNER_IP.limit({ key: `pkip:${ctx.partner.id}:${ctx.mode}:${ip}` });
+      if (!success) throw new V1Error('rate_limited', 'Too many requests. Please wait a minute and try again.');
+    }
+    if (!env.RATE_LIMITER_PARTNER) return;
+    const { success } = await env.RATE_LIMITER_PARTNER.limit({ key: `partner:${ctx.partner.id}:${ctx.mode}:${ctx.kind}` });
     if (!success) throw new V1Error('rate_limited', 'This partner is over its request limit. Contact GoodCash for a higher limit.');
   } catch (e) {
     if (e instanceof V1Error) throw e; // never block partners because the limiter itself failed

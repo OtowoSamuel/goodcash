@@ -20,6 +20,8 @@ import { balanceOf, celoToWei, liveDeps, personOf, toCelo, type TankDeps, type T
 
 export interface CashOutFeeEnv extends TankEnv {
   CASHOUT_FEE_ENABLED?: string;
+  /** Most free fees one person gets in a day (default 3) */
+  CASHOUT_FEE_PER_PERSON?: string;
   /** Last moment it can be asked for (ISO date). Default: 15 Dec 2026, 23:59:59 Lagos time */
   CASHOUT_FEE_UNTIL?: string;
   /** G$ the wallet must already hold (default 5000) */
@@ -77,8 +79,10 @@ export async function giveCashOutFee(env: CashOutFeeEnv, input: CashOutFeeInput,
   if (env.CASHOUT_FEE_ENABLED !== 'true' || !deps) return { ok: false, reason: 'off' };
   if (!cashOutFeeOpen(env, deps.now())) return { ok: false, reason: 'ended' };
 
-  // 1. Only the owner of the wallet can ask
+  // 1. Only the owner of the wallet can ask, with a signature made in the last 15 minutes (security audit 22 Dec 2026:
+  // an old signature could be sent again and again)
   if (!/^0x[0-9a-fA-F]{130}$/.test(input.signature)) return { ok: false, reason: 'bad_signature' };
+  if (!Number.isFinite(input.issuedAt) || Math.abs(deps.now() - input.issuedAt) > 15 * 60_000) return { ok: false, reason: 'bad_signature' };
   try {
     const signer = await recoverMessageAddress({ message: buildCashOutFeeMessage(input.address, input.issuedAt), signature: input.signature as Hex });
     if (signer.toLowerCase() !== input.address.toLowerCase()) return { ok: false, reason: 'bad_signature' };
@@ -115,12 +119,17 @@ export async function giveCashOutFee(env: CashOutFeeEnv, input: CashOutFeeInput,
     return { ok: false, reason: 'error' };
   }
   if (!lock.ok) return { ok: false, reason: 'busy' };
-  // No limit per person (founder, 15 Dec 2026): every cash out by a verified person who is short of CELO gets the fee,
-  // as often as they cash out. Each send is still recorded, and the daily cap below protects the tank.
+  // A few a day per person (security audit 22 Dec 2026): with no limit, one verified person with 5,000 G$ could take the
+  // fee again and again and empty the tank that also pays vote and send fees. CASHOUT_FEE_PER_PERSON changes it.
   const day = new Date(deps.now()).toISOString().slice(0, 10);
   const markerKey = `cashfee:${person}:${deps.now()}`;
+  const personDayKey = `cashfee:p:${person}:${day}`;
   let markerWritten = false;
   try {
+    const mine = Number((await env.ORDER_STORE.get(personDayKey)) ?? '0') || 0;
+    const perRaw = Number(env.CASHOUT_FEE_PER_PERSON ?? '3');
+    const per = Number.isFinite(perRaw) && perRaw > 0 ? perRaw : 3;
+    if (mine >= per) return { ok: false, reason: 'already' };
     const dayKey = `cashfee:day:${day}`;
     const used = Number((await env.ORDER_STORE.get(dayKey)) ?? '0') || 0;
     const capRaw = Number(env.CASHOUT_FEE_DAILY_CAP ?? '80');
@@ -139,6 +148,7 @@ export async function giveCashOutFee(env: CashOutFeeEnv, input: CashOutFeeInput,
     const hash = await deps.tank.send(wallet, amount);
     await env.ORDER_STORE.put(markerKey, JSON.stringify({ at: deps.now(), wallet, hash, celo: toCelo(amount) }), { expirationTtl: 400 * 86400 });
     await env.ORDER_STORE.put(dayKey, String(used + 1), { expirationTtl: DAY_SECONDS });
+    await env.ORDER_STORE.put(personDayKey, String(mine + 1), { expirationTtl: 2 * DAY_SECONDS });
     return { ok: true, status: 'sent', hash, amountCelo: toCelo(amount) };
   } catch (e) {
     if (markerWritten) await env.ORDER_STORE.delete(markerKey).catch(() => undefined);

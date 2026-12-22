@@ -36,6 +36,9 @@ export function readParams(search: string): WidgetParams | { error: string } {
       return { error: 'bad_origin' };
     }
   }
+  // Redirect mode has no page to talk to: an origin, a wallet or a bridge taken from its link is never trusted (security
+  // audit 22 Dec 2026: any page could open it with a partner's public key and pass its own wallet and origin)
+  if (mode === 'redirect') hostOrigin = null;
   const amountG = q.get('amountG') ?? undefined;
   const amountNaira = q.get('amountNaira') ?? undefined;
   const wallet = q.get('wallet');
@@ -51,8 +54,8 @@ export function readParams(search: string): WidgetParams | { error: string } {
     amountG: amountG && /^\d+(\.\d{1,6})?$/.test(amountG) ? amountG : undefined,
     partnerRef: q.get('ref') && /^[A-Za-z0-9_.:-]{1,64}$/.test(q.get('ref')!) ? q.get('ref')! : undefined,
     returnUrl: q.get('returnUrl') ?? undefined,
-    wallet: wallet && /^0x[0-9a-fA-F]{40}$/.test(wallet) ? (wallet as `0x${string}`) : undefined,
-    bridge: q.get('bridge') === '1',
+    wallet: mode !== 'redirect' && wallet && /^0x[0-9a-fA-F]{40}$/.test(wallet) ? (wallet as `0x${string}`) : undefined,
+    bridge: mode !== 'redirect' && q.get('bridge') === '1',
     appId: q.get('app') ?? undefined,
     accent: accent && /^#[0-9a-fA-F]{3,8}$/.test(accent) ? accent : undefined,
     theme: theme === 'dark' || theme === 'light' || theme === 'auto' ? theme : undefined,

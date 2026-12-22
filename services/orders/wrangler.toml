@@ -42,6 +42,12 @@ name = "RATE_LIMITER_PARTNER"
 namespace_id = "1004"
 simple = { limit = 600, period = 60 }
 
+# Partner API: each caller of a publishable key (by IP), checked before the partner-wide limit
+[[ratelimits]]
+name = "RATE_LIMITER_PARTNER_IP"
+namespace_id = "1005"
+simple = { limit = 120, period = 60 }
+
 # One-caller-at-a-time locks (a Durable Object per name). They stop two requests that arrive at the same moment from both
 # creating a partner cash out for one Idempotency-Key, or both converting one order's dollars. See src/lock.ts.
 [[durable_objects.bindings]]
@@ -74,6 +80,8 @@ STATS_EXCLUDE_WALLETS = ""
 # Set to "false" to switch it off at once.
 VOTE_TANK_ENABLED = "true"
 TELEGRAM_BOT_ENABLED = "true"
+# The workers.dev address answers only the signed webhooks and /health (security audit 22 Dec 2026); the app and partners use api.goodcash.xyz
+WORKERS_DEV_CLOSED = "true"
 # Cash Out Week, 10 to 15 Dec 2026 (cashOutFee.ts and bonus.ts). Lagos is UTC+1.
 # The free network fee is extended to 31 Jan 2027 (founder, 15 Dec), until cash outs move to router V3; the bonus still ends 15 Dec.
 CASHOUT_FEE_ENABLED = "true"
@@ -83,6 +91,8 @@ SEND_FEE_ENABLED = "true"
 SEND_FEE_PER_PERSON = "5"
 SEND_FEE_DAILY_CAP = "200"
 CASHOUT_FEE_MIN_G = "5000"
+# At most this many free cash out fees per person per day (security audit 22 Dec 2026: no limit let one person empty the tank)
+CASHOUT_FEE_PER_PERSON = "3"
 CASHOUT_FEE_DAILY_CAP = "80"
 BONUS_ENABLED = "true"
 BONUS_G = "1900"

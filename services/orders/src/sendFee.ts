@@ -64,8 +64,10 @@ export interface SendFeeInput {
 export async function giveSendFee(env: SendFeeEnv, input: SendFeeInput, deps: TankDeps | null = liveDeps(env)): Promise<SendFeeResult> {
   if (env.SEND_FEE_ENABLED !== 'true' || !deps) return { ok: false, reason: 'off' };
 
-  // 1. Only the owner of the wallet can ask
+  // 1. Only the owner of the wallet can ask, with a signature made in the last 15 minutes (security audit 22 Dec 2026:
+  // an old signature could be sent again and again)
   if (!/^0x[0-9a-fA-F]{130}$/.test(input.signature)) return { ok: false, reason: 'bad_signature' };
+  if (!Number.isFinite(input.issuedAt) || Math.abs(deps.now() - input.issuedAt) > 15 * 60_000) return { ok: false, reason: 'bad_signature' };
   try {
     const signer = await recoverMessageAddress({ message: buildSendFeeMessage(input.address, input.issuedAt), signature: input.signature as Hex });
     if (signer.toLowerCase() !== input.address.toLowerCase()) return { ok: false, reason: 'bad_signature' };
@@ -81,7 +83,7 @@ export async function giveSendFee(env: SendFeeEnv, input: SendFeeInput, deps: Ta
     // 2. Verified, holds G$ to send, and short of CELO for one send
     person = await personOf(deps, wallet);
     if (!person) return { ok: false, reason: 'not_verified' };
-    if ((await hex(deps, 'eth_call', [{ to: G_TOKEN, data: `${BALANCE_OF}${'0'.repeat(24)}${wallet.slice(2)}` }, 'latest'])) === 0n) return { ok: false, reason: 'no_g' };
+    if ((await hex(deps, 'eth_call', [{ to: G_TOKEN, data: `${BALANCE_OF}${'0'.repeat(24)}${wallet.slice(2)}` }, 'latest'])) < 10n ** 18n) return { ok: false, reason: 'no_g' }; // at least 1 G$ to send
     const need = (SEND_GAS_LIMIT * (await hex(deps, 'eth_gasPrice', [])) * 3n) / 2n;
     const max = celoToWei(env.SEND_FEE_MAX_CELO, '0.2');
     target = need > max ? max : need;

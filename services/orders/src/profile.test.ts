@@ -164,6 +164,18 @@ describe('finding people to send to', () => {
     expect(await findByName(deps, 'nobodyhere')).toBeNull();
   });
 
+  it('@name pays the last wallet only while it still belongs to the person; otherwise their root (security audit 22 Dec 2026)', async () => {
+    const root = '0x3333333333333333333333333333333333333333';
+    const roots: Record<string, string | null> = { [alice.address.toLowerCase()]: root, [bob.address.toLowerCase()]: root };
+    const { deps } = setup(roots);
+    const p = await ensureProfile(deps, bob.address);
+    expect((await findByName(deps, p.name))?.wallet).toBe(bob.address.toLowerCase());
+    roots[bob.address.toLowerCase()] = null; // bob's wallet is unlinked from the person (the owner cache still says root)
+    expect((await findByName(deps, p.name))?.wallet).toBe(root);
+    deps.rootOf = async () => { throw new Error('identity down'); };
+    expect((await findByName(deps, p.name))?.wallet).toBe(root);
+  });
+
   it('a name only counts when both records agree, and the one who lost a same-moment race gets a fresh name', async () => {
     const { deps, store } = setup();
     await ensureProfile(deps, alice.address);

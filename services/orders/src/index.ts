@@ -97,7 +97,10 @@ export interface Env {
   REFERRAL_PAY_ENABLED?: string; // "true": referral rewards are paid automatically (src/referral.ts)
   REFERRAL_KEY?: string; // Secret: the referral wallet's private key
   REFERRAL_DAILY_G?: string; // Most G$ of referral rewards paid per day (default 100,000)
-  RATE_LIMITER_PARTNER?: { limit: (opts: { key: string }) => Promise<{ success: boolean }> }; // per partner, all requests
+  RATE_LIMITER_PARTNER?: { limit: (opts: { key: string }) => Promise<{ success: boolean }> }; // per partner, mode and key kind
+  /** "true": the workers.dev address answers only the signed webhooks and /health */
+  WORKERS_DEV_CLOSED?: string;
+  RATE_LIMITER_PARTNER_IP?: { limit: (opts: { key: string }) => Promise<{ success: boolean }> }; // per caller of a publishable key
 }
 
 // Browser origins allowed to call the Worker. Override with ALLOWED_ORIGINS.
@@ -651,6 +654,11 @@ async function handleNotify(request: Request, env: Env): Promise<Response> {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 200) return err('Enter a valid email address.', 400);
   // The amount is only for display in the email, so accept nothing but a plain ₦ figure
   const naira = typeof body.naira === 'string' && /^₦[\d,]{1,12}$/.test(body.naira) ? body.naira : null;
+  // The first address saved for an order wins, and each order is emailed at most once (security audit 22 Dec 2026:
+  // order ids are public, so anyone could swap the address or send our "sent to your bank" email again and again)
+  const onceKey = `notifyset:${orderId}`;
+  if (await env.ORDER_STORE.get(onceKey)) return new Response(null, { status: 204 });
+  await env.ORDER_STORE.put(onceKey, '1', { expirationTtl: 60 * 60 * 24 * 30 });
   await env.ORDER_STORE.put(`notify:${orderId}`, naira ? JSON.stringify({ email, naira }) : email, { expirationTtl: 60 * 60 * 24 * 3 });
   // If it already landed, tell them now
   const status = await lookupOrderStatus(orderId, env);
@@ -1925,9 +1933,18 @@ async function usdtBalanceAtomic(wallet: string, env: Env): Promise<bigint> {
 }
 
 type PartnerRecipient = { institution?: string; institutionName?: string; accountIdentifier?: string; accountName?: string };
+/** "ADA OKAFOR" -> "ADA O.": enough for the owner to recognise the account, never the full name (these routes need no
+ * signature, and anyone can look up a wallet's refunded orders; security audit 22 Dec 2026). */
+export function maskName(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '';
+  if (parts.length === 1) return `${parts[0].slice(0, 1)}.`;
+  return `${parts[0]} ${parts[parts.length - 1].slice(0, 1)}.`;
+}
+
 function maskedBank(r: PartnerRecipient | undefined) {
   const acct = String(r?.accountIdentifier ?? '');
-  return { institution: r?.institution ?? '', institutionName: r?.institutionName ?? r?.institution ?? '', last4: acct.slice(-4), accountName: r?.accountName ?? '' };
+  return { institution: r?.institution ?? '', institutionName: r?.institutionName ?? r?.institution ?? '', last4: acct.slice(-4), accountName: maskName(String(r?.accountName ?? '')) };
 }
 
 /** GET /orders/:id/resend?wallet=0x... - what the app shows before sending a refund to the bank again. */
@@ -2977,6 +2994,10 @@ async function handleOnrampNotify(orderId: string, request: Request, env: Env): 
   const email = typeof body.email === 'string' ? body.email.trim() : '';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 200) return err('Enter a valid email address.', 400);
   const naira = typeof body.naira === 'string' && /^₦[\d,]{1,12}$/.test(body.naira) ? body.naira : null;
+  // First address wins, once per order (see handleNotify)
+  const onceKey = `onrampnotifyset:${orderId}`;
+  if (await env.ORDER_STORE.get(onceKey)) return new Response(null, { status: 204 });
+  await env.ORDER_STORE.put(onceKey, '1', { expirationTtl: 30 * 24 * 3600 });
   await env.ORDER_STORE.put(`onrampnotify:${orderId}`, JSON.stringify({ email, naira } satisfies OnrampNotify), { expirationTtl: 3 * 24 * 3600 });
   // If the naira already arrived, say so now
   try {
@@ -3055,33 +3076,23 @@ async function finishDirectOnramps(env: Env): Promise<{ checked: number; done: n
   return { checked: list.keys.length, done };
 }
 
-const OnrampArrivedSchema = z.object({ requestId: z.string().regex(/^0x[0-9a-fA-F]{64}$/) });
-
-/** The app says the G$ swap finished; we check with the swap service ourselves before sending anything. */
+/**
+ * The app says the G$ arrived. Nothing the caller sends is trusted (security audit 22 Dec 2026: any successful Relay
+ * request id used to mark any order delivered and hide a refund). The server follows the order's own one-time deposit
+ * address with Relay; only that marks it done and sends the email.
+ */
 async function handleOnrampArrived(orderId: string, request: Request, env: Env): Promise<Response> {
   const limited = await checkRateLimit(request, env, 'onramp-notify', 'strict');
   if (limited) return limited;
   if (!/^[0-9a-f-]{36}$/i.test(orderId)) return err('Invalid order', 400);
-  if (!(await env.ORDER_STORE.get(`onramp:${orderId}`))) return new Response(null, { status: 204 });
-  let body: unknown;
+  const direct = await directOnrampMeta(orderId, env);
+  if (!direct) return new Response(null, { status: 204 });
   try {
-    body = await request.json();
-  } catch {
-    return err('Invalid JSON body');
-  }
-  const parsed = OnrampArrivedSchema.safeParse(body);
-  if (!parsed.success) return err('Some details were missing or not right. Please try again.');
-  try {
-    const res = await fetch(`https://api.relay.link/intents/status/v3?requestId=${parsed.data.requestId}`, { headers: relayHeaders(env) });
-    const d = (await res.json()) as { status?: string; txHashes?: string[] };
-    if (!res.ok || d.status !== 'success') return err('Not finished yet', 409);
-    const txHash = (d.txHashes ?? []).find((h) => /^0x[0-9a-fA-F]{64}$/.test(h));
-    await updateOnrampHistory(env, orderId, { arrived: true, stage: 'done', ...(txHash ? { txHash } : {}) });
+    const st = await followDirectOnramp(orderId, direct, env);
+    return st.state === 'done' ? new Response(null, { status: 204 }) : err('Not finished yet', 409);
   } catch {
     return err('Could not check this right now.', 503);
   }
-  await sendOnrampArrivedOnce(orderId, env);
-  return new Response(null, { status: 204 });
 }
 
 async function handleGetOnrampOrder(orderId: string, env: Env): Promise<Response> {
@@ -3620,8 +3631,15 @@ async function readMoneyPeople(env: Env): Promise<number | null> {
 
 export default {
   async fetch(request: Request, env: Env, ctx?: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
+    // The workers.dev address skips the firewall and bot rules on goodcash.xyz (security audit 22 Dec 2026). With
+    // WORKERS_DEV_CLOSED it answers only the signed webhooks and /health; everything else must use api.goodcash.xyz.
+    const u0 = new URL(request.url);
+    if (env.WORKERS_DEV_CLOSED === 'true' && u0.hostname.endsWith('.workers.dev')) {
+      const open = (request.method === 'POST' && (u0.pathname === '/webhooks/paycrest' || u0.pathname === TELEGRAM_WEBHOOK_PATH)) || u0.pathname === '/health';
+      if (!open) return new Response('Not found', { status: 404 });
+    }
     // Partner API: its own keys, CORS and errors. Off unless PARTNER_API_ENABLED is "true".
-    if (isV1Path(new URL(request.url).pathname)) return handleV1(request, env, v1Deps, ctx ? (p) => ctx.waitUntil(p) : undefined);
+    if (isV1Path(u0.pathname)) return handleV1(request, env, v1Deps, ctx ? (p) => ctx.waitUntil(p) : undefined);
     const response = await handleRequest(request, env, ctx ? (p) => ctx.waitUntil(p) : undefined);
     return withCors(response, request, env);
   },

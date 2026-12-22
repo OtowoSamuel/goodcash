@@ -177,6 +177,19 @@ describe('switch and keys', () => {
     expect(res.status).toBe(429);
   });
 
+  it('publishable-key and secret-key calls count separately, and each pk caller has its own limit (security audit 22 Dec 2026)', async () => {
+    const keys: string[] = [];
+    env.RATE_LIMITER_PARTNER = { limit: async ({ key }) => (keys.push(key), { success: !key.endsWith(':pk') }) };
+    env.RATE_LIMITER_PARTNER_IP = { limit: async ({ key }) => (keys.push(key), { success: true }) };
+    expect((await browser('GET', '/v1/banks')).status).toBe(429);
+    expect(keys.some((k) => k.startsWith('pkip:'))).toBe(true);
+    expect(keys.some((k) => k.endsWith(':pk'))).toBe(true);
+    env.RATE_LIMITER_PARTNER_IP = { limit: async () => ({ success: false }) };
+    expect((await browser('GET', '/v1/banks')).status).toBe(429);
+    // The partner's own server (secret key) still works while public pk traffic is over its limit
+    expect((await server('GET', '/v1/banks')).status).not.toBe(429);
+  });
+
   it('tells the widget the partner name and allowed sites', async () => {
     const p = (await (await browser('GET', '/v1/partner')).json()) as { name: string; allowedOrigins: string[]; mode: string };
     expect(p).toMatchObject({ name: 'Test Game', mode: 'test', allowedOrigins: [SITE] });

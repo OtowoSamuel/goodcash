@@ -97,6 +97,14 @@ describe('Free network fee for G$ sends', () => {
     expect(s.sends).toHaveLength(0);
   });
 
+  it('refuses a signature older than 15 minutes, and less than 1 G$ (security audit 22 Dec 2026)', async () => {
+    const s = setup();
+    expect(await giveSendFee(s.env, await signed(NOW - 16 * 60_000), s.deps)).toEqual({ ok: false, reason: 'bad_signature' });
+    const dust = setup({ g: 10n ** 17n });
+    expect(await giveSendFee(dust.env, await signed(), dust.deps)).toEqual({ ok: false, reason: 'no_g' });
+    expect(s.sends).toHaveLength(0);
+  });
+
   it('never takes the tank below its reserve', async () => {
     const s = setup({ tank: 3n * 10n ** 17n }); // 0.3 CELO = the reserve
     expect(await giveSendFee(s.env, await signed(), s.deps)).toEqual({ ok: false, reason: 'empty' });

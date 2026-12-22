@@ -193,14 +193,26 @@ async function ensureFull(deps: ProfileDeps, wallet: string): Promise<Profile> {
 export type FoundProfile = { name: string; avatar: number; wallet: string };
 
 /** Who has this @name, for sending. Read-only. Null unless both records agree. */
-export async function findByName(deps: Pick<ProfileDeps, 'kv'>, rawName: string): Promise<FoundProfile | null> {
+export async function findByName(deps: Pick<ProfileDeps, 'kv' | 'rootOf'>, rawName: string): Promise<FoundProfile | null> {
   const name = rawName.trim().replace(/^@/, '').toLowerCase();
   if (!NAME_RULE.test(name)) return null;
   const owner = await deps.kv.get(`uname:${name}`);
   if (!owner) return null;
   const p = await readProfile(deps.kv, owner);
   if (!p || p.name !== name) return null;
-  const wallet = p.wallet ?? owner;
+  let wallet = p.wallet ?? owner;
+  // The last wallet seen is only paid if it still belongs to this person right now (security audit 22 Dec 2026: a stale
+  // one-day owner cache and an unsigned read could point it at a wallet the person no longer controls). Otherwise, and
+  // when the check cannot be made, the person's own root wallet is paid.
+  if (wallet !== owner) {
+    let root: string | null = null;
+    try {
+      root = await deps.rootOf(wallet);
+    } catch {
+      root = null;
+    }
+    if (root?.toLowerCase() !== owner) wallet = owner;
+  }
   if (!WALLET.test(wallet)) return null;
   return { name: p.name, avatar: p.avatar, wallet };
 }

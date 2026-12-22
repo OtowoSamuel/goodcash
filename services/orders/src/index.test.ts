@@ -1609,7 +1609,8 @@ describe('Add G$ orders', () => {
         'fetch',
         vi.fn(async (url: string, init?: RequestInit) => {
           const u = String(url);
-          const dq = fakeDeposit(u, init);
+          // The server follows the order's own deposit address; a request id sent by the caller is ignored
+          const dq = fakeDeposit(u, init, { requests: relayStatus === 'success' ? [{ status: 'success', data: { outTxs: [] } }] : [{ status: 'pending' }] });
           if (dq) return dq;
           if (u.includes('api.resend.com')) {
             emails.push(JSON.parse(String(init?.body)));
@@ -1637,6 +1638,23 @@ describe('Add G$ orders', () => {
       await worker.fetch(makeRequest('POST', `/onramp/orders/${ID}/arrived`, { requestId: REQ }), env);
       expect(emails).toHaveLength(1);
       expect(emails[0].subject).toMatch(/in your wallet/i);
+    });
+
+    it('E2b. a request id sent by the caller never marks the order delivered (security audit 22 Dec 2026)', async () => {
+      const env = envWith();
+      await worker.fetch(makeRequest('POST', '/onramp/orders', BODY), env);
+      await worker.fetch(makeRequest('POST', `/onramp/orders/${ID}/notify`, { email: 'me@example.com' }), env);
+      relayStatus = 'pending'; // the deposit address has not delivered, whatever request id is sent
+      expect((await worker.fetch(makeRequest('POST', `/onramp/orders/${ID}/arrived`, { requestId: `0x${'ab'.repeat(32)}` }), env)).status).toBe(409);
+      expect(emails).toHaveLength(0);
+    });
+
+    it('E2c. a second notify for the same order changes nothing and sends nothing (security audit 22 Dec 2026)', async () => {
+      const env = envWith();
+      await worker.fetch(makeRequest('POST', '/onramp/orders', BODY), env);
+      await worker.fetch(makeRequest('POST', `/onramp/orders/${ID}/notify`, { email: 'me@example.com' }), env);
+      await worker.fetch(makeRequest('POST', `/onramp/orders/${ID}/notify`, { email: 'attacker@example.com', naira: '₦9,999,999' }), env);
+      expect(JSON.parse((await kv.get(`onrampnotify:${ID}`))!)).toMatchObject({ email: 'me@example.com' });
     });
 
     it('E3. Refuses bad emails and unknown orders', async () => {
@@ -1860,3 +1878,14 @@ describe('Add G$ minimum', () => {
   });
 });
 
+
+describe('the workers.dev address is closed (security audit 22 Dec 2026)', () => {
+  it('answers only the webhooks and /health there, and everything on api.goodcash.xyz', async () => {
+    const env = { ...makeEnv(new MockKV()), PAYCREST_API_SECRET: 'test-secret', WORKERS_DEV_CLOSED: 'true' } as never;
+    const dev = (m: string, path: string) => worker.fetch(new Request(`https://goodcash-orders.goodcash.workers.dev${path}`, { method: m, headers: { 'X-Paycrest-Signature': 'ab' }, ...(m === 'POST' ? { body: '{}' } : {}) }), env);
+    expect((await dev('GET', '/history?wallet=0x' + '1'.repeat(40))).status).toBe(404);
+    expect((await dev('GET', '/v1/banks')).status).toBe(404);
+    expect((await dev('POST', '/webhooks/paycrest')).status).not.toBe(404);
+    expect((await dev('GET', '/health')).status).not.toBe(404);
+  });
+});

@@ -92,7 +92,8 @@ afterEach(() => vi.unstubAllGlobals());
 describe('sending a refunded cash out to the bank again', () => {
   it('S1. shows what came back and the same bank, masked, without asking the customer to type anything', async () => {
     const info = (await (await call('GET', `/orders/${ROOT}/resend?wallet=${WALLET}`)).json()) as Record<string, any>;
-    expect(info).toMatchObject({ canResend: true, cameBack: '0.767600', available: '0.767600', bank: { institutionName: 'GTBank', last4: '4821', accountName: 'ADA OKAFOR' } });
+    expect(info).toMatchObject({ canResend: true, cameBack: '0.767600', available: '0.767600', bank: { institutionName: 'GTBank', last4: '4821', accountName: 'ADA O.' } });
+    expect(JSON.stringify(info)).not.toContain('OKAFOR');
     expect(JSON.stringify(info)).not.toContain('0123454821');
   });
 
