@@ -6,6 +6,9 @@ export const CSS = `
 .gcw-sub{font-size:15px;margin:0 0 14px;opacity:.85}
 .gcw-card{background:var(--gcw-surface);border:1px solid var(--gcw-line);border-radius:var(--gcw-radius);padding:16px;margin:0 0 14px}
 .gcw-card--ok{background:var(--gcw-success)}
+.gcw-card--back{background:var(--gcw-warn);border-color:var(--gcw-warn-line)}
+.gcw-mid{display:block;font-size:20px;font-weight:700;line-height:1.3;margin:0 0 4px}
+.gcw-note.gcw-note--warn{background:var(--gcw-warn);border:1px solid var(--gcw-warn-line)}
 .gcw-lab{font-size:14px;font-weight:600;opacity:.8;margin:0 0 10px;display:block}
 .gcw-big{font-size:32px;font-weight:700;letter-spacing:-.02em}
 .gcw-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 10px;font-size:15px;padding:4px 0}

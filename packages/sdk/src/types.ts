@@ -64,6 +64,43 @@ export interface CashOut {
   createdAt: string;
   updatedAt: string;
   paidAt: string | null;
+  /** Set on a "send to your bank again": the id of the cash out that was sent back. Its amountG is "0" (it sends dollars). */
+  resendOf?: string;
+}
+
+/** The bank a cash out goes to, with the name shortened ("ADA O.") */
+export interface MaskedBank {
+  institution: string;
+  institutionName: string;
+  last4: string;
+  accountName: string;
+}
+
+/** A cash out whose bank could not be paid, so the money came back to the wallet (last 30 days). */
+export interface CameBack {
+  id: string;
+  object: 'came_back';
+  /** What the first cash out was for */
+  naira: number;
+  amountG: string;
+  createdAt: string;
+  /** True when it can be sent to the bank again now */
+  canResend: boolean;
+  /** Why not: moved (no longer in the wallet), too_small, already_sent */
+  reason?: 'moved' | 'too_small' | 'already_sent' | string;
+  /** The send again on its way, when reason is already_sent */
+  resentId?: string;
+  bank?: MaskedBank;
+}
+
+/** A send again, ready to sign: one transfer of the dollars that came back to the payout address. */
+export interface CreatedResend extends CashOut {
+  resendOf: string;
+  bank: MaskedBank;
+  fees: Array<{ type: string; label: string; naira: number }>;
+  transaction: CashOutTransaction;
+  order: { token: `0x${string}`; payTo: `0x${string}`; payAmount: string; maxAmount: string; validUntil: string };
+  test?: { note: string };
 }
 
 export interface CreatedCashOut extends CashOut {

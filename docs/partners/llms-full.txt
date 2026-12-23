@@ -18,6 +18,7 @@ Rules an AI coding tool MUST follow:
 - If an error has code `uncertain` or `pending_confirmation`, do NOT retry: tell the user to check their history first.
 - Credit users from webhooks (server, verified with `verifyWebhook` from `@goodcash/sdk/server` using the RAW body), not from browser events.
 - Show `error.message` to users (plain words). Log `error.detail` for developers.
+- When a cash out ends `refunded`, the money is back in the wallet: offer `sendAgain({ id, wallet, signer })` (list with `cameBack(wallet)`). Never ask the customer to start a new G$ cash out for it.
 - Keep "Powered by GoodCash" visible.
 - Naira in (adding G$/CELO): use `GoodCash.open({ publishableKey, flow: 'topup' })` or `<TopUpButton />`. If your app already has the customer's wallet (email/Magic/Privy), also pass `wallet` and `signer` (EIP-1193 provider) or `signTypedData` so they are not asked to connect again (`signTypedData(typedData, { orderId, maxUsdc, wallet })`: refuse a value above maxUsdc; needs widget.js >= 0.4.0); use `mode: 'embed'` on phones. NEVER build a form that collects a customer's BVN/NIN or bank details: those are typed only on GoodCash's own page. It is switched on per partner; test mode first.
 
@@ -178,8 +179,8 @@ GoodCash.open({
 
 Then credit or notify players from your **server webhook** (`cashout.paid`), not from browser events alone.
 
-The same works for **adding G$ with naira**: add `flow: 'topup'` and pass a `signer` that is an EIP-1193 provider (or a
-`signTypedData` function). The player is not asked to connect again. See the [top-ups quickstart](topups.md).
+The same works for **adding G$ with naira**: add `flow: 'topup'` and pass the player's `wallet`. Nothing is signed, and
+the player is not asked to connect again. See the [top-ups quickstart](topups.md).
 
 <!-- quickstarts/react.md -->
 
@@ -226,7 +227,10 @@ await start({ signer, amountG: amount, recipient: { bankCode, accountNumber: acc
 Show `error.message` to users. If `error.code` is `uncertain` or `pending_confirmation`, do not offer a retry: tell
 the user to check their history.
 
-Theme tokens: `background`, `surface`, `ink`, `accent`, `accentInk`, `highlight`, `success`, `radius`, `font`, `mode`.
+When a bank can't be paid, `<CashOutFlow />` offers to send the money again by itself. With your own screens, use
+`useCameBack(wallet)` and `client.sendAgain()`: see [When a bank can't be paid](../send-again.md).
+
+Theme tokens: `background`, `surface`, `ink`, `accent`, `accentInk`, `highlight`, `success`, `warn`, `warnLine`, `radius`, `font`, `mode`.
 
 <!-- quickstarts/react-native.md -->
 
@@ -383,13 +387,23 @@ import { GoodCashProvider, TopUpButton } from '@goodcash/react';
 </GoodCashProvider>
 ```
 
-By default the customer connects their own wallet, pays by bank transfer, and approves **once** in their wallet.
+The customer connects their own wallet and pays by bank transfer. **That's all: there is nothing to approve or sign.**
+The dollars go straight from the payout partner to a one-time Relay deposit address that can only deliver to that
+customer's wallet, and the G$ or CELO arrives by itself, usually a few minutes after the naira. The customer can close
+the page; `topup.delivered` still fires (webhook and, while the page is open, `onEvent`).
+
+If Relay cannot deliver (rare), it sends the dollars back to the customer's own wallet on Base and the top-up becomes
+`failed`. GoodCash support helps from there.
+
+> **Changed 18 Dec 2026.** Top-ups used to end with one USDC signature on Base ("Get my G$"). Wallets showed that as a
+> high-risk request, so it is gone completely. Nothing in a top-up is signed any more. If your page passes `signer` or
+> `signTypedData` for a top-up, it is ignored; you can remove it.
 
 ## Your app already has the customer's wallet (email sign-in, Magic, Privy, Thirdweb...)
 
 If your users signed in to **your** app and your app created their wallet (for example a Magic email wallet), do not make
-them connect again. Pass their wallet address and a way for your page to sign. GoodCash then **skips the connect step**:
-your page signs the one approval with the wallet they are already using, and the G$ or CELO arrives in that same wallet.
+them connect again. Pass their wallet address. GoodCash then **skips the connect step**, and the G$ or CELO arrives in that
+same wallet by itself. Your page is never asked to sign anything.
 
 ```js
 GoodCash.open({
@@ -397,68 +411,20 @@ GoodCash.open({
   flow: 'topup',
   mode: 'embed',                          // recommended on phones (see below)
   wallet: user.walletAddress,             // the wallet the customer is signed in with in YOUR app
-  signer: user.walletProvider,            // an EIP-1193 provider (Magic: magic.rpcProvider; Privy, Thirdweb, wagmi...)
-  // or, instead of signer (lets you run your own check, see below):
-  // signTypedData: async (typedData, { orderId, maxUsdc, wallet }) => signature   // 0x... (65 bytes)
   partnerRef: user.id,
   onEvent: (e) => { if (e.type === 'topup.delivered') showToast('G$ added!'); },
 });
 ```
 
-React: pass the same `wallet`, `signer` (or `signTypedData`) to `<TopUpButton />`.
-
 - **Nothing else changes.** The customer still pays naira on GoodCash's page and still types their ID details there.
   Your page never sees those details.
-- **What your page signs, and nothing else.** Your page only ever signs a USDC authorization on Base, **from the wallet you
-  passed**, valid for a short time. `widget.js` checks this itself before it asks your wallet (anything else is refused),
-  and GoodCash checks the signature really came from that wallet before using it.
-- **Check the exact amount yourself (recommended).** With `signTypedData`, your function is also given
-  `{ orderId, maxUsdc, wallet }`. `maxUsdc` is the most this order may convert, in 6-decimal USDC units (`3551428` is
-  $3.551428). Refuse unless the permit's `message.value` is not above `maxUsdc`, `message.from` is your signed-in
-  customer's wallet, the domain is USD Coin on chain 8453 (USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`), and
-  `message.to` is one of [Relay's approval contracts](#relays-approval-contracts). `widget.js` already refuses anything
-  above `maxUsdc` before it calls you; your check is a second, independent one. It has no `maxUsdc` before version `0.4.0`
-  (`GoodCash.version`), so refuse a request without one.
-- **No fee and no network switch for the customer.** The approval costs the customer nothing. If your wallet can move to
-  Base for the signature, `widget.js` moves it there and back; a wallet that cannot switch (some email wallets stay on one
-  network) signs without switching.
 - **Only an app GoodCash has approved can do this.** The widget only opens for the sites on your allowed list, and your
   page is the only page it will talk to.
-- **Not available in `redirect` mode** (there is no page to answer the signing request). Use `popup` or `embed`.
-- **If you pass only a function that sends transactions** (`signer: async (tx) => hash`, as used for cash out), the
-  customer is asked to connect their own wallet as before. Pass an EIP-1193 provider or `signTypedData` to skip the step.
-- **Wallets that are smart contracts** (not a normal key-based wallet) are not supported here yet. The customer can use
-  the connect step instead.
-
-### If the signature fails, or never comes
-
-The customer's dollars stay in **their own wallet on Base** and nothing is taken. They can tap Add G$ again: the widget finds
-the order whose naira arrived but whose conversion did not finish and shows the last step again, for up to **14 days**.
-Each tap gets a fresh price and a new signature (one signature is valid for about 30 minutes). If Relay's answer is
-unclear, the order is held until Relay says it failed or was refunded, or until that signature has run out (35 minutes),
-so a second signature cannot be asked for by mistake. GoodCash does not refund or retry the dollars on its own; the naira
-is refunded to the customer's bank only if the payout itself fails. Suggested wording: "Your money is safe in your wallet.
-Open Add G$ again to finish." This works from the same wallet.
-
-### Relay's approval contracts
-
-The permit's `to` is always one of these two contracts, which belong to Relay (the swap service GoodCash uses), not to GoodCash:
-
-| Contract | Address (Base) |
-| --- | --- |
-| Relay approval proxy v3 | `0xccc88a9d1b4ed6b0eaba998850414b24f1c315be` |
-| Relay approval proxy v3.2 | `0x5567954cd026cebfe486062cb75848e0f1c12e58` |
-
-Keep them in **one config value** in your app. GoodCash refuses any other address, so if Relay changes or adds one,
-customers would be blocked until both sides are updated. **GoodCash will tell partners at least 7 days before the list
-changes** (in the [changelog](../CHANGELOG.md)), except when Relay forces an
-emergency change, when we will tell you the same day.
 
 ### On phones
 
 Use `mode: 'embed'`. A pop-up window on a phone is often blocked, or opens in a separate tab that cannot talk back to your
-page, and then nothing can sign. `embed` shows the panel over your own page, so signing works the same as on a laptop.
-Inside a wallet app's own browser, `embed` is also the safest choice.
+page. `embed` shows the panel over your own page. Inside a wallet app's own browser, `embed` is also the safest choice.
 
 ## Events
 
@@ -536,7 +502,7 @@ Test keys (`gc_pk_test_...`, `gc_sk_test_...`) never touch real money, the payou
 | --- | --- |
 | any other 10 digits | `paid` |
 | `0000000001` | `failed` |
-| `0000000002` | `refunded` |
+| `0000000002` | `refunded` (then try [send to the bank again](send-again.md)) |
 | `0000000003` | stays `processing`, sends `cashout.delayed` |
 | `0000000009` | name check fails (`bank_account_not_found`) |
 
@@ -547,6 +513,77 @@ Simulated end to end, no wallet, ID details or bank needed. `POST /v1/topups` cr
 (`failed` after about 5 seconds). See [Add G$ / CELO with naira](quickstarts/topups.md).
 
 Test data is deleted after 7 days.
+
+<!-- send-again.md -->
+
+# When a bank can't be paid
+
+Sometimes the bank refuses a payout: a wrong account number, a closed account, or a bank that is down. The cash out
+ends `refunded` (webhook `cashout.refunded`) and the money comes back to the customer's wallet within a few minutes.
+It comes back as dollars (USDT on Celo), not G$, because the G$ was already changed before the bank was paid.
+
+The customer doesn't need to start again. They can send that money to their bank again, to the same bank or a new
+one, with one confirmation in their wallet. GoodCash charges no fee for it.
+
+## With `<CashOutFlow />` or `<CashOutButton />` (`@goodcash/react` 0.2.4 or later)
+
+Nothing to build. Pass `wallet` (or let the customer connect) and the flow:
+
+- shows "Your bank couldn't be paid" with a **Send to my bank again** button once the money is back, and
+- shows "Your ₦… cash out wasn't paid" on the first screen the next time the customer opens cash out (for 30 days).
+
+The hosted widget (`widget.js`, pay.goodcash.xyz) does the same.
+
+## With the SDK (`@goodcash/sdk` 0.3.0 or later)
+
+```ts
+const back = await goodcash.cameBack(wallet);          // cash outs whose money came back, last 30 days
+const item = back.find((c) => c.canResend);
+if (item) {
+  // item.naira: what the first cash out was for. item.bank: { institutionName, last4, accountName: 'ADA O.' }
+  const { cashOut } = await goodcash.sendAgain({ id: item.id, wallet, signer });
+  goodcash.watchCashOut(cashOut.id, (c) => console.log(c.status)); // processing, then paid
+}
+```
+
+To show the new amount before the customer confirms, split it in two:
+
+```ts
+const ready = await goodcash.createResend({ id: item.id, wallet });   // ready.receive.naira, ready.bank, ready.fees
+// ...customer taps Confirm...
+await goodcash.signResend(ready, { wallet, signer });
+```
+
+Pass `recipient: { bankCode, accountNumber, accountName }` to `sendAgain` or `createResend` to send it to a different
+bank (check the name with `verifyAccount` first, as for any cash out).
+
+Before the wallet is asked, the SDK checks the transaction is one transfer of dollars on Celo to the payout address,
+for no more than the wallet holds and no more than came back. Anything else is refused with `unsafe_transaction`.
+
+`canResend` is false, with a `reason`, when:
+
+| `reason` | What it means |
+| --- | --- |
+| `moved` | The money is no longer in the wallet (the customer spent or moved it) |
+| `too_small` | What came back is below the smallest payout after fees |
+| `already_sent` | It was already sent again (`resentId` is the new cash out) |
+
+## With the API
+
+`GET /v1/cashouts/came-back?wallet=0x...` lists them. `POST /v1/cashouts/{id}/resend` with `{ "wallet": "0x..." }`
+(and optionally `recipient`) creates the new cash out and returns the transaction to sign, with `order.payTo`,
+`order.payAmount` and `order.maxAmount`. Check them as the SDK does, have the wallet sign it, then report the hash with
+`POST /v1/cashouts/{newId}/transaction` as usual. The new cash out has `resendOf` set to the first one and `amountG` "0"
+(it sends dollars, not G$). It moves through `sent`, `processing`, `paid` and sends the same webhooks as any cash out.
+
+There is no GoodCash fee on a send again: the customer already paid it once. `fees` comes back empty.
+
+Each cash out can be sent again once. Only GoodDollar-verified people can do it in live mode, as for any cash out.
+
+## Test mode
+
+Use account number `0000000002`: the cash out ends `refunded` about 30 seconds after `simulate`. Then `cameBack`
+lists it, and `sendAgain` (or `resend` then `simulate`) is paid like any test cash out.
 
 <!-- webhooks.md -->
 
@@ -567,6 +604,8 @@ The response contains `secret` (`whsec_...`) **once**. Store it. Lost it? Send `
 
 `cashout.paid`, `cashout.failed`, `cashout.refunded`, `cashout.expired` (never signed), `cashout.delayed`
 (not paid 25 minutes after sending), `cashout.test`. `data` is the cash out (same as `GET /v1/cashouts/{id}`).
+After `cashout.refunded` the customer can [send it to their bank again](send-again.md); that new cash out has
+`resendOf` set and sends the same events.
 
 If top-ups (naira in) are switched on for you: `topup.paid_in` (the naira arrived), `topup.delivered` (the G$ or CELO is in
 the wallet), `topup.failed` (expired or refunded). `data` is the top-up (same as `GET /v1/topups/{id}`). See
@@ -662,6 +701,9 @@ with the same fields plus `status` and `requestId`.
 | `not_verified` | 403 | Only GoodDollar-verified people can cash out (live mode). The `message` says whether to verify for the first time or verify once more, because GoodDollar's first check lasts only 3 days | Show the `message` and a button to https://wallet.gooddollar.org; nothing was sent |
 | `verification_unavailable` | 503 | GoodDollar verification could not be read on Celo | Nothing was sent; retry shortly |
 | `topups_not_enabled` | 403 | Live top-ups are not switched on for your account | Ask GoodCash to enable them (test mode needs no switch) |
+| `not_refunded` | 409 | Send again on a cash out that was not sent back | Nothing to do; see [When a bank can't be paid](send-again.md) |
+| `nothing_to_send` | 409 | The money that came back is no longer in the wallet | Nothing was sent; show the `message` |
+| `already_sent` | 409 | This cash out was already sent again | Follow the new cash out (`cameBack` gives `resentId`) |
 | `invalid_signature` (server helper) | - | Webhook failed verification | Reject it (400) |
 | `unavailable` / `network_error` | 503 / - | Temporary problem | Retry with back-off |
 

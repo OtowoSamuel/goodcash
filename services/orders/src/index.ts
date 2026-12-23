@@ -1947,30 +1947,46 @@ function maskedBank(r: PartnerRecipient | undefined) {
   return { institution: r?.institution ?? '', institutionName: r?.institutionName ?? r?.institution ?? '', last4: acct.slice(-4), accountName: maskName(String(r?.accountName ?? '')) };
 }
 
-/** GET /orders/:id/resend?wallet=0x... - what the app shows before sending a refund to the bank again. */
-async function handleResendInfo(orderId: string, request: Request, env: Env): Promise<Response> {
-  const limited = await checkRateLimit(request, env, 'read', 'read');
-  if (limited) return limited;
-  const wallet = (new URL(request.url).searchParams.get('wallet') ?? '').toLowerCase();
-  if (!/^[0-9a-f-]{36}$/i.test(orderId) || !/^0x[0-9a-f]{40}$/.test(wallet)) return err('Some details were missing or not right. Please try again.', 400);
+export type ResendInfo = {
+  canResend: boolean;
+  reason?: string;
+  cameBack?: string;
+  available?: string;
+  bank?: ReturnType<typeof maskedBank>;
+  resentOrderId?: string;
+};
+
+/** What can be sent again for this refunded order and wallet. Shared by the app and the partner API. */
+export async function resendInfoFor(orderId: string, wallet: string, env: Env): Promise<ResendInfo | { error: string; status: number }> {
   const check = await checkResend(orderId, wallet, env);
-  if (!check.ok) return json({ canResend: false, reason: check.reason, ...(check.resentOrderId ? { resentOrderId: check.resentOrderId } : {}) });
+  if (!check.ok) return { canResend: false, reason: check.reason, ...(check.resentOrderId ? { resentOrderId: check.resentOrderId } : {}) };
   let balance: bigint;
   try {
     balance = await usdtBalanceAtomic(wallet, env);
   } catch {
-    return err('Could not check your wallet right now. Please try again.', 503);
+    return { error: 'Could not check your wallet right now. Please try again.', status: 503 };
   }
   const available = balance < check.capAtomic ? balance : check.capAtomic;
   const reason = balance < 1_000n ? 'moved' : available < toAtomic6(PAYCREST_MIN_USDT.toFixed(2)) + ONE_TAP_FEE_RESERVE_ATOMIC ? 'too_small' : null;
-  return json({
+  return {
     canResend: reason === null,
     ...(reason ? { reason } : {}),
     cameBack: fromAtomic6Str(check.capAtomic),
     available: fromAtomic6Str(available),
     bank: maskedBank(check.from.destination?.recipient ?? check.root.destination?.recipient),
     ...(check.latestId ? { resentOrderId: check.latestId } : {}),
-  });
+  };
+}
+
+/** GET /orders/:id/resend?wallet=0x... - what the app shows before sending a refund to the bank again. */
+async function handleResendInfo(orderId: string, request: Request, env: Env): Promise<Response> {
+  const limited = await checkRateLimit(request, env, 'read', 'read');
+  if (limited) return limited;
+  const wallet = (new URL(request.url).searchParams.get('wallet') ?? '').toLowerCase();
+  if (!/^[0-9a-f-]{36}$/i.test(orderId) || !/^0x[0-9a-f]{40}$/.test(wallet)) return err('Some details were missing or not right. Please try again.', 400);
+  const info = await resendInfoFor(orderId, wallet, env);
+  if ('error' in info) return err(info.error, info.status);
+  return json(info);
 }
 
 const ResendSchema = z.object({
@@ -1979,6 +1995,55 @@ const ResendSchema = z.object({
   recipient: RecipientSchema.optional(),
   feePercent: z.number().min(0).max(5).optional(),
 });
+
+export type ResendMade =
+  | { order: PaycrestOrderResponse; payAmountAtomic: bigint; capAtomic: bigint; bank: ReturnType<typeof maskedBank> }
+  | { error: string; status: number; reason?: string; resentOrderId?: string; response?: Response };
+
+/**
+ * A new payout order for the dollars that came back, to the same bank unless a new one is given. Call it holding the
+ * resend:<orderId> lock. Shared by the app (POST /orders/:id/resend) and the partner API (POST /v1/cashouts/:id/resend).
+ */
+export async function createResendOrder(
+  env: Env,
+  input: { orderId: string; wallet: string; recipient?: { institution: string; accountIdentifier: string; accountName: string }; feePercentShown?: number; feePercentOverride?: number }
+): Promise<ResendMade> {
+  const { orderId, wallet } = input;
+  const check = await checkResend(orderId, wallet, env);
+  if (!check.ok) return { error: check.error, status: check.status, reason: check.reason, ...(check.resentOrderId ? { resentOrderId: check.resentOrderId } : {}) };
+
+  const old = check.from.destination?.recipient ?? check.root.destination?.recipient;
+  const recipient =
+    input.recipient ??
+    (old?.institution && old.accountIdentifier && old.accountName ? { institution: old.institution, accountIdentifier: old.accountIdentifier, accountName: old.accountName } : null);
+  if (!recipient) return { error: 'Please choose the bank to send to.', status: 400, reason: 'no_bank' };
+
+  let balance: bigint;
+  try {
+    balance = await usdtBalanceAtomic(wallet, env);
+  } catch {
+    return { error: 'Could not check your wallet right now. Please try again.', status: 503, reason: 'unavailable' };
+  }
+  if (balance < 1_000n) return { error: 'These dollars are no longer in your wallet, so there is nothing to send.', status: 409, reason: 'moved' };
+  const available = balance < check.capAtomic ? balance : check.capAtomic;
+
+  const created = await createSizedOneTapOrder(env, {
+    minUsdtAtomic: available,
+    refundAddress: wallet,
+    recipient,
+    reference: generateRef('goodcash-again'),
+    feePercentShown: input.feePercentShown,
+    feePercentOverride: input.feePercentOverride,
+  });
+  if ('response' in created) {
+    if (created.reason === 'amount_too_small') return { error: 'This is too small to send to a bank. It stays in your wallet as dollars.', status: 400, reason: 'too_small' };
+    const detail = ((await created.response.clone().json().catch(() => ({}))) as { error?: string }).error;
+    return { error: detail ?? 'This is not available right now. Please try again in a moment.', status: created.response.status, reason: 'unavailable', response: created.response };
+  }
+  await env.ORDER_STORE.put(`resend:${orderId}`, created.order.id, { expirationTtl: RESEND_TTL });
+  await env.ORDER_STORE.put(`resendof:${created.order.id}`, orderId, { expirationTtl: RESEND_TTL });
+  return { order: created.order, payAmountAtomic: created.payAmountAtomic, capAtomic: available, bank: maskedBank(recipient) };
+}
 
 /** POST /orders/:id/resend - a new payout order for the dollars that came back. The customer then pays it once. */
 async function handleResend(orderId: string, request: Request, env: Env): Promise<Response> {
@@ -2005,50 +2070,9 @@ async function handleResend(orderId: string, request: Request, env: Env): Promis
   }
   if (!claim.ok) return err('This is already being set up. Please wait a moment.', 409);
   try {
-    const check = await checkResend(orderId, wallet, env);
-    if (!check.ok) return json({ error: check.error, reason: check.reason, ...(check.resentOrderId ? { resentOrderId: check.resentOrderId } : {}) }, check.status);
-
-    const old = check.from.destination?.recipient ?? check.root.destination?.recipient;
-    const recipient =
-      parsed.data.recipient ??
-      (old?.institution && old.accountIdentifier && old.accountName
-        ? { institution: old.institution, accountIdentifier: old.accountIdentifier, accountName: old.accountName }
-        : null);
-    if (!recipient) return err('Please choose the bank to send to.', 400);
-
-    let balance: bigint;
-    try {
-      balance = await usdtBalanceAtomic(wallet, env);
-    } catch {
-      return err('Could not check your wallet right now. Please try again.', 503);
-    }
-    if (balance < 1_000n) return json({ error: 'These dollars are no longer in your wallet, so there is nothing to send.', reason: 'moved' }, 409);
-    const available = balance < check.capAtomic ? balance : check.capAtomic;
-
-    const created = await createSizedOneTapOrder(env, {
-      minUsdtAtomic: available,
-      refundAddress: wallet,
-      recipient,
-      reference: generateRef('goodcash-again'),
-      feePercentShown: parsed.data.feePercent,
-    });
-    if ('response' in created) {
-      if (created.reason === 'amount_too_small') {
-        return json({ error: 'This is too small to send to a bank. It stays in your wallet as dollars.', reason: 'too_small' }, 400);
-      }
-      return created.response;
-    }
-    await env.ORDER_STORE.put(`resend:${orderId}`, created.order.id, { expirationTtl: RESEND_TTL });
-    await env.ORDER_STORE.put(`resendof:${created.order.id}`, orderId, { expirationTtl: RESEND_TTL });
-    return json(
-      {
-        ...toClientOrder(created.order),
-        payAmountAtomic: created.payAmountAtomic.toString(),
-        bank: maskedBank(recipient),
-        resendOf: orderId,
-      },
-      201
-    );
+    const made = await createResendOrder(env, { orderId, wallet, recipient: parsed.data.recipient, feePercentShown: parsed.data.feePercent });
+    if ('error' in made) return json({ error: made.error, ...(made.reason ? { reason: made.reason } : {}), ...(made.resentOrderId ? { resentOrderId: made.resentOrderId } : {}) }, made.status);
+    return json({ ...toClientOrder(made.order), payAmountAtomic: made.payAmountAtomic.toString(), bank: made.bank, resendOf: orderId }, 201);
   } finally {
     await claim.release();
   }
@@ -3583,6 +3607,8 @@ const v1Deps: V1Deps = {
   verifyAccountName,
   cachedInstitutionList,
   clientIp,
+  resendInfo: resendInfoFor,
+  createResend: createResendOrder,
   async onrampQuote(env: Env, input: { naira: number; asset: 'g' | 'celo'; wallet: string }) {
     const qs = new URLSearchParams({ naira: String(input.naira), asset: input.asset });
     if (input.wallet) qs.set('wallet', input.wallet);

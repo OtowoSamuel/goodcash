@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.4
+
+- `<CashOutFlow />`: when a bank can't be paid, it shows "Your bank couldn't be paid" and, once the money is back,
+  a "Send to my bank again" button. Next time cash out opens, it shows "Your ₦… cash out wasn't paid" at the top.
+  The customer can keep the same bank or change it, and confirms once in their wallet. No GoodCash fee (shown as Free).
+- `useCameBack(wallet)` hook for your own screens.
+- Theme tokens `warn` and `warnLine` (the yellow card).
+- Needs `@goodcash/sdk` 0.3.0.
+
 ## 0.2.3
 
 - `<CashOutFlow />` wording: "You get" with "At least ₦…" below it (was "You get about"), and "The smallest cash out is …"

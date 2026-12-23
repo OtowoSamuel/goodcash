@@ -16,6 +16,9 @@ export interface GoodCashTheme {
   highlight?: string;
   /** Success */
   success?: string;
+  /** Cards that need a look (money that came back) */
+  warn?: string;
+  warnLine?: string;
   /** Corner radius in px */
   radius?: number;
   /** CSS font-family. Defaults to the app's system font stack (no web fonts are loaded for you). */
@@ -33,6 +36,8 @@ export const LIGHT: Required<Omit<GoodCashTheme, 'mode'>> = {
   accentInk: '#ffffff',
   highlight: '#ebe8fe',
   success: '#d9f9e8',
+  warn: '#fff1bf',
+  warnLine: '#f0d98a',
   radius: 20,
   font: 'Manrope, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Inter, Arial, sans-serif',
 };
@@ -46,6 +51,8 @@ export const DARK: Partial<GoodCashTheme> = {
   accentInk: '#ffffff',
   highlight: '#2f2650',
   success: '#1d4636',
+  warn: '#4a3b12',
+  warnLine: '#6b561c',
 };
 
 export function themeVars(t: GoodCashTheme = {}, dark = false): Record<string, string> {
@@ -59,6 +66,8 @@ export function themeVars(t: GoodCashTheme = {}, dark = false): Record<string, s
     '--gcw-accent-ink': base.accentInk,
     '--gcw-highlight': base.highlight,
     '--gcw-success': base.success,
+    '--gcw-warn': base.warn,
+    '--gcw-warn-line': base.warnLine,
     '--gcw-radius': `${base.radius}px`,
     '--gcw-font': base.font,
   };

@@ -41,4 +41,7 @@ await start({ signer, amountG: amount, recipient: { bankCode, accountNumber: acc
 Show `error.message` to users. If `error.code` is `uncertain` or `pending_confirmation`, do not offer a retry: tell
 the user to check their history.
 
-Theme tokens: `background`, `surface`, `ink`, `accent`, `accentInk`, `highlight`, `success`, `radius`, `font`, `mode`.
+When a bank can't be paid, `<CashOutFlow />` offers to send the money again by itself. With your own screens, use
+`useCameBack(wallet)` and `client.sendAgain()`: see [When a bank can't be paid](../send-again.md).
+
+Theme tokens: `background`, `surface`, `ink`, `accent`, `accentInk`, `highlight`, `success`, `warn`, `warnLine`, `radius`, `font`, `mode`.

@@ -107,6 +107,21 @@ export interface CashOutRecord {
   createdAt: number;
   updatedAt: number;
   paidAt?: number;
+  /** Set on a "send to your bank again": the refunded cash out it sends again. Its transaction sends dollars (USDT), not G$. */
+  resendOf?: string;
+  /** Send again only: the most the wallet may send (what came back), USDT 6 decimals */
+  maxAmount?: string;
+  /** Send again only: the bank it goes to, masked */
+  bank?: { institution: string; institutionName: string; last4: string; accountName: string };
+}
+
+export interface ResendInfoResult {
+  canResend: boolean;
+  reason?: string;
+  cameBack?: string;
+  available?: string;
+  bank?: { institution: string; institutionName: string; last4: string; accountName: string };
+  resentOrderId?: string;
 }
 
 /** Functions from the main worker the partner API reuses, so both share one implementation. */
@@ -136,6 +151,16 @@ export interface V1Deps {
   ): Promise<{ accountName: string; message: string } | { error: string; status: number; reason: 'not_found' | 'unavailable' }>;
   cachedInstitutionList(env: Env): Promise<PaycrestInstitution[] | null>;
   clientIp(request: Request): string;
+  /** What can be sent again for a refunded cash out (the app's own check) */
+  resendInfo(orderId: string, wallet: string, env: Env): Promise<ResendInfoResult | { error: string; status: number }>;
+  /** A new payout order for the dollars that came back; call it holding the resend:<id> lock */
+  createResend(
+    env: Env,
+    input: { orderId: string; wallet: string; recipient?: { institution: string; accountIdentifier: string; accountName: string }; feePercentOverride?: number }
+  ): Promise<
+    | { order: { id: string; amount?: string; rate?: string; senderFee?: string; providerAccount: { receiveAddress: string; amountToTransfer: string; validUntil: string } }; payAmountAtomic: bigint; capAtomic: bigint; bank: NonNullable<ResendInfoResult['bank']> }
+    | { error: string; status: number; reason?: string; resentOrderId?: string }
+  >;
   /** The price of a naira-in top-up (the same one the GoodCash app shows) */
   onrampQuote(
     env: Env,

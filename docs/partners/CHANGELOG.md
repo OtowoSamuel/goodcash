@@ -5,6 +5,11 @@ error codes); we never remove or rename them. Ignore fields you don't know. Brea
 
 ## v1 (unreleased)
 
+- **24 Dec 2026: send to the bank again.** When a bank can't be paid, the money comes back to the wallet; the customer
+  can now send it again with one confirmation, to the same or a new bank, with no GoodCash fee. `GET /v1/cashouts/came-back`,
+  `POST /v1/cashouts/{id}/resend`, field `resendOf`, error codes `not_refunded`, `nothing_to_send`, `already_sent`.
+  SDK 0.3.0 `cameBack`, `sendAgain`, `createResend`, `signResend`; React 0.2.4 shows it in `<CashOutFlow />` and adds
+  `useCameBack`. See [When a bank can't be paid](send-again.md).
 - **18 Dec 2026: top-ups need no signature.** The G$ or CELO now arrives in the customer's wallet by itself. The USDC
   permit, the "Get my G$" step and the signing bridge are gone. For a top-up, `signer` and `signTypedData` are ignored;
   pass only `wallet` to skip the connect step. Nothing else changes: same events, same webhooks.

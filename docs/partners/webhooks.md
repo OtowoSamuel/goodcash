@@ -15,6 +15,8 @@ The response contains `secret` (`whsec_...`) **once**. Store it. Lost it? Send `
 
 `cashout.paid`, `cashout.failed`, `cashout.refunded`, `cashout.expired` (never signed), `cashout.delayed`
 (not paid 25 minutes after sending), `cashout.test`. `data` is the cash out (same as `GET /v1/cashouts/{id}`).
+After `cashout.refunded` the customer can [send it to their bank again](send-again.md); that new cash out has
+`resendOf` set and sends the same events.
 
 If top-ups (naira in) are switched on for you: `topup.paid_in` (the naira arrived), `topup.delivered` (the G$ or CELO is in
 the wallet), `topup.failed` (expired or refunded). `data` is the top-up (same as `GET /v1/topups/{id}`). See

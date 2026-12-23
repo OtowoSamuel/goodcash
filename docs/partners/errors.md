@@ -38,6 +38,9 @@ with the same fields plus `status` and `requestId`.
 | `not_verified` | 403 | Only GoodDollar-verified people can cash out (live mode). The `message` says whether to verify for the first time or verify once more, because GoodDollar's first check lasts only 3 days | Show the `message` and a button to https://wallet.gooddollar.org; nothing was sent |
 | `verification_unavailable` | 503 | GoodDollar verification could not be read on Celo | Nothing was sent; retry shortly |
 | `topups_not_enabled` | 403 | Live top-ups are not switched on for your account | Ask GoodCash to enable them (test mode needs no switch) |
+| `not_refunded` | 409 | Send again on a cash out that was not sent back | Nothing to do; see [When a bank can't be paid](send-again.md) |
+| `nothing_to_send` | 409 | The money that came back is no longer in the wallet | Nothing was sent; show the `message` |
+| `already_sent` | 409 | This cash out was already sent again | Follow the new cash out (`cameBack` gives `resentId`) |
 | `invalid_signature` (server helper) | - | Webhook failed verification | Reject it (400) |
 | `unavailable` / `network_error` | 503 / - | Temporary problem | Retry with back-off |
 

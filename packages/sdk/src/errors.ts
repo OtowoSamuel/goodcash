@@ -33,7 +33,10 @@ export type GoodCashErrorCode =
   | 'topups_not_enabled'
   | 'invalid_signature'
   | 'unavailable'
-  | 'network_error';
+  | 'network_error'
+  | 'not_refunded'
+  | 'nothing_to_send'
+  | 'already_sent';
 
 const SETUP = "This app isn't set up correctly for cash out. Please contact the app's support.";
 
@@ -53,6 +56,9 @@ export const MESSAGES: Partial<Record<GoodCashErrorCode, string>> = {
   invalid_signature: 'Invalid signature.',
   unavailable: 'This is not available right now. Please try again in a moment.',
   network_error: "We couldn't reach GoodCash. Please check your connection and try again.",
+  not_refunded: 'This cash out was not sent back, so there is nothing to send again.',
+  nothing_to_send: 'This money is no longer in your wallet, so there is nothing to send.',
+  already_sent: 'This money is already on its way to your bank.',
 };
 
 export class GoodCashError extends Error {

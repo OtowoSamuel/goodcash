@@ -14,6 +14,8 @@ import {
   ONE_TAP_ROUTE,
   readWord,
   SELECTORS,
+  TRANSFER_TOPIC,
+  USDT,
   type CashOutTransaction,
   type Hex,
 } from '@goodcash/core';
@@ -65,7 +67,7 @@ export async function loadCashOut(env: Env, ctx: AuthContext, id: string): Promi
   return rec;
 }
 
-async function saveCashOut(env: Env, rec: CashOutRecord): Promise<void> {
+export async function saveCashOut(env: Env, rec: CashOutRecord): Promise<void> {
   await env.ORDER_STORE.put(`pc:${rec.id}`, JSON.stringify(rec), { expirationTtl: rec.mode === 'test' ? TEST_TTL : LIVE_TTL });
 }
 
@@ -86,6 +88,8 @@ export function publicCashOut(rec: CashOutRecord) {
     createdAt: new Date(rec.createdAt).toISOString(),
     updatedAt: new Date(rec.updatedAt).toISOString(),
     paidAt: rec.paidAt ? new Date(rec.paidAt).toISOString() : null,
+    // A "send to your bank again" of an earlier cash out that was sent back (its amountG is 0: it sends dollars)
+    ...(rec.resendOf ? { resendOf: rec.resendOf } : {}),
   };
 }
 
@@ -158,6 +162,24 @@ export async function createCashOut(request: Request, env: Env, ctx: AuthContext
   }
 }
 
+/** Only GoodDollar-verified people may cash out (live). Throws a plain V1Error otherwise. */
+export async function assertVerified(env: Env, ctx: AuthContext, wallet: string): Promise<void> {
+  if (ctx.mode !== 'live' || !verificationRequired(env)) return;
+  const verified = await isVerified(env, wallet);
+  if (verified === false) {
+    // GoodDollar's first check lasts 3 days: someone verified before is told to verify once more, not 'first'
+    const again = await needsReverify(env, wallet).catch(() => false);
+    throw new V1Error(
+      'not_verified',
+      again
+        ? "This wallet's GoodDollar verification has run out. The customer must verify again at https://wallet.gooddollar.org."
+        : 'This wallet is not verified with GoodDollar. The customer must verify at https://wallet.gooddollar.org first.',
+      again ? REVERIFY_MESSAGE : undefined
+    );
+  }
+  if (verified === null) throw new V1Error('verification_unavailable', 'Could not read GoodDollar verification on Celo.');
+}
+
 /** How long a reserved key blocks a repeat of the same request. */
 const IDEM_PENDING_MS = 2 * 60_000;
 
@@ -170,21 +192,7 @@ async function createReserved(
   const { idemKey, hash, input, wallet, amountG, amountWei } = a;
 
   // Only GoodDollar-verified people may cash out. Checked before anything is created at the payout partner.
-  if (ctx.mode === 'live' && verificationRequired(env)) {
-    const verified = await isVerified(env, wallet);
-    if (verified === false) {
-      // GoodDollar's first check lasts 3 days: someone verified before is told to verify once more, not 'first'
-      const again = await needsReverify(env, wallet).catch(() => false);
-      throw new V1Error(
-        'not_verified',
-        again
-          ? "This wallet's GoodDollar verification has run out. The customer must verify again at https://wallet.gooddollar.org."
-          : 'This wallet is not verified with GoodDollar. The customer must verify at https://wallet.gooddollar.org first.',
-        again ? REVERIFY_MESSAGE : undefined
-      );
-    }
-    if (verified === null) throw new V1Error('verification_unavailable', 'Could not read GoodDollar verification on Celo.');
-  }
+  await assertVerified(env, ctx, wallet);
 
   // One wallet cannot flood orders (shared limit with the app's per-visitor limiter)
   if (env.RATE_LIMITER) {
@@ -385,6 +393,19 @@ export async function reportTransaction(request: Request, env: Env, ctx: AuthCon
     return { status: 200, body: publicCashOut(rec) };
   }
 
+  if (rec.resendOf) {
+    const found = await findResendTransfer(env, deps, rec, txHash);
+    if (found === 'pending') return { status: 202, body: { ...publicCashOut(rec), pending: true } };
+    if (found !== 'ok') throw new V1Error('transaction_mismatch', found);
+    rec.txHash = txHash;
+    rec.sentAt = rec.sentAt ?? Date.now();
+    if (rec.status === 'awaiting_signature' || rec.status === 'expired') rec.status = 'sent';
+    rec.updatedAt = Date.now();
+    await saveCashOut(env, rec);
+    const { rec: fresh } = await refreshCashOut(env, rec, deps);
+    return { status: 200, body: publicCashOut(fresh) };
+  }
+
   const linked = await deps.linkOneTapSwap(rec.id, txHash, rec.wallet, env);
   if ('pending' in linked) {
     return { status: 202, body: { ...publicCashOut(rec), pending: true } };
@@ -401,6 +422,28 @@ export async function reportTransaction(request: Request, env: Env, ctx: AuthCon
   await saveCashOut(env, rec);
   const { rec: fresh } = await refreshCashOut(env, rec, deps);
   return { status: 200, body: publicCashOut(fresh) };
+}
+
+/** A send again pays dollars straight to the payout address: check the transaction did exactly that. */
+async function findResendTransfer(env: Env, deps: V1Deps, rec: CashOutRecord, txHash: string): Promise<'ok' | 'pending' | string> {
+  let receipt: { status?: string; logs?: Array<{ address: string; topics: string[]; data: string }> } | null;
+  try {
+    receipt = (await deps.rpcCall(env, 'eth_getTransactionReceipt', [txHash])) as typeof receipt;
+  } catch {
+    throw new V1Error('unavailable', 'Could not read the transaction on Celo.');
+  }
+  if (!receipt) return 'pending';
+  if (receipt.status !== '0x1') return 'the transaction failed on Celo';
+  const word = (a: string) => `0x${a.slice(2).toLowerCase().padStart(64, '0')}`;
+  const paid = (receipt.logs ?? []).some(
+    (l) =>
+      l.address.toLowerCase() === USDT.toLowerCase() &&
+      l.topics[0]?.toLowerCase() === TRANSFER_TOPIC &&
+      l.topics[1]?.toLowerCase() === word(rec.wallet) &&
+      l.topics[2]?.toLowerCase() === word(rec.payTo) &&
+      BigInt(l.data) >= BigInt(rec.payAmount)
+  );
+  return paid ? 'ok' : 'this transaction did not send the dollars from this wallet to the payout address';
 }
 
 export async function listCashOuts(env: Env, ctx: AuthContext, url: URL) {

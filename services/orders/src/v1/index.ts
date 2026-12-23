@@ -4,6 +4,7 @@
  */
 import { CELO_CHAIN_ID, fetchCeloUsd, isAddress, networkFeeFrom } from '@goodcash/core';
 import { authenticate, widgetOrigins } from './auth';
+import { listCameBack, resendCashOut } from './resend';
 import { createCashOut, listCashOuts, loadCashOut, notifyChange, publicCashOut, refreshCashOut, reportTransaction, sweepOpenCashOuts } from './cashouts';
 import { buildEvent, deliver, processWebhookQueue, setWebhook } from './webhooks';
 import { requireSecret } from './auth';
@@ -209,6 +210,14 @@ async function route(request: Request, env: Env, ctx: AuthContext, deps: V1Deps,
       return v1Json(out.body, out.status);
     }
     if (m === 'GET') return v1Json(await listCashOuts(env, ctx, url));
+  }
+
+  // Send to your bank again (resend.ts). Before the :id route, so "came-back" is never read as an id.
+  if (m === 'GET' && path === '/v1/cashouts/came-back') return v1Json(await listCameBack(env, ctx, deps, url));
+  const again = path.match(/^\/v1\/cashouts\/([^/]+)\/resend$/);
+  if (m === 'POST' && again) {
+    const out = await resendCashOut(request, env, ctx, deps, again[1]);
+    return v1Json(out.body, out.status);
   }
 
   const one = path.match(/^\/v1\/cashouts\/([^/]+)$/);

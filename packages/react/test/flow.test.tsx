@@ -137,3 +137,104 @@ describe('CashOutButton dialog', () => {
     expect(classes.every((c) => c.startsWith('.gcw'))).toBe(true);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Send to your bank again (board https://claude.ai/artifact/2ZQTiB3LcSKPQvLvTUPdHK)
+// ---------------------------------------------------------------------------
+const ROOT = '04d8c11d-67ec-4375-ba36-3f57fe5f6c8b';
+const AGAIN = '9a53b980-11bd-4d9b-8ad8-9c40a6a5fb0e';
+const BANK = { institution: 'OPAYNGPC', institutionName: 'OPay', last4: '4821', accountName: 'ADA O.' };
+
+function againApi(opts: { cameBack?: boolean; status?: string[] } = {}) {
+  const base = fakeApi(opts.status);
+  let againPolls = 0;
+  const calls = base.calls;
+  const f = vi.fn(async (url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET';
+    const json = (d: unknown, s = 200) => new Response(JSON.stringify(d), { status: s });
+    if (url.includes('/v1/cashouts/came-back')) {
+      calls.push({ method, url });
+      return json({ object: 'list', data: opts.cameBack === false ? [] : [{ id: opts.status ? ID : ROOT, object: 'came_back', naira: 7983.38, amountG: '50589', createdAt: '', canResend: true, bank: BANK }] });
+    }
+    if (method === 'POST' && url.endsWith('/resend')) {
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      calls.push({ method, url, body });
+      return json({ id: AGAIN, object: 'cashout', mode: 'test', status: 'awaiting_signature', wallet: WALLET, amountG: '0', receive: { naira: 7950, minimumNaira: 7950 }, feePercent: 1, partnerRef: null, txHash: null, expiresAt: '', createdAt: '', updatedAt: '', paidAt: null, resendOf: ROOT, bank: body?.recipient ? { ...BANK, institutionName: 'Test Bank B', last4: '9999', accountName: 'TEST A.' } : BANK, fees: [], transaction: { chainId: 42220, to: '0x0', data: '0x', value: '0x0' }, order: { token: '0x0', payTo: '0x0', payAmount: '1', maxAmount: '1', validUntil: '' } }, 201);
+    }
+    if (url.endsWith(`/v1/test/cashouts/${AGAIN}/simulate`)) return json({ id: AGAIN, status: 'sent', receive: { naira: 7950, minimumNaira: 7950 }, txHash: '0x7e57', resendOf: ROOT });
+    if (url.endsWith(`/v1/cashouts/${AGAIN}`)) return json({ id: AGAIN, status: againPolls++ ? 'paid' : 'processing', receive: { naira: 7950, minimumNaira: 7950 }, resendOf: ROOT });
+    return (base.f as unknown as (u: string, i?: RequestInit) => Promise<Response>)(url, init);
+  });
+  return { f: f as unknown as typeof fetch, calls };
+}
+
+function setupAgain(ui: React.ReactElement, opts: { cameBack?: boolean; status?: string[] } = {}) {
+  const api = againApi(opts);
+  render(
+    <GoodCashProvider publishableKey={'gc_pk_test_' + 'a'.repeat(32)} fetch={api.f}>
+      {ui}
+    </GoodCashProvider>
+  );
+  return api;
+}
+
+describe('CashOutFlow: send to your bank again', () => {
+  it('offers money that came back when cash out opens, to the same bank, then shows it paid', async () => {
+    const user = userEvent.setup();
+    const api = setupAgain(<CashOutFlow signer={send} wallet={WALLET} />);
+    expect(await screen.findByText("Your ₦7,983 cash out wasn't paid")).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Send to my bank again' }));
+
+    expect(await screen.findByText('₦7,950')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Send to your bank again' })).toBeTruthy();
+    expect(screen.getByText('ADA O.')).toBeTruthy();
+    expect(screen.getByText(/OPay ••••4821/)).toBeTruthy();
+    expect(screen.getByText(/Last time this bank couldn't be paid/)).toBeTruthy();
+    expect(screen.getByText('GoodCash fee')).toBeTruthy();
+    expect(screen.getByText('Free')).toBeTruthy();
+    expect(document.body.textContent ?? '').not.toMatch(/usdt|paycrest|refund|about/i);
+    const made = api.calls.find((c) => c.method === 'POST' && c.url.endsWith(`/v1/cashouts/${ROOT}/resend`))!;
+    expect(made.body).toEqual({ wallet: WALLET });
+
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+    await screen.findByText(/is in your bank account/, {}, { timeout: 15_000 });
+  }, 30_000);
+
+  it('can send it to another bank instead', async () => {
+    const user = userEvent.setup();
+    const api = setupAgain(<CashOutFlow signer={send} wallet={WALLET} />);
+    await user.click(await screen.findByRole('button', { name: 'Send to my bank again' }));
+    await user.click(await screen.findByRole('button', { name: 'Change bank' }));
+    await user.click(await screen.findByRole('option', { name: 'Test Bank B' }));
+    await user.type(screen.getByLabelText('Account number'), '0123459999');
+    await screen.findByText('TEST ACCOUNT');
+    await user.click(screen.getByRole('button', { name: 'Review' }));
+    expect(await screen.findByText(/Test Bank B ••••9999/)).toBeTruthy();
+    expect(screen.queryByText(/Last time this bank couldn't be paid/)).toBeNull();
+    const made = api.calls.filter((c) => c.method === 'POST' && c.url.endsWith('/resend')).pop()!;
+    expect(made.body).toEqual({ wallet: WALLET, recipient: { bankCode: 'TESTBANKB', accountNumber: '0123459999', accountName: 'TEST ACCOUNT' } });
+  }, 30_000);
+
+  it('says nothing when no money came back', async () => {
+    setupAgain(<CashOutFlow signer={send} wallet={WALLET} />, { cameBack: false });
+    await screen.findByLabelText('How much G$?');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText(/wasn't paid/)).toBeNull();
+  });
+
+  it('right after a cash out is sent back, offers to send it again', async () => {
+    const user = userEvent.setup();
+    setupAgain(<CashOutFlow signer={send} wallet={WALLET} />, { status: ['sent', 'refunded'] });
+    await user.type(screen.getByLabelText('How much G$?'), '5000');
+    await screen.findByText('₦781');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(await screen.findByRole('option', { name: 'Test Bank A' }));
+    await user.type(screen.getByLabelText('Account number'), '0123456789');
+    await screen.findByText('TEST ACCOUNT');
+    await user.click(screen.getByRole('button', { name: 'Review' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm cash out' }));
+    expect(await screen.findByText("Your bank couldn't be paid", {}, { timeout: 15_000 })).toBeTruthy();
+    expect(await screen.findByText("Your money came back to your wallet. It's safe there.")).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Send to my bank again' })).toBeTruthy();
+  }, 30_000);
+});

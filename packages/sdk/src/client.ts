@@ -1,10 +1,10 @@
-import { checkCashOutTransaction, CELO_RPC_DEFAULT, encodeBalanceOf, G_DOLLAR, readWord, ROUTER_V2, type Hex } from './core';
+import { checkCashOutTransaction, checkResendTransaction, CELO_RPC_DEFAULT, encodeBalanceOf, G_DOLLAR, readWord, ROUTER_V2, USDT, type Hex } from './core';
 import { GoodCashError, type GoodCashErrorCode } from './errors';
-import type { Bank, CashOut, CreatedCashOut, Limits, Mode, NetworkFeeInfo, Page, PartnerInfo, Quote, Recipient, RotatedKey, TopUp, TopUpAsset, TopUpQuote } from './types';
+import type { Bank, CameBack, CashOut, CreatedCashOut, CreatedResend, Limits, Mode, NetworkFeeInfo, Page, PartnerInfo, Quote, Recipient, RotatedKey, TopUp, TopUpAsset, TopUpQuote } from './types';
 import { findPaymentOnChain, sendTransaction, signerAddress, sleep, type Signer } from './wallet';
 
 export const DEFAULT_BASE_URL = 'https://api.goodcash.xyz';
-export const SDK_VERSION = '0.2.3';
+export const SDK_VERSION = '0.3.0';
 const FINAL: CashOut['status'][] = ['paid', 'failed', 'refunded', 'expired'];
 const TOPUP_FINAL: TopUp['status'][] = ['delivered', 'failed', 'expired'];
 /** Used in test mode when no wallet is connected (test cash outs never touch a wallet). */
@@ -201,6 +201,80 @@ export class GoodCash {
     if (args.cursor) q.set('cursor', args.cursor);
     return this.api<Page<CashOut>>('GET', `/v1/cashouts${q.size ? `?${q}` : ''}`).then((r) => r.data);
   }
+  // ---------------------------------------------------------------------------- send to your bank again
+  /**
+   * Cash outs for this wallet whose bank could not be paid, so the money came back to the wallet (last 30 days).
+   * Offer "Send to my bank again" for each one with canResend.
+   */
+  async cameBack(wallet: string): Promise<CameBack[]> {
+    return (await this.api<{ data: CameBack[] }>('GET', `/v1/cashouts/came-back?wallet=${encodeURIComponent(wallet)}`)).data.data;
+  }
+  /** A new cash out for the money that came back, to the same bank unless you pass a new one. Sign it with sendAgain(). */
+  createResend(args: { id: string; wallet: string; recipient?: Recipient }): Promise<CreatedResend> {
+    return this.api<CreatedResend>('POST', `/v1/cashouts/${encodeURIComponent(args.id)}/resend`, { wallet: args.wallet, ...(args.recipient ? { recipient: args.recipient } : {}) }).then((r) => r.data);
+  }
+  /**
+   * The check before a wallet signs a send again: one transfer of dollars (USDT) on Celo to the order's address, no more
+   * than the wallet holds and no more than came back. Throws unsafe_transaction otherwise.
+   */
+  async assertSafeResend(r: CreatedResend, wallet: string): Promise<void> {
+    if (r.transaction.to.toLowerCase() !== USDT.toLowerCase()) throw new GoodCashError('unsafe_transaction', { detail: 'A send again must send dollars (USDT).' });
+    let max = BigInt(r.order.maxAmount);
+    if (this.mode === 'live') {
+      const held = await this.usdtBalance(wallet);
+      if (held < max) max = held;
+    }
+    const problem = checkResendTransaction(r.transaction, { payTo: r.order.payTo, payAmount: BigInt(r.order.payAmount), maxAmount: max, validUntilMs: new Date(r.order.validUntil).getTime() }, Date.now());
+    if (problem) throw new GoodCashError(problem === 'order_expiring' ? 'order_expired' : 'unsafe_transaction', { detail: `Transaction check failed: ${problem}` });
+  }
+  private async usdtBalance(wallet: string): Promise<bigint> {
+    const res = await this.fetchImpl(this.rpcUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: USDT, data: encodeBalanceOf(wallet as Hex) }, 'latest'] }),
+    });
+    const body = (await res.json()) as { result?: string };
+    if (!res.ok || typeof body.result !== 'string') throw new GoodCashError('unavailable', { message: 'Could not read your wallet balance.' });
+    return readWord(body.result, 0);
+  }
+  /**
+   * Send the money that came back to the bank again, in one call: create, check, sign once, report. Resolves once the
+   * transaction is confirmed (status "sent" or later); use watchCashOut(result.cashOut.id) for the payout itself.
+   * Test keys never ask the wallet to sign.
+   */
+  async sendAgain(args: { id: string; wallet?: string; signer?: Signer; recipient?: Recipient; onStep?: (step: CashOutStep, c?: CashOut) => void }): Promise<{ cashOut: CashOut; txHash: string }> {
+    const step = args.onStep ?? (() => undefined);
+    const wallet = args.wallet ?? (args.signer ? await signerAddress(args.signer) : null);
+    if (!wallet) throw new GoodCashError('no_wallet', { detail: 'Pass the wallet the cash out came back to.' });
+    step('creating');
+    const created = await this.createResend({ id: args.id, wallet, recipient: args.recipient });
+    if (created.resendOf !== args.id || created.wallet.toLowerCase() !== wallet.toLowerCase()) throw new GoodCashError('unsafe_transaction', { detail: 'The send again does not match this cash out.' });
+    return this.signResend(created, { wallet, signer: args.signer, onStep: step });
+  }
+
+  /** The second half of sendAgain, for screens that show the new amount before the customer confirms: check, sign once, report. */
+  async signResend(created: CreatedResend, args: { wallet: string; signer?: Signer; onStep?: (step: CashOutStep, c?: CashOut) => void }): Promise<{ cashOut: CashOut; txHash: string }> {
+    const step = args.onStep ?? (() => undefined);
+    const wallet = args.wallet;
+    if (created.wallet.toLowerCase() !== wallet.toLowerCase()) throw new GoodCashError('unsafe_transaction', { detail: 'The send again is for another wallet.' });
+    if (this.mode === 'test') {
+      step('confirm_in_wallet', created);
+      const sim = await this.simulate(created.id);
+      step('done', sim);
+      return { cashOut: sim, txHash: sim.txHash ?? '' };
+    }
+    step('checking', created);
+    await this.assertSafeResend(created, wallet);
+    step('confirm_in_wallet', created);
+    if (!args.signer) throw new GoodCashError('no_wallet');
+    const txHash = await sendTransaction(args.signer, created.transaction, wallet as `0x${string}`, this.rpcUrl);
+    step('confirming', created);
+    step('reporting', created);
+    const reported = await this.reportUntilMined(created.id, txHash);
+    step('done', reported);
+    return { cashOut: reported, txHash };
+  }
+
   /** Test keys only: pretend the transaction was sent, so the status moves on (paid after about 30 seconds). */
   simulate(id: string): Promise<CashOut> {
     if (this.mode !== 'test') return Promise.reject(new GoodCashError('test_mode_only'));

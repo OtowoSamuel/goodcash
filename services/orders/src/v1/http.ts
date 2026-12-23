@@ -24,7 +24,10 @@ export type ErrorCode =
   | 'webhook_not_configured'
   | 'topups_not_enabled'
   | 'not_verified'
-  | 'verification_unavailable';
+  | 'verification_unavailable'
+  | 'not_refunded'
+  | 'nothing_to_send'
+  | 'already_sent';
 
 import { CHECK_FAILED_MESSAGE, NOT_VERIFIED_MESSAGE } from '../verified';
 
@@ -55,6 +58,9 @@ export const ERRORS: Record<ErrorCode, { status: number; message: string }> = {
   topups_not_enabled: { status: 403, message: SETUP },
   not_verified: { status: 403, message: NOT_VERIFIED_MESSAGE },
   verification_unavailable: { status: 503, message: CHECK_FAILED_MESSAGE },
+  not_refunded: { status: 409, message: 'This cash out was not sent back, so there is nothing to send again.' },
+  nothing_to_send: { status: 409, message: 'This money is no longer in your wallet, so there is nothing to send.' },
+  already_sent: { status: 409, message: 'This money is already on its way to your bank.' },
 };
 
 export class V1Error extends Error {

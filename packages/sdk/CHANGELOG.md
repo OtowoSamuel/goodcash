@@ -2,6 +2,16 @@
 
 All notable changes to `@goodcash/sdk`. This package follows [semantic versioning](https://semver.org).
 
+## 0.3.0
+
+- Send to the bank again. When a bank can't be paid, the money comes back to the wallet. `cameBack(wallet)` lists those
+  cash outs (last 30 days). `sendAgain({ id, wallet, signer, recipient? })` sends the money to the same bank, or a new
+  one, with one confirmation. No GoodCash fee on a send again (`fees` is empty). `createResend` and `signResend` split it in two, so you can show the new amount first.
+- `assertSafeResend`: before the wallet is asked, checks that the transaction is one transfer of dollars (USDT) on Celo
+  to the payout address, for no more than the wallet holds and no more than came back.
+- New error codes `not_refunded`, `nothing_to_send`, `already_sent`. `CashOut.resendOf` is set on a send again.
+- Exports `checkResendTransaction`, `USDT` and the types `CameBack`, `CreatedResend`, `MaskedBank`.
+
 ## 0.2.3
 
 - `updateAllowedOrigins(origins)`: change the sites your publishable key works on yourself (secret key only).

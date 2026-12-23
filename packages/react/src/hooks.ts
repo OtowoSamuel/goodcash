@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { GoodCashError, type Bank, type CashOut, type CashOutArgs, type CashOutStep, type Quote } from '@goodcash/sdk';
+import { GoodCashError, type Bank, type CameBack, type CashOut, type CashOutArgs, type CashOutStep, type Quote } from '@goodcash/sdk';
 import { useGoodCash } from './context';
 
 const asError = (e: unknown) => (e instanceof GoodCashError ? e : new GoodCashError('unavailable', { detail: String((e as Error)?.message ?? e) }));
@@ -166,4 +166,29 @@ export function useBalance(wallet: string | null | undefined) {
     };
   }, [client, wallet]);
   return { balance, loading };
+}
+
+/**
+ * Cash outs for this wallet whose bank could not be paid, so the money came back (send to your bank again). Asks again
+ * every `refreshMs` while `watch` is on, for the moment the money lands back in the wallet.
+ */
+export function useCameBack(wallet: string | null | undefined, opts: { watch?: boolean; refreshMs?: number } = {}) {
+  const { client } = useGoodCash();
+  const [items, setItems] = useState<CameBack[]>([]);
+  const [tick, setTick] = useState(0);
+  const refresh = useCallback(() => setTick((t) => t + 1), []);
+  useEffect(() => {
+    if (!wallet) return setItems([]);
+    let live = true;
+    client
+      .cameBack(wallet)
+      .then((l) => live && setItems(l))
+      .catch(() => undefined); // never in the way of a normal cash out
+    const t = opts.watch ? setTimeout(() => live && setTick((n) => n + 1), opts.refreshMs ?? 10_000) : null;
+    return () => {
+      live = false;
+      if (t) clearTimeout(t);
+    };
+  }, [client, wallet, tick, opts.watch, opts.refreshMs]);
+  return { items, ready: items.filter((c) => c.canResend), refresh };
 }

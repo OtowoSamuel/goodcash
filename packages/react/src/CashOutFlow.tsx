@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
-import { gToWei, type Bank, type CashOut, type CashOutStep, type Signer } from '@goodcash/sdk';
+import { GoodCashError, gToWei, type Bank, type CameBack, type CashOut, type CashOutStep, type CreatedResend, type Signer } from '@goodcash/sdk';
 import { useGoodCash } from './context';
-import { useBalance, useBanks, useCashOut, useCashOutStatus, useQuote, useVerifyAccount } from './hooks';
+import { useBalance, useBanks, useCameBack, useCashOut, useCashOutStatus, useQuote, useVerifyAccount } from './hooks';
 import { injectStyles } from './styles';
 import { themeVars } from './theme';
 
@@ -43,7 +43,8 @@ const WORKING: Record<CashOutStep, string> = {
   done: 'Sent.',
 };
 
-type Stage = 'amount' | 'bank' | 'review' | 'working' | 'tracking';
+/** again: send to your bank again (money that came back to the wallet), board https://claude.ai/artifact/2ZQTiB3LcSKPQvLvTUPdHK */
+type Stage = 'amount' | 'bank' | 'review' | 'working' | 'tracking' | 'again';
 
 function defaultSigner(): Signer | undefined {
   const eth = typeof window !== 'undefined' ? (window as unknown as { ethereum?: Signer }).ethereum : undefined;
@@ -82,6 +83,76 @@ export function CashOutFlow({ signer, wallet, defaultAmountG, partnerRef, onEven
   const ids = { title: titleId ?? ownTitle, amount: amountId, acct: acctId, search: searchId };
 
   const live = status.cashOut ?? run.cashOut;
+
+  // The wallet, without asking it to connect: given, or already connected in the browser wallet
+  const [knownWallet, setKnownWallet] = useState<string | null>(wallet ?? null);
+  useEffect(() => {
+    if (wallet) return setKnownWallet(wallet);
+    const s = (signer ?? defaultSigner()) as { request?: (a: { method: string }) => Promise<unknown> } | undefined;
+    if (!s || typeof s.request !== 'function') return;
+    let on = true;
+    s.request({ method: 'eth_accounts' })
+      .then((a) => on && Array.isArray(a) && typeof a[0] === 'string' && setKnownWallet(a[0]))
+      .catch(() => undefined);
+    return () => {
+      on = false;
+    };
+  }, [wallet, signer]);
+  const owner = knownWallet ?? live?.wallet ?? null;
+
+  // Send to your bank again
+  const refundedNow = stage === 'tracking' && live?.status === 'refunded';
+  const came = useCameBack(owner, { watch: refundedNow });
+  const backHere = refundedNow ? came.items.find((c) => c.id === live!.id) : undefined;
+  const offer = stage === 'amount' ? came.ready[0] : undefined;
+  const [againOf, setAgainOf] = useState<CameBack | null>(null);
+  const [created, setCreated] = useState<CreatedResend | null>(null);
+  const [againError, setAgainError] = useState<string | null>(null);
+  const [againBusy, setAgainBusy] = useState(false);
+  const [againStep, setAgainStep] = useState<CashOutStep | null>(null);
+  const [newBank, setNewBank] = useState(false);
+  const [isAgain, setIsAgain] = useState(false);
+  const errText = (e: unknown) => (e instanceof GoodCashError ? e.message : 'Something went wrong. Nothing was sent. Please try again.');
+
+  async function prepareAgain(item: CameBack, recipient?: { bankCode: string; accountNumber: string; accountName: string }) {
+    if (!owner) return;
+    setIsAgain(true);
+    setAgainOf(item);
+    setStage('again');
+    setAgainBusy(true);
+    setAgainError(null);
+    setCreated(null);
+    try {
+      setCreated(await client.createResend({ id: item.id, wallet: owner, recipient }));
+    } catch (e) {
+      setAgainError(errText(e));
+    } finally {
+      setAgainBusy(false);
+    }
+  }
+
+  async function confirmAgain() {
+    if (!created || !owner) return;
+    setStage('working');
+    setAgainStep(null);
+    setAgainError(null);
+    try {
+      const out = await client.signResend(created, {
+        wallet: owner,
+        signer: signer ?? defaultSigner(),
+        onStep: (st, c) => {
+          setAgainStep(st);
+          if (st === 'confirm_in_wallet' && c) onEvent?.({ type: 'cashout.created', cashOut: c });
+        },
+      });
+      onEvent?.({ type: 'cashout.sent', cashOut: out.cashOut });
+      setTrackId(out.cashOut.id);
+      setStage('tracking');
+    } catch (e) {
+      setAgainError(errText(e));
+      setStage('again');
+    }
+  }
   useEffect(() => {
     if (!status.cashOut) return;
     if (status.cashOut.status === 'paid') onEvent?.({ type: 'cashout.paid', cashOut: status.cashOut });
@@ -98,7 +169,7 @@ export function CashOutFlow({ signer, wallet, defaultAmountG, partnerRef, onEven
   const tooMuch = balance !== null && amountWei !== null && amountWei > balance;
   const balanceText = balance === null ? null : gText(weiToG(balance));
   const enough = !!quote && quote.enough && !tooMuch;
-  const stepIndex = { amount: 0, bank: 1, review: 2, working: 3, tracking: 3 }[stage];
+  const stepIndex = { amount: 0, bank: 1, review: 2, working: 3, tracking: 3, again: 2 }[stage];
 
   async function confirm() {
     if (!quote || !bank || !accountName) return;
@@ -125,7 +196,7 @@ export function CashOutFlow({ signer, wallet, defaultAmountG, partnerRef, onEven
     <div className="gcw" style={vars as React.CSSProperties} data-goodcash-flow="">
       <div className="gcw-top">
         <h2 className="gcw-h" id={ids.title}>
-          Cash out to your bank
+          {isAgain ? 'Send to your bank again' : 'Cash out to your bank'}
         </h2>
         {onClose && (
           <button type="button" className="gcw-x" aria-label="Close" onClick={onClose}>
@@ -133,15 +204,27 @@ export function CashOutFlow({ signer, wallet, defaultAmountG, partnerRef, onEven
           </button>
         )}
       </div>
+      {!isAgain && (
       <div className="gcw-steps" aria-hidden>
         {[0, 1, 2, 3].map((i) => (
           <span key={i} className={`gcw-step ${i < stepIndex ? 'gcw-step--done' : i === stepIndex ? 'gcw-step--on' : ''}`} />
         ))}
       </div>
+      )}
       {client.mode === 'test' && <p className="gcw-note">Test mode: no real money moves.</p>}
 
       {stage === 'amount' && (
         <>
+          {offer && (
+            <div className="gcw-card gcw-card--back" role="status">
+              <span className="gcw-lab">Money came back</span>
+              <b className="gcw-mid">Your {naira(offer.naira)} cash out wasn't paid</b>
+              <p className="gcw-sub">The money is back in your wallet. Send it to your bank again.</p>
+              <button type="button" className="gcw-btn" onClick={() => void prepareAgain(offer)}>
+                Send to my bank again
+              </button>
+            </div>
+          )}
           <div className="gcw-card">
             <label className="gcw-lab" htmlFor={ids.amount}>
               How much G$?
@@ -223,10 +306,15 @@ export function CashOutFlow({ signer, wallet, defaultAmountG, partnerRef, onEven
               {nameError && <p className="gcw-err">{nameError.message}</p>}
             </div>
           </div>
-          <button type="button" className="gcw-btn" disabled={!accountName} onClick={() => setStage('review')}>
+          <button
+            type="button"
+            className="gcw-btn"
+            disabled={!accountName}
+            onClick={() => (newBank && againOf && bank && accountName ? void prepareAgain(againOf, { bankCode: bank.code, accountNumber: account, accountName }) : setStage('review'))}
+          >
             Review
           </button>
-          <button type="button" className="gcw-btn gcw-btn--ghost" onClick={() => setStage('amount')}>
+          <button type="button" className="gcw-btn gcw-btn--ghost" onClick={() => setStage(newBank ? 'again' : 'amount')}>
             Back
           </button>
         </>
@@ -277,11 +365,97 @@ export function CashOutFlow({ signer, wallet, defaultAmountG, partnerRef, onEven
         </>
       )}
 
+      {stage === 'again' && (
+        <>
+          {againBusy && (
+            <div className="gcw-card" role="status">
+              <div className="gcw-spin" aria-hidden />
+              <p className="gcw-sub" style={{ textAlign: 'center' }}>Getting this ready…</p>
+            </div>
+          )}
+          {created && !againBusy && (
+            <>
+              <div className="gcw-card gcw-card--ok">
+                <span className="gcw-lab">You get</span>
+                <div className="gcw-big">{naira(created.receive.naira)}</div>
+                <div className="gcw-row">At today's rate. At least {naira(created.receive.minimumNaira)}.</div>
+              </div>
+              <div className="gcw-card">
+                <span className="gcw-lab">Paid to</span>
+                <div>
+                  <b>{created.bank.accountName}</b>
+                </div>
+                <div className="gcw-row">
+                  <span>
+                    {created.bank.institutionName} ••••{created.bank.last4}
+                  </span>
+                  <button
+                    type="button"
+                    className="gcw-link"
+                    onClick={() => {
+                      setNewBank(true);
+                      setStage('bank');
+                    }}
+                  >
+                    Change bank
+                  </button>
+                </div>
+              </div>
+              {!newBank && <p className="gcw-note gcw-note--warn">Last time this bank couldn't be paid. Check the account number is right, or change the bank.</p>}
+              <div className="gcw-card">
+                <span className="gcw-lab">Fees</span>
+                {created.fees.length === 0 && (
+                  <div className="gcw-row">
+                    <span>GoodCash fee</span>
+                    <span>Free</span>
+                  </div>
+                )}
+                {created.fees.map((f) => (
+                  <div className="gcw-row" key={f.type}>
+                    <span>{f.label}</span>
+                    <span>{naira(f.naira)}</span>
+                  </div>
+                ))}
+                <div className="gcw-row">
+                  <span>Network fee</span>
+                  <span>paid in CELO from your wallet</span>
+                </div>
+              </div>
+            </>
+          )}
+          {againError && <p className="gcw-err">{againError}</p>}
+          {created && !againBusy && (
+            <>
+              <p className="gcw-note">
+                <b>You'll confirm once in your wallet.</b> Your money only leaves your wallet when you confirm.
+              </p>
+              <button type="button" className="gcw-btn" onClick={() => void confirmAgain()}>
+                Confirm
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className="gcw-btn gcw-btn--ghost"
+            onClick={() => {
+              setIsAgain(false);
+              setNewBank(false);
+              setCreated(null);
+              setAgainError(null);
+              came.refresh();
+              setStage('amount');
+            }}
+          >
+            Back
+          </button>
+        </>
+      )}
+
       {stage === 'working' && (
         <div className="gcw-card" aria-live="polite" role="status">
           <div className="gcw-spin" aria-hidden />
           <p className="gcw-sub" style={{ textAlign: 'center' }}>
-            {run.step ? WORKING[run.step] : 'Working on it…'}
+            {isAgain ? (againStep ? WORKING[againStep] : 'Working on it…') : run.step ? WORKING[run.step] : 'Working on it…'}
           </p>
         </div>
       )}
@@ -294,14 +468,32 @@ export function CashOutFlow({ signer, wallet, defaultAmountG, partnerRef, onEven
               <div className="gcw-big">{naira(live.receive.naira)}</div>
               <p className="gcw-sub">is in your bank account. Thank you!</p>
             </div>
-          ) : ['failed', 'refunded', 'expired'].includes(live.status) ? (
+          ) : live.status === 'refunded' ? (
+            <>
+              <div className="gcw-card">
+                <span className="gcw-lab">Not paid</span>
+                <b className="gcw-mid">Your bank couldn't be paid</b>
+                <p className="gcw-sub">{backHere?.canResend ? "Your money came back to your wallet. It's safe there." : 'Your money is coming back to your wallet. It will be safe there.'}</p>
+                <div className="gcw-row">
+                  <span>Reference</span>
+                  <span>{live.id.slice(0, 8)}</span>
+                </div>
+              </div>
+              {backHere?.canResend && (
+                <>
+                  <p className="gcw-note">
+                    <b>You can send it again.</b> Check the bank details first. A wrong account number is the usual reason.
+                  </p>
+                  <button type="button" className="gcw-btn" onClick={() => void prepareAgain(backHere)}>
+                    Send to my bank again
+                  </button>
+                </>
+              )}
+            </>
+          ) : ['failed', 'expired'].includes(live.status) ? (
             <div className="gcw-card">
               <span className="gcw-lab">Not paid</span>
-              <p className="gcw-sub">
-                {live.status === 'refunded'
-                  ? 'The payout could not be completed, so your money is being returned to your wallet.'
-                  : 'The payout could not be completed. Please contact support with your reference.'}
-              </p>
+              <p className="gcw-sub">The payout could not be completed. Please contact support with your reference.</p>
               <div className="gcw-row">Reference: {live.id.slice(0, 8)}</div>
             </div>
           ) : (

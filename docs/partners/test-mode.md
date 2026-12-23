@@ -14,7 +14,7 @@ Test keys (`gc_pk_test_...`, `gc_sk_test_...`) never touch real money, the payou
 | --- | --- |
 | any other 10 digits | `paid` |
 | `0000000001` | `failed` |
-| `0000000002` | `refunded` |
+| `0000000002` | `refunded` (then try [send to the bank again](send-again.md)) |
 | `0000000003` | stays `processing`, sends `cashout.delayed` |
 | `0000000009` | name check fails (`bank_account_not_found`) |
 
