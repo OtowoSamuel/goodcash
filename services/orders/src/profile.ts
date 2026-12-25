@@ -27,6 +27,15 @@ const SIG_AHEAD = 10 * 60 * 1000; // a clock far ahead would block every later s
 const WALLET = /^0x[0-9a-fA-F]{40}$/;
 export const NAME_RULE = /^[a-z0-9]{3,20}$/;
 
+/**
+ * Addresses nobody controls never get an @name, and a lookup never returns one for them: G$ sent there is gone for good.
+ * GoodBuild found @proudsun27 on the burn address (26 Dec 2026), made when something asked for that address's profile.
+ */
+const NO_PROFILE = new Set(['0x0000000000000000000000000000000000000000', '0x000000000000000000000000000000000000dead']);
+export function canHaveProfile(wallet: string): boolean {
+  return WALLET.test(wallet) && !NO_PROFILE.has(wallet.toLowerCase());
+}
+
 const RESERVED = new Set([
   'goodcash', 'gooddollar', 'goodwallet', 'goodid', 'support', 'help', 'admin', 'team', 'official', 'celo', 'system',
   'security', 'staff', 'mod', 'moderator', 'root', 'null', 'undefined', 'paycrest', 'relay', 'gooddrops', 'goodbuild',
@@ -152,6 +161,7 @@ export async function ensureProfile(deps: ProfileDeps, wallet: string): Promise<
 }
 
 async function ensureFull(deps: ProfileDeps, wallet: string): Promise<Profile> {
+  if (!canHaveProfile(wallet)) throw new Error('This address cannot have a profile');
   const w = wallet.toLowerCase();
   const owner = await ownerOf(deps, w);
   let p = await readProfile(deps.kv, owner);
@@ -197,7 +207,7 @@ export async function findByName(deps: Pick<ProfileDeps, 'kv' | 'rootOf'>, rawNa
   const name = rawName.trim().replace(/^@/, '').toLowerCase();
   if (!NAME_RULE.test(name)) return null;
   const owner = await deps.kv.get(`uname:${name}`);
-  if (!owner) return null;
+  if (!owner || !canHaveProfile(owner)) return null;
   const p = await readProfile(deps.kv, owner);
   if (!p || p.name !== name) return null;
   let wallet = p.wallet ?? owner;
@@ -213,12 +223,13 @@ export async function findByName(deps: Pick<ProfileDeps, 'kv' | 'rootOf'>, rawNa
     }
     if (root?.toLowerCase() !== owner) wallet = owner;
   }
-  if (!WALLET.test(wallet)) return null;
+  if (!canHaveProfile(wallet)) return null;
   return { name: p.name, avatar: p.avatar, wallet };
 }
 
 /** The profile of a pasted wallet address, if it has one. Read-only: it never makes a profile. */
 export async function findByWallet(deps: ProfileDeps, wallet: string): Promise<FoundProfile | null> {
+  if (!canHaveProfile(wallet)) return null;
   const w = wallet.toLowerCase();
   const owner = await ownerOf(deps, w);
   let key = owner;
@@ -251,7 +262,7 @@ export async function freeNamesLike(deps: Pick<ProfileDeps, 'kv' | 'random'>, ta
 
 export async function updateProfile(deps: ProfileDeps, body: unknown): Promise<UpdateResult> {
   const b = (body ?? {}) as { wallet?: unknown; name?: unknown; avatar?: unknown; issuedAt?: unknown; signature?: unknown };
-  if (typeof b.wallet !== 'string' || !WALLET.test(b.wallet) || typeof b.signature !== 'string' || typeof b.issuedAt !== 'number') return { ok: false, error: 'bad_request' };
+  if (typeof b.wallet !== 'string' || !WALLET.test(b.wallet) || typeof b.signature !== 'string' || typeof b.issuedAt !== 'number' || !canHaveProfile(b.wallet)) return { ok: false, error: 'bad_request' };
   const wallet = b.wallet.toLowerCase();
   const name = b.name === undefined ? undefined : typeof b.name === 'string' ? b.name.trim().replace(/^@/, '').toLowerCase() : null;
   const avatar = b.avatar === undefined ? undefined : Number.isInteger(b.avatar) && (b.avatar as number) >= 0 && (b.avatar as number) < AVATAR_COUNT ? (b.avatar as number) : null;

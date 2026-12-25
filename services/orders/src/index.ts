@@ -34,7 +34,7 @@ import { checkWaitingFriends, inviterFrom, isWallet, joinReferral, liveChain, pa
 import { recordClaim, type ClaimRecordEnv } from './claimRecord';
 import { parseRegisterBody, registerWithFlowState } from './vote';
 import { giveVoteFee, tankStatusInfo, tankStatus, personOf, type TankEnv, type TankDeps } from './voteTank';
-import { ensureProfile, findByName, findByWallet, liveProfileDeps, profileStatus, updateProfile } from './profile';
+import { canHaveProfile, ensureProfile, findByName, findByWallet, liveProfileDeps, profileStatus, updateProfile } from './profile';
 
 // The lock service (a Durable Object class) must be exported from the worker's entry file
 export { KeyLock } from './lock';
@@ -3310,7 +3310,7 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
     const deps = liveProfileDeps(env, (w) => personOf({ rpc: rpcFor(env) } as unknown as TankDeps, w));
     if (m === 'GET') {
       const wallet = url.searchParams.get('wallet') ?? '';
-      if (!isWallet(wallet)) return err('Unknown wallet', 400);
+      if (!isWallet(wallet) || !canHaveProfile(wallet)) return err('Unknown wallet', 400);
       try {
         return json(await ensureProfile(deps, wallet), 200, { 'Cache-Control': 'no-store' });
       } catch (e) {

@@ -5,6 +5,9 @@ error codes); we never remove or rename them. Ignore fields you don't know. Brea
 
 ## v1 (unreleased)
 
+- **26 Dec 2026: no usernames on the burn or zero address.** Addresses nobody controls never have a username, and a
+  lookup never returns one for them (thanks to GoodBuild for spotting `0x...dEaD`). The usernames page now says plainly
+  that a username alone doesn't prove a real person: check `verified`.
 - **25 Dec 2026: usernames.** `GET /v1/usernames/{name}` and `GET /v1/usernames?wallet=0x...` turn a GoodCash username
   into the wallet to pay, and back, with `verified` for live keys. Pay rewards to `@name` instead of asking for an
   address. See [Pay rewards to a username](usernames.md).

@@ -202,3 +202,44 @@ describe('finding people to send to', () => {
     expect(await findByWallet(deps, alice.address)).toEqual({ name: p.name, avatar: p.avatar, wallet: alice.address.toLowerCase() });
   });
 });
+
+describe('addresses nobody controls (GoodBuild found @proudsun27 on the burn address, 26 Dec 2026)', () => {
+  const BURN = '0x000000000000000000000000000000000000dEaD';
+  const ZERO = '0x0000000000000000000000000000000000000000';
+
+  it('never makes a profile for the burn or zero address', async () => {
+    const { deps, store } = setup();
+    await expect(ensureProfile(deps, BURN)).rejects.toThrow();
+    await expect(ensureProfile(deps, ZERO)).rejects.toThrow();
+    expect(store.map.size).toBe(0);
+  });
+
+  it('a name already on the burn address is never returned, by name or by wallet', async () => {
+    const { deps, store } = setup();
+    const burn = BURN.toLowerCase();
+    store.map.set('uname:proudsun27', burn);
+    store.map.set(`profile:${burn}`, JSON.stringify({ name: 'proudsun27', avatar: 1, createdAt: 1, wallet: burn }));
+    expect(await findByName(deps, 'proudsun27')).toBeNull();
+    expect(await findByWallet(deps, BURN)).toBeNull();
+  });
+
+  it('a name whose last wallet is the burn address is never returned', async () => {
+    const owner = '0x4444444444444444444444444444444444444444';
+    const { deps, store } = setup();
+    store.map.set('uname:oddcase', owner);
+    store.map.set(`profile:${owner}`, JSON.stringify({ name: 'oddcase', avatar: 1, createdAt: 1, wallet: '0x000000000000000000000000000000000000dead' }));
+    deps.rootOf = async () => owner;
+    expect(await findByName(deps, 'oddcase')).toBeNull();
+  });
+
+  it('refuses a signed change for the burn address', async () => {
+    const { deps, now } = setup();
+    expect(await updateProfile(deps, { wallet: BURN, name: 'mine', issuedAt: now(), signature: '0x00' })).toEqual({ ok: false, error: 'bad_request' });
+  });
+
+  it('ordinary wallets still get a name', async () => {
+    const { deps } = setup();
+    const p = await ensureProfile(deps, alice.address);
+    expect(await findByWallet(deps, alice.address)).toMatchObject({ name: p.name });
+  });
+});
