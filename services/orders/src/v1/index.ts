@@ -16,6 +16,7 @@ import { createTopUp, getTopUp, listTopUps, sweepOpenTopUps, topUpQuote } from '
 import { requestId, V1Error, v1ErrorResponse, v1Json, v1Preflight, withV1Headers } from './http';
 import { ethCallVia, feeLines, maxG, minimumG, parseAmountG, priceCashOut } from './pricing';
 import type { AuthContext, Env, V1Deps } from './types';
+import { isVerified } from '../verified';
 
 export type { V1Deps } from './types';
 
@@ -136,6 +137,32 @@ async function route(request: Request, env: Env, ctx: AuthContext, deps: V1Deps,
     const probe = parseAmountG('10000');
     const priced = await priceCashOut(env, deps, ctx.partner, ctx.mode, probe.amountG, probe.amountWei);
     return v1Json({ currency: 'NGN', country: 'NG', chainId: CELO_CHAIN_ID, minimumG: minimumG(priced), maximumG: maxG(env), feePercent: priced.feePercent });
+  }
+
+  // GoodCash usernames, so partners can pay rewards to @name (GoodBuild, 25 Dec 2026). Read-only, the same lookup the
+  // app's Send uses: G$ sent to the wallet returned lands with that person.
+  if (m === 'GET' && (path === '/v1/usernames' || path.startsWith('/v1/usernames/'))) {
+    if (!deps.findUsername) throw new V1Error('unavailable');
+    const raw = path === '/v1/usernames' ? null : decodeURIComponent(path.slice('/v1/usernames/'.length));
+    const wallet = url.searchParams.get('wallet');
+    let q: { name: string } | { wallet: string };
+    if (raw !== null && raw !== '') {
+      const name = raw.trim().replace(/^@/, '').toLowerCase();
+      if (!/^[a-z0-9]{3,20}$/.test(name)) throw new V1Error('invalid_request', 'A username is 3 to 20 letters or digits.');
+      q = { name };
+    } else if (wallet !== null) {
+      if (!isAddress(wallet)) throw new V1Error('invalid_request', 'wallet must be a 0x address.');
+      q = { wallet: wallet.toLowerCase() };
+    } else throw new V1Error('invalid_request', 'Ask for /v1/usernames/{name} or /v1/usernames?wallet=0x...');
+    let found: { name: string; wallet: string } | null;
+    try {
+      found = await deps.findUsername(env, q);
+    } catch {
+      throw new V1Error('unavailable', 'Could not look up the username. Please try again.');
+    }
+    if (!found) throw new V1Error('not_found', 'name' in q ? `No one has the username ${q.name}.` : 'This wallet has no GoodCash username.', 'name' in q ? 'No one has that GoodCash username.' : 'This wallet has no GoodCash username.');
+    const verified = ctx.mode === 'live' ? await isVerified(env, found.wallet).catch(() => null) : true;
+    return v1Json({ object: 'username', name: found.name, wallet: found.wallet, verified });
   }
 
   if (m === 'GET' && path === '/v1/banks') {

@@ -167,6 +167,8 @@ export interface V1Deps {
    * servers without the fee tank simply skip it.
    */
   coverNetworkFee?(env: Env, wallet: string): Promise<NetworkFeeCover>;
+  /** GoodCash usernames (profile.ts): who has this @name, or the @name of this wallet. Null when there is none. */
+  findUsername?(env: Env, q: { name: string } | { wallet: string }): Promise<{ name: string; wallet: string } | null>;
   /** A look only: would coverNetworkFee pay this wallet's fee right now? (GET /v1/network-fee) */
   canCoverNetworkFee?(env: Env, wallet: string): Promise<boolean>;
   /** The price of a naira-in top-up (the same one the GoodCash app shows) */

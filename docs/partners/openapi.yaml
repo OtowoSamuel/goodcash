@@ -111,6 +111,22 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Quote' } } } }
         default: { $ref: '#/components/responses/Error' }
+  /v1/usernames/{name}:
+    get:
+      summary: The wallet to pay for a GoodCash username (pay rewards to @name)
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string, pattern: '^@?[A-Za-z0-9]{3,20}$' }, example: ada }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Username' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/usernames:
+    get:
+      summary: The GoodCash username of a wallet
+      parameters:
+        - { name: wallet, in: query, required: true, schema: { $ref: '#/components/schemas/Address' } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Username' } } } }
+        default: { $ref: '#/components/responses/Error' }
   /v1/network-fee:
     get:
       summary: Whether the wallet holds enough CELO for the network fee (paid in CELO, never G$)
@@ -402,6 +418,13 @@ components:
         enough: { type: boolean }
         nairaPerDollar: { type: number }
         expiresAt: { type: string, format: date-time }
+    Username:
+      type: object
+      properties:
+        object: { const: username }
+        name: { type: string, description: 'Lower case, no @' }
+        wallet: { $ref: '#/components/schemas/Address' }
+        verified: { type: [boolean, 'null'], description: 'Live keys: GoodDollar has verified this wallet (null if the check could not be made). Test keys: always true.' }
     NetworkFee:
       type: object
       properties:

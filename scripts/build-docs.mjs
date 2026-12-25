@@ -27,6 +27,7 @@ export const PAGES = [
   { group: 'Quickstarts', file: 'quickstarts/ai-builder.md', slug: 'quickstarts/ai-builder', title: 'AI app builders' },
   { group: 'Quickstarts', file: 'quickstarts/topups.md', slug: 'quickstarts/topups', title: 'Add G$ with naira' },
   { group: 'Reference', file: 'send-again.md', slug: 'send-again', title: "When a bank can't be paid" },
+  { group: 'Reference', file: 'usernames.md', slug: 'usernames', title: 'Pay rewards to a username' },
   { group: 'Reference', file: 'webhooks.md', slug: 'webhooks', title: 'Webhooks' },
   { group: 'Reference', file: 'errors.md', slug: 'errors', title: 'Errors' },
   { group: 'Reference', file: 'FEES.md', slug: 'fees', title: 'Fees' },

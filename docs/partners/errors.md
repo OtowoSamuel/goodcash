@@ -33,7 +33,7 @@ with the same fields plus `status` and `requestId`.
 | `secret_key_in_browser` | 403 | Secret key sent from a browser | Use the publishable key there |
 | `secret_key_required` | 403 | Endpoint needs the secret key | Call it from your server |
 | `test_mode_only` | 400 | Simulation with a live key | Use a test key |
-| `not_found` | 404 | No such cash out (for this key and mode) | Check the id and mode |
+| `not_found` | 404 | No such cash out (for this key and mode), or no such username | Check the id and mode; for a username, pay the wallet address instead |
 | `webhook_not_configured` | 400 | Test send without a URL | `PUT /v1/webhooks` first |
 | `not_verified` | 403 | Only GoodDollar-verified people can cash out (live mode). The `message` says whether to verify for the first time or verify once more, because GoodDollar's first check lasts only 3 days | Show the `message` and a button to https://wallet.gooddollar.org; nothing was sent |
 | `verification_unavailable` | 503 | GoodDollar verification could not be read on Celo | Nothing was sent; retry shortly |

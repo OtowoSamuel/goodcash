@@ -3609,6 +3609,11 @@ const v1Deps: V1Deps = {
   clientIp,
   resendInfo: resendInfoFor,
   createResend: createResendOrder,
+  async findUsername(env: Env, q: { name: string } | { wallet: string }) {
+    const deps = liveProfileDeps(env, (w) => personOf({ rpc: rpcFor(env) } as unknown as TankDeps, w));
+    const found = 'name' in q ? await findByName(deps, q.name) : await findByWallet(deps, q.wallet);
+    return found ? { name: found.name, wallet: found.wallet } : null;
+  },
   canCoverNetworkFee: (env: Env, wallet: string) => canCoverPartnerFee(env as unknown as CashOutFeeEnv & { PARTNER_FEE_ENABLED?: string }, wallet),
   async coverNetworkFee(env: Env, wallet: string) {
     const r = await givePartnerCashOutFee(env as unknown as CashOutFeeEnv & { PARTNER_FEE_ENABLED?: string }, wallet);

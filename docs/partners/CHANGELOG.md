@@ -5,6 +5,9 @@ error codes); we never remove or rename them. Ignore fields you don't know. Brea
 
 ## v1 (unreleased)
 
+- **25 Dec 2026: usernames.** `GET /v1/usernames/{name}` and `GET /v1/usernames?wallet=0x...` turn a GoodCash username
+  into the wallet to pay, and back, with `verified` for live keys. Pay rewards to `@name` instead of asking for an
+  address. See [Pay rewards to a username](usernames.md).
 - **25 Dec 2026: we pay the network fee.** If the customer's wallet doesn't hold enough CELO, GoodCash now sends just
   enough to it when you create a live cash out, before the customer signs. Nothing to change on your side: cash outs
   that used to fail with "not enough CELO" now go through. New field `networkFee` on `POST /v1/cashouts`

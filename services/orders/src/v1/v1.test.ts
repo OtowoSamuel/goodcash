@@ -601,3 +601,50 @@ describe('partners manage their own sites and publishable key (secret key only)'
     expect((await browser('GET', '/v1/partner', undefined, KEYS.pkLive)).status).toBe(200);
   });
 });
+
+describe('usernames (pay rewards to @name)', () => {
+  const OWNER = '0x' + 'ab'.repeat(20);
+  beforeEach(async () => {
+    await kv.put('uname:alice', OWNER);
+    await kv.put(`profile:${OWNER}`, JSON.stringify({ name: 'alice', avatar: 3, createdAt: 1 }));
+  });
+
+  it('finds the wallet for a username, with or without @, in any case', async () => {
+    for (const n of ['alice', '%40Alice', 'ALICE']) {
+      const res = await server('GET', `/v1/usernames/${n}`);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ object: 'username', name: 'alice', wallet: OWNER, verified: true });
+    }
+    // A publishable key from the partner's site works too (the app's Send shows the same thing)
+    expect((await browser('GET', '/v1/usernames/alice')).status).toBe(200);
+  });
+
+  it('finds the username of a wallet', async () => {
+    const res = await server('GET', `/v1/usernames?wallet=${OWNER.toUpperCase().replace('0X', '0x')}`);
+    expect(await res.json()).toMatchObject({ name: 'alice', wallet: OWNER });
+  });
+
+  it('plain answers for nobody, a bad name, a bad wallet, and no question', async () => {
+    const none = await server('GET', '/v1/usernames/bobby');
+    expect(none.status).toBe(404);
+    expect(await none.json()).toMatchObject({ error: { code: 'not_found', message: 'No one has that GoodCash username.' } });
+    expect((await server('GET', `/v1/usernames?wallet=0x${'cd'.repeat(20)}`)).status).toBe(404);
+    expect((await server('GET', '/v1/usernames/a!')).status).toBe(400);
+    expect((await server('GET', '/v1/usernames?wallet=nope')).status).toBe(400);
+    expect((await server('GET', '/v1/usernames')).status).toBe(400);
+  });
+
+  it('live keys say whether GoodDollar has verified the wallet (rewards are for verified people)', async () => {
+    await kv.put('uname:walle', WALLET.toLowerCase());
+    await kv.put(`profile:${WALLET.toLowerCase()}`, JSON.stringify({ name: 'walle', avatar: 1, createdAt: 1 }));
+    liveChain({ verified: true });
+    expect(await (await server('GET', '/v1/usernames/walle', undefined, KEYS.skLive)).json()).toMatchObject({ wallet: WALLET.toLowerCase(), verified: true });
+    liveChain({ verified: false });
+    expect(await (await server('GET', '/v1/usernames/walle', undefined, KEYS.skLive)).json()).toMatchObject({ verified: false });
+  });
+
+  it('a name only counts when both records agree', async () => {
+    await kv.put(`profile:${OWNER}`, JSON.stringify({ name: 'alice2', avatar: 3, createdAt: 1 }));
+    expect((await server('GET', '/v1/usernames/alice')).status).toBe(404);
+  });
+});
