@@ -190,7 +190,7 @@ async function route(request: Request, env: Env, ctx: AuthContext, deps: V1Deps,
     const wallet = url.searchParams.get('wallet') ?? '';
     if (!isAddress(wallet)) throw new V1Error('invalid_request', 'wallet must be a 0x address.');
     if (ctx.mode === 'test') {
-      return v1Json(networkFeeFrom({ balanceWei: 10n ** 18n, gasPriceWei: 25_000_000_000n, flow: 'one-tap', celoUsd: 0.5 }));
+      return v1Json({ ...networkFeeFrom({ balanceWei: 10n ** 18n, gasPriceWei: 25_000_000_000n, flow: 'one-tap', celoUsd: 0.5 }), coveredByGoodCash: false });
     }
     try {
       const [bal, gas, celoUsd] = await Promise.all([
@@ -198,7 +198,12 @@ async function route(request: Request, env: Env, ctx: AuthContext, deps: V1Deps,
         deps.rpcCall(env, 'eth_gasPrice', []) as Promise<string>,
         fetchCeloUsd(ethCallVia(env, deps)),
       ]);
-      return v1Json(networkFeeFrom({ balanceWei: BigInt(bal), gasPriceWei: BigInt(gas), flow: 'one-tap', celoUsd }));
+      const info = networkFeeFrom({ balanceWei: BigInt(bal), gasPriceWei: BigInt(gas), flow: 'one-tap', celoUsd });
+      // Short of CELO, but GoodCash will send it when the cash out is created: tell the SDK to go ahead
+      if (!info.enough && deps.canCoverNetworkFee && (await deps.canCoverNetworkFee(env, wallet).catch(() => false))) {
+        return v1Json({ ...info, enough: true, coveredByGoodCash: true });
+      }
+      return v1Json({ ...info, coveredByGoodCash: false });
     } catch {
       throw new V1Error('unavailable', 'Could not read the network fee on Celo.');
     }

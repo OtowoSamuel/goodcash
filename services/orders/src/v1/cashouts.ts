@@ -26,7 +26,7 @@ import { clearWorkIfIdle, markWork, shouldList } from './work';
 import { emitCashOutEvent, eventForStatus } from './webhooks';
 import { ethCallVia, feeLines, parseAmountG, priceCashOut } from './pricing';
 import { claimLock } from '../lock';
-import type { AuthContext, CashOutRecord, Env, V1Deps } from './types';
+import type { AuthContext, CashOutRecord, Env, NetworkFeeCover, V1Deps } from './types';
 
 /** Test mode: the transaction is built for real, but with a deadline in 1970 and a burn address, so it can never succeed on chain. */
 export const TEST_PAY_TO = '0x000000000000000000000000000000000000dEaD';
@@ -315,9 +315,25 @@ async function createReserved(
   await env.ORDER_STORE.put(`pcopen:${id}`, '1', { expirationTtl: 3 * DAY });
   await markWork(env, 'pcopen');
 
+  // The free network fee: if the customer's wallet is short of CELO, we send just enough before they sign, so the
+  // cash out doesn't fail in their wallet (GoodBuild, 22 Dec 2026: most expired cash outs had too little CELO).
+  // Never stops the cash out: any problem just means "not covered".
+  let networkFee: NetworkFeeCover = { status: 'enough' };
+  if (ctx.mode === 'live') {
+    if (!deps.coverNetworkFee) networkFee = { status: 'not_covered', reason: 'off' };
+    else {
+      try {
+        networkFee = await deps.coverNetworkFee(env, wallet);
+      } catch {
+        networkFee = { status: 'not_covered', reason: 'error' };
+      }
+    }
+  }
+
   const body = {
     ...publicCashOut(rec),
     fees: feeLines(priced, ctx.partner.name),
+    networkFee,
     transaction,
     // What the SDK checks before signing
     order: { router, payTo, payAmount: payAmount.toString(), amountWei: amountWei.toString(), minOut: priced.minOut.toString(), validUntil: rec.validUntil },

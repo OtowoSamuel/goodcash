@@ -505,6 +505,8 @@ describe('live cash out', () => {
     expect(c.order.payTo).toBe(RECEIVE);
     expect(c.order.payAmount).toBe('550000');
     expect(JSON.stringify(c)).not.toMatch(/0123456789|TEST ACCOUNT/); // bank details are never echoed back
+    // The free network fee is switched off in this test server, and says so plainly
+    expect((c as unknown as { networkFee: unknown }).networkFee).toEqual({ status: 'not_covered', reason: 'off' });
   });
 
   it('a reported transaction is checked on chain, then the status follows the payout partner', async () => {

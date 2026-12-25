@@ -408,8 +408,9 @@ components:
         feeCelo: { type: number }
         needCelo: { type: number, description: What the wallet must hold before it will send }
         haveCelo: { type: number }
-        enough: { type: boolean }
+        enough: { type: boolean, description: 'True when the wallet holds enough CELO, or when GoodCash will send it (coveredByGoodCash)' }
         celoUsd: { type: [number, 'null'] }
+        coveredByGoodCash: { type: boolean, description: 'Live only. The wallet is short of CELO, but GoodCash sends it when you create the cash out. Go ahead.' }
     TopUp:
       type: object
       properties:
@@ -460,6 +461,15 @@ components:
         - type: object
           properties:
             fees: { type: array, items: { $ref: '#/components/schemas/FeeLine' } }
+            networkFee:
+              description: |
+                Live only. When the customer's wallet is short of CELO for the network fee, GoodCash sends just enough
+                to it before answering (verified people, while the free network fee runs). `sent` means it has landed;
+                ask the customer to sign as normal. `not_covered` means they need their own CELO.
+              oneOf:
+                - { type: object, properties: { status: { const: sent }, amountCelo: { type: number }, transactionHash: { type: string } } }
+                - { type: object, properties: { status: { const: enough } } }
+                - { type: object, properties: { status: { const: not_covered }, reason: { type: string } } }
             transaction:
               type: object
               properties:

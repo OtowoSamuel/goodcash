@@ -18,7 +18,7 @@ import { activeCampaigns, recordCampaignTap } from './campaigns';
 import { explorerUrl } from './explorer';
 import { watchPayoutPrice, payoutHealth } from './payoutWatch';
 import { handleStats } from './stats';
-import { giveCashOutFee, cashOutFeeStatus, type CashOutFeeEnv } from './cashOutFee';
+import { canCoverPartnerFee, giveCashOutFee, givePartnerCashOutFee, cashOutFeeStatus, type CashOutFeeEnv } from './cashOutFee';
 import { bonusFor, payFirstCashOutBonus, type BonusEnv } from './bonus';
 import { handleTelegramWebhook, runTelegramSchedule, WEBHOOK_PATH as TELEGRAM_WEBHOOK_PATH } from './telegram';
 import { countTopUpSafely } from './topupStats';
@@ -3609,6 +3609,23 @@ const v1Deps: V1Deps = {
   clientIp,
   resendInfo: resendInfoFor,
   createResend: createResendOrder,
+  canCoverNetworkFee: (env: Env, wallet: string) => canCoverPartnerFee(env as unknown as CashOutFeeEnv & { PARTNER_FEE_ENABLED?: string }, wallet),
+  async coverNetworkFee(env: Env, wallet: string) {
+    const r = await givePartnerCashOutFee(env as unknown as CashOutFeeEnv & { PARTNER_FEE_ENABLED?: string }, wallet);
+    if (!r.ok) return { status: 'not_covered' as const, reason: r.reason };
+    if (r.status === 'enough') return { status: 'enough' as const };
+    // Wait (briefly) for the CELO to land, so the customer's wallet sees it when it asks them to sign
+    for (let i = 0; i < 8; i++) {
+      try {
+        const receipt = (await rpcCall(env, 'eth_getTransactionReceipt', [r.hash])) as { status?: string } | null;
+        if (receipt && receipt.status) break;
+      } catch {
+        /* keep waiting */
+      }
+      await new Promise((ok) => setTimeout(ok, 1000));
+    }
+    return { status: 'sent' as const, amountCelo: r.amountCelo, transactionHash: r.hash };
+  },
   async onrampQuote(env: Env, input: { naira: number; asset: 'g' | 'celo'; wallet: string }) {
     const qs = new URLSearchParams({ naira: String(input.naira), asset: input.asset });
     if (input.wallet) qs.set('wallet', input.wallet);

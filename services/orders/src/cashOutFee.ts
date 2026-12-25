@@ -121,7 +121,60 @@ export async function giveCashOutFee(
     return { ok: false, reason: 'bad_signature' };
   }
 
-  const wallet = input.address.toLowerCase();
+  return topUpCashOutFee(env, input.address.toLowerCase(), deps, cashedOutSince);
+}
+
+/**
+ * Partner cash outs (POST /v1/cashouts): the customer already proved the wallet is theirs to the partner, and the
+ * partner's secret key made the cash out, so there is no signature here. Everything else is the same as the app: a
+ * verified person, enough G$, short of CELO, one fee at a time until it is used for a cash out, the daily cap and the
+ * tank's reserve. The CELO only ever goes to the customer's own wallet. Switch: PARTNER_FEE_ENABLED ("true").
+ */
+export async function givePartnerCashOutFee(
+  env: CashOutFeeEnv & { PARTNER_FEE_ENABLED?: string },
+  wallet: string,
+  deps: TankDeps | null = liveDeps(env),
+  cashedOutSince: CashedOutSince = liveCashedOutSince(env),
+): Promise<CashOutFeeResult> {
+  if (env.PARTNER_FEE_ENABLED !== 'true' || env.CASHOUT_FEE_ENABLED !== 'true' || !deps) return { ok: false, reason: 'off' };
+  if (!cashOutFeeOpen(env, deps.now())) return { ok: false, reason: 'ended' };
+  if (!/^0x[0-9a-f]{40}$/i.test(wallet)) return { ok: false, reason: 'error' };
+  return topUpCashOutFee(env, wallet.toLowerCase(), deps, cashedOutSince);
+}
+
+/**
+ * Would a partner cash out for this wallet get the free network fee right now? A look only: nothing is sent or saved.
+ * GET /v1/network-fee uses it so the SDK goes on to create the cash out (which sends the CELO) instead of stopping at
+ * "not enough CELO". Says no whenever unsure (a fee still waiting to be used, the daily cap, a low tank, a read error).
+ */
+export async function canCoverPartnerFee(env: CashOutFeeEnv & { PARTNER_FEE_ENABLED?: string }, wallet: string, deps: TankDeps | null = liveDeps(env)): Promise<boolean> {
+  if (env.PARTNER_FEE_ENABLED !== 'true' || env.CASHOUT_FEE_ENABLED !== 'true' || !deps) return false;
+  if (!cashOutFeeOpen(env, deps.now()) || !/^0x[0-9a-f]{40}$/i.test(wallet)) return false;
+  try {
+    const w = wallet.toLowerCase();
+    const person = await personOf(deps, w);
+    if (!person) return false;
+    if (await env.ORDER_STORE.get(`cashfee:wait:${person}`)) return false;
+    const minG = BigInt(Math.max(0, Math.floor(Number(env.CASHOUT_FEE_MIN_G ?? '5000') || 0))) * WEI;
+    if ((await gOf(deps, w)) < minG) return false;
+    const day = new Date(deps.now()).toISOString().slice(0, 10);
+    const used = Number((await env.ORDER_STORE.get(`cashfee:day:${day}`)) ?? '0') || 0;
+    const capRaw = Number(env.CASHOUT_FEE_DAILY_CAP ?? '80');
+    if (used >= (Number.isFinite(capRaw) && capRaw > 0 ? capRaw : 80)) return false;
+    const max = celoToWei(env.CASHOUT_FEE_MAX_CELO, '0.8');
+    const need = (CASHOUT_GAS_LIMIT * (await gasPrice(deps)) * 3n) / 2n + EXTRA_WEI;
+    const target = need > max ? max : need;
+    // The cap can leave a wallet a little short; then we can't really cover it, so say no
+    if (target < need - EXTRA_WEI) return false;
+    const reserve = celoToWei(env.VOTE_TANK_RESERVE_CELO, '0.3');
+    return (await balanceOf(deps, deps.tank.address)) >= target + reserve;
+  } catch {
+    return false;
+  }
+}
+
+/** Steps 2 and 3, shared by the app (after its signature check) and partner cash outs. */
+async function topUpCashOutFee(env: CashOutFeeEnv, wallet: string, deps: TankDeps, cashedOutSince: CashedOutSince): Promise<CashOutFeeResult> {
   let person: string | null;
   let have: bigint;
   let target: bigint;

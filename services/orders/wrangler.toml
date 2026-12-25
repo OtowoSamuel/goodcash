@@ -91,7 +91,10 @@ SEND_FEE_ENABLED = "true"
 SEND_FEE_PER_PERSON = "5"
 SEND_FEE_DAILY_CAP = "200"
 CASHOUT_FEE_MIN_G = "5000"
-CASHOUT_FEE_DAILY_CAP = "80"
+# 80 a day was for the app alone; partner cash outs share it from 25 Dec 2026, so 150 (about 60 CELO a day at most)
+CASHOUT_FEE_DAILY_CAP = "150"
+# Partner cash outs (POST /v1/cashouts) get the same free network fee, sent before the customer signs (founder, 25 Dec 2026)
+PARTNER_FEE_ENABLED = "true"
 BONUS_ENABLED = "true"
 BONUS_G = "1900"
 BONUS_START = "2026-12-09T16:30:00Z"

@@ -5,6 +5,12 @@ error codes); we never remove or rename them. Ignore fields you don't know. Brea
 
 ## v1 (unreleased)
 
+- **25 Dec 2026: we pay the network fee.** If the customer's wallet doesn't hold enough CELO, GoodCash now sends just
+  enough to it when you create a live cash out, before the customer signs. Nothing to change on your side: cash outs
+  that used to fail with "not enough CELO" now go through. New field `networkFee` on `POST /v1/cashouts`
+  (`sent`, `enough` or `not_covered`), and `coveredByGoodCash` on `GET /v1/network-fee` (with `enough: true`, so the SDK
+  carries on). For GoodDollar-verified people, one fee at a time until it is used for a cash out, while the free network
+  fee runs (until 31 Jan 2027).
 - **24 Dec 2026: send to the bank again.** When a bank can't be paid, the money comes back to the wallet; the customer
   can now send it again with one confirmation, to the same or a new bank, with no GoodCash fee. `GET /v1/cashouts/came-back`,
   `POST /v1/cashouts/{id}/resend`, field `resendOf`, error codes `not_refunded`, `nothing_to_send`, `already_sent`.

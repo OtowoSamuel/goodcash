@@ -677,7 +677,7 @@ with the same fields plus `status` and `requestId`.
 | `price_unavailable` | 503 | Today's naira price could not be read, usually because our payout partner has no naira liquidity on Celo for a while | Nothing was sent. Show "Cash out is paused for now" and retry every minute; see [Is cash out working?](#is-cash-out-working) |
 | `cashout_paused` | 503 | GoodCash paused cash outs | Nothing was sent; retry later |
 | `bank_account_not_found` | 400 | Name check failed | Ask the user to check bank and number |
-| `needs_network_fee` (SDK) | - | Wallet lacks CELO for the network fee; `data` has `needCelo`, `haveCelo` | Ask the user to top up CELO |
+| `needs_network_fee` (SDK) | - | Wallet lacks CELO for the network fee; `data` has `needCelo`, `haveCelo` | Rare since 25 Dec 2026: GoodCash sends the CELO for verified people while the free network fee runs. Otherwise ask the user to top up CELO |
 | `wallet_rejected` (SDK) | - | The user cancelled in their wallet | Nothing was sent |
 | `wrong_network` (SDK) | - | Wallet would not switch to Celo | Ask the user to switch |
 | `no_wallet` (SDK) | - | No signer for a live cash out | Connect a wallet |

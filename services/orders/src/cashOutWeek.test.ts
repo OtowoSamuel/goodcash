@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { privateKeyToAccount } from 'viem/accounts';
 import { fakeLockNamespace } from './lock.fake';
-import { buildCashOutFeeMessage, giveCashOutFee, type CashOutFeeEnv } from './cashOutFee';
+import { buildCashOutFeeMessage, canCoverPartnerFee, giveCashOutFee, givePartnerCashOutFee, type CashOutFeeEnv } from './cashOutFee';
 import { bonusFor, payFirstCashOutBonus, type BonusDeps, type BonusEnv } from './bonus';
 import { G_TOKEN, type Payer } from './referral';
 import type { TankDeps } from './voteTank';
@@ -121,6 +121,54 @@ describe('Cash Out Week: GoodCash pays the network fee', () => {
     const other = { ...(await signed()), address: '0x2222222222222222222222222222222222222222' };
     expect(await giveCashOutFee(s.env, other, s.deps)).toEqual({ ok: false, reason: 'bad_signature' });
     expect(await giveCashOutFee({ ...s.env, CASHOUT_FEE_ENABLED: 'false' }, await signed(), s.deps)).toEqual({ ok: false, reason: 'off' });
+  });
+
+  it('partner cash outs get the same fee with no signature, under the same rules (25 Dec 2026)', async () => {
+    const s = setup({ env: { PARTNER_FEE_ENABLED: 'true' } as Partial<CashOutFeeEnv> });
+    const env = s.env as CashOutFeeEnv & { PARTNER_FEE_ENABLED?: string };
+    // Off unless both switches are on
+    expect(await givePartnerCashOutFee({ ...env, PARTNER_FEE_ENABLED: undefined }, ME, s.deps)).toEqual({ ok: false, reason: 'off' });
+    expect(await givePartnerCashOutFee({ ...env, CASHOUT_FEE_ENABLED: 'false' }, ME, s.deps)).toEqual({ ok: false, reason: 'off' });
+    let cashedOut = false;
+    const check = async () => cashedOut;
+    expect(await givePartnerCashOutFee(env, ME.toUpperCase().replace('0X', '0x'), s.deps, check)).toMatchObject({ ok: true, status: 'sent', amountCelo: 0.505 });
+    expect(s.sends).toEqual([{ to: ME, wei: 505n * 10n ** 15n }]);
+    // The CELO is there now
+    expect(await givePartnerCashOutFee(env, ME, s.deps, check)).toEqual({ ok: true, status: 'enough' });
+    // Spent elsewhere without a cash out: no second fee, even through the app
+    s.deps.rpc = ((orig) => async (m: string, p: unknown[]) => (m === 'eth_getBalance' && String(p[0]).toLowerCase() === ME ? '0x0' : orig(m, p)))(s.deps.rpc);
+    expect(await givePartnerCashOutFee(env, ME, s.deps, check)).toEqual({ ok: false, reason: 'already' });
+    expect(await giveCashOutFee(env, await signed(), s.deps, check)).toEqual({ ok: false, reason: 'already' });
+    cashedOut = true;
+    expect(await givePartnerCashOutFee(env, ME, s.deps, check)).toMatchObject({ ok: true, status: 'sent' });
+    // Verified people with enough G$ only; a bad address gets nothing
+    const nobody = setup({ root: ZERO, env: { PARTNER_FEE_ENABLED: 'true' } as Partial<CashOutFeeEnv> });
+    expect(await givePartnerCashOutFee(nobody.env, ME, nobody.deps)).toEqual({ ok: false, reason: 'not_verified' });
+    const poor = setup({ g: 4000n * E18, env: { PARTNER_FEE_ENABLED: 'true' } as Partial<CashOutFeeEnv> });
+    expect(await givePartnerCashOutFee(poor.env, ME, poor.deps)).toEqual({ ok: false, reason: 'low_balance' });
+    expect(await givePartnerCashOutFee(env, 'not-a-wallet', s.deps)).toEqual({ ok: false, reason: 'error' });
+  });
+
+  it('the network fee check can say "we cover it" without sending anything', async () => {
+    const on = { PARTNER_FEE_ENABLED: 'true' } as Partial<CashOutFeeEnv>;
+    const s = setup({ env: on });
+    expect(await canCoverPartnerFee(s.env, ME, s.deps)).toBe(true);
+    expect(s.sends).toHaveLength(0);
+    expect([...s.k.m.keys()]).toHaveLength(0);
+    // Off, not verified, too little G$, a capped amount that can't cover it, a dry tank, the daily cap: no
+    expect(await canCoverPartnerFee({ ...s.env, PARTNER_FEE_ENABLED: undefined } as CashOutFeeEnv, ME, s.deps)).toBe(false);
+    expect(await canCoverPartnerFee(setup({ root: ZERO, env: on }).env, ME, setup({ root: ZERO, env: on }).deps)).toBe(false);
+    expect(await canCoverPartnerFee(setup({ g: 10n * E18, env: on }).env, ME, setup({ g: 10n * E18, env: on }).deps)).toBe(false);
+    const capped = setup({ env: { ...on, CASHOUT_FEE_MAX_CELO: '0.1' } });
+    expect(await canCoverPartnerFee(capped.env, ME, capped.deps)).toBe(false);
+    const dry = setup({ tank: E18 / 2n, env: on });
+    expect(await canCoverPartnerFee(dry.env, ME, dry.deps)).toBe(false);
+    s.k.m.set(`cashfee:day:${new Date(NOW).toISOString().slice(0, 10)}`, '80');
+    expect(await canCoverPartnerFee(s.env, ME, s.deps)).toBe(false);
+    // A fee still waiting to be used for a cash out: no
+    const waiting = setup({ env: on });
+    waiting.k.m.set(`cashfee:wait:${ROOT}`, JSON.stringify({ wallet: ME, at: NOW }));
+    expect(await canCoverPartnerFee(waiting.env, ME, waiting.deps)).toBe(false);
   });
 });
 

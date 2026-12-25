@@ -161,6 +161,14 @@ export interface V1Deps {
     | { order: { id: string; amount?: string; rate?: string; senderFee?: string; providerAccount: { receiveAddress: string; amountToTransfer: string; validUntil: string } }; payAmountAtomic: bigint; capAtomic: bigint; bank: NonNullable<ResendInfoResult['bank']> }
     | { error: string; status: number; reason?: string; resentOrderId?: string }
   >;
+  /**
+   * Live cash outs only: send the customer's wallet just enough CELO for the network fee when it is short (the free
+   * cash out fee, cashOutFee.ts). Resolves once the CELO has landed, or after a short wait. Optional so tests and
+   * servers without the fee tank simply skip it.
+   */
+  coverNetworkFee?(env: Env, wallet: string): Promise<NetworkFeeCover>;
+  /** A look only: would coverNetworkFee pay this wallet's fee right now? (GET /v1/network-fee) */
+  canCoverNetworkFee?(env: Env, wallet: string): Promise<boolean>;
   /** The price of a naira-in top-up (the same one the GoodCash app shows) */
   onrampQuote(
     env: Env,
@@ -176,3 +184,9 @@ export interface V1Deps {
 }
 
 export type { Env };
+
+/** What happened to the network fee for a new cash out (field networkFee in POST /v1/cashouts). */
+export type NetworkFeeCover =
+  | { status: 'sent'; amountCelo: number; transactionHash: string }
+  | { status: 'enough' }
+  | { status: 'not_covered'; reason: string };
