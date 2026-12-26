@@ -6,7 +6,7 @@ import type { WrappedYear } from '../lib/wrapped';
 
 const y: WrappedYear = {
   year: 2026, cashOuts: 12, months: [0, 0, 0, 0, 0, 0, 0, 0, 2, 3, 4, 3], first: { at: 1789380000, naira: 2410 },
-  biggest: { at: 1795000000, naira: 9120 }, totalNaira: 38560, nairaComplete: true, people: 3, names: ['ada', 'tunde'], style: 'steady',
+  biggest: { at: 1795000000, naira: 9120 }, totalNaira: 38560, nairaComplete: true, people: 3, names: ['ada', 'tunde'], style: 'steady', complete: true,
 };
 
 const story = (over: Partial<React.ComponentProps<typeof WrappedStory>> = {}) =>
@@ -63,5 +63,15 @@ describe('Wrapped', () => {
     expect(await screen.findByText("We couldn't get your year right now.")).toBeTruthy();
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(close).toHaveBeenCalled();
+  });
+});
+
+describe('still counting', () => {
+  it('says so and offers to try again', async () => {
+    const load = vi.fn(async () => 'counting' as const);
+    render(<WrappedStory wallet="0x9999999999999999999999999999999999999999" name={null} avatar={null} onClose={() => {}} onCashOut={() => {}} load={load} />);
+    expect(await screen.findByText("We're still counting your year.")).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
   });
 });

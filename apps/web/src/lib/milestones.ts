@@ -27,7 +27,8 @@ export async function fetchMilestones(wallet: string, fetchImpl: typeof fetch = 
     const res = await fetchImpl(`${ORDERS_API_BASE}/milestones?wallet=${wallet}`);
     if (!res.ok) return null;
     const b = (await res.json()) as MilestoneCounts;
-    if (typeof b?.cashOuts !== 'number' || !Array.isArray(b.reached)) return null;
+    // Not shown until the server has read the whole wallet, so a badge never seems lost and then found
+    if (typeof b?.cashOuts !== 'number' || !Array.isArray(b.reached) || (b as { complete?: boolean }).complete === false) return null;
     const known = new Set(MILESTONES.map((m) => m.id));
     return { cashOuts: b.cashOuts, bestRun: Number(b.bestRun) || 0, sends: Number(b.sends) || 0, topUps: Number(b.topUps) || 0, reached: b.reached.filter((r) => known.has(r)) };
   } catch {

@@ -3,7 +3,7 @@ import { WRAPPED_FROM, WRAPPED_UNTIL, bestMonth, cardsFor, dayMonth, fetchWrappe
 
 const year = (over: Partial<WrappedYear> = {}): WrappedYear => ({
   year: 2026, cashOuts: 12, months: [0, 0, 0, 0, 0, 0, 0, 0, 2, 3, 4, 3], first: { at: 1789380000, naira: 2410 }, biggest: null,
-  totalNaira: 0, nairaComplete: false, people: 0, names: [], style: 'steady', ...over,
+  totalNaira: 0, nairaComplete: false, people: 0, names: [], style: 'steady', complete: true, ...over,
 });
 
 describe('wrapped lib', () => {
@@ -42,5 +42,18 @@ describe('wrapped lib', () => {
     expect((await fetchWrapped('0x1', ok(year({ names: ['a', 'b', 'c', 'd'] }))))?.names).toEqual(['a', 'b', 'c']);
     expect(await fetchWrapped('0x1', ok({ nope: 1 }))).toBeNull();
     expect(await fetchWrapped('0x1', (async () => { throw new Error('offline'); }) as unknown as typeof fetch)).toBeNull();
+  });
+});
+
+import { loadWrapped } from './wrapped';
+describe('loadWrapped', () => {
+  it('asks again until the server has read the whole wallet', async () => {
+    let n = 0;
+    const r = await loadWrapped('0x1', async () => year({ complete: ++n >= 3, cashOuts: n }), async () => {});
+    expect(r).toMatchObject({ complete: true, cashOuts: 3 });
+  });
+  it('says "counting" when it is still not finished, and null after repeated failures', async () => {
+    expect(await loadWrapped('0x1', async () => year({ complete: false }), async () => {}, 4)).toBe('counting');
+    expect(await loadWrapped('0x1', async () => null, async () => {})).toBeNull();
   });
 });

@@ -18,6 +18,8 @@ export interface WrappedYear {
   people: number;
   names: string[];
   style: WrappedStyle;
+  /** False while the server is still reading the wallet's past; the counts can only go up until it is true */
+  complete: boolean;
 }
 
 /** 27 Dec 2026 00:00 to 7 Jan 2027 23:59:59, Lagos (UTC+1) */
@@ -46,7 +48,7 @@ export async function fetchWrapped(wallet: string, fetchImpl: typeof fetch = fet
     if (!res.ok) return null;
     const body = (await res.json()) as unknown;
     if (!isYear(body)) return null;
-    return { ...body, names: Array.isArray(body.names) ? body.names.filter((n) => typeof n === 'string').slice(0, 3) : [] };
+    return { ...body, complete: body.complete !== false, names: Array.isArray(body.names) ? body.names.filter((n) => typeof n === 'string').slice(0, 3) : [] };
   } catch {
     return null;
   }
@@ -96,6 +98,27 @@ export function peopleLine(y: WrappedYear): string {
   const more = rest > 0 ? (rest < words.length ? words[rest] : `${rest} more`) : '';
   if (!more) return names.length === 1 ? `${names[0]}.` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}.`;
   return `${names.join(', ')} and ${more}.`;
+}
+
+/**
+ * Ask until the server has read the whole wallet (it reads a little more on each request), at most `tries` times.
+ * Resolves with the finished year, 'counting' if it is still not finished, or null when it can't be read.
+ */
+export async function loadWrapped(
+  wallet: string,
+  read: (w: string) => Promise<WrappedYear | null> = fetchWrapped,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+  tries = 6,
+): Promise<WrappedYear | 'counting' | null> {
+  let failures = 0;
+  for (let i = 0; i < tries; i++) {
+    const y = await read(wallet);
+    if (y?.complete) return y;
+    if (!y) failures += 1;
+    if (failures >= 3) return null;
+    if (i < tries - 1) await wait(2500);
+  }
+  return 'counting';
 }
 
 /** The cards this person gets, in order. A card with nothing to show is skipped. */

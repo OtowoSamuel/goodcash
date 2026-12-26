@@ -7,7 +7,7 @@ import {
   bestMonth,
   cardsFor,
   dayMonth,
-  fetchWrapped,
+  loadWrapped,
   lagosDay,
   longMonth,
   monthsUsed,
@@ -66,12 +66,12 @@ interface StoryProps {
   onClose: () => void;
   onCashOut: () => void;
   /** For tests */
-  load?: (wallet: string) => Promise<WrappedYear | null>;
+  load?: (wallet: string) => Promise<WrappedYear | 'counting' | null>;
   share?: (y: WrappedYear, opts: ShareOpts, mode: 'share' | 'save') => Promise<void>;
 }
 
-export const WrappedStory: React.FC<StoryProps> = ({ wallet, name, avatar, onClose, onCashOut, load = fetchWrapped, share = shareYear }) => {
-  const [year, setYear] = useState<WrappedYear | null | 'loading'>('loading');
+export const WrappedStory: React.FC<StoryProps> = ({ wallet, name, avatar, onClose, onCashOut, load = (w) => loadWrapped(w), share = shareYear }) => {
+  const [year, setYear] = useState<WrappedYear | null | 'loading' | 'counting'>('loading');
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const [showNaira, setShowNaira] = useState(false);
@@ -80,8 +80,12 @@ export const WrappedStory: React.FC<StoryProps> = ({ wallet, name, avatar, onClo
   const box = useRef<HTMLDivElement>(null);
 
   const read = useCallback(() => {
+    let alive = true;
     setYear('loading');
-    void load(wallet).then((y) => setYear(y));
+    void load(wallet).then((y) => alive && setYear(y));
+    return () => {
+      alive = false;
+    };
   }, [load, wallet]);
   useEffect(read, [read]);
   // Like the shared Modal: focus starts in the story, the page behind stays still, and focus goes back after
@@ -96,7 +100,7 @@ export const WrappedStory: React.FC<StoryProps> = ({ wallet, name, avatar, onClo
     };
   }, []);
 
-  const cards: WrappedCard[] = useMemo(() => (year && year !== 'loading' ? cardsFor(year) : []), [year]);
+  const cards: WrappedCard[] = useMemo(() => (year && typeof year === 'object' ? cardsFor(year) : []), [year]);
   const last = cards.length - 1;
   const card = cards[Math.min(i, last)];
   const next = useCallback(() => setI((n) => (n < last ? n + 1 : n)), [last]);
@@ -126,7 +130,7 @@ export const WrappedStory: React.FC<StoryProps> = ({ wallet, name, avatar, onClo
   };
 
   const doShare = async (mode: 'share' | 'save') => {
-    if (!year || year === 'loading') return;
+    if (!year || typeof year !== 'object') return;
     setShareMsg(null);
     try {
       await share(year, { name, avatar, showNaira }, mode);
@@ -144,7 +148,7 @@ export const WrappedStory: React.FC<StoryProps> = ({ wallet, name, avatar, onClo
       <button type="button" className="gc-wr__close gc-hit" aria-label="Close" onClick={onClose}><Icon name="close" size={22} /></button>
     </div>
   );
-  const y = year && year !== 'loading' ? year : null;
+  const y = year && typeof year === 'object' ? year : null;
   const best = y ? bestMonth(y) : null;
   const handle = name ? `@${name}` : null;
   // A two-word style ("Big mover") goes on two lines, each as big as its longest word allows
@@ -164,11 +168,19 @@ export const WrappedStory: React.FC<StoryProps> = ({ wallet, name, avatar, onClo
             <p className="gc-wr__lead">Getting your year…</p>
           </div>
         )}
+        {year === 'counting' && (
+          <div className="gc-wr__card gc-wr__card--page gc-wr__wait" role="status">
+            {head}
+            <p className="gc-wr__lead">We're still counting your year.</p>
+            <p className="gc-wr__small gc-wr__muted">Try again in a minute.</p>
+            <button type="button" className="gc-btn gc-hit gc-wr__retry" onClick={() => { read(); }}>Try again</button>
+          </div>
+        )}
         {year === null && (
           <div className="gc-wr__card gc-wr__card--page gc-wr__wait" role="alert">
             {head}
             <p className="gc-wr__lead">We couldn't get your year right now.</p>
-            <button type="button" className="gc-btn gc-hit gc-wr__retry" onClick={read}>Try again</button>
+            <button type="button" className="gc-btn gc-hit gc-wr__retry" onClick={() => { read(); }}>Try again</button>
           </div>
         )}
         {y && card && (
