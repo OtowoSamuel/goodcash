@@ -26,7 +26,7 @@ export const VoteNudge: React.FC<{ wallet: string; onVote: () => void; ballotOf?
   return (
     <div className="gc-note gc-vote-nudge" style={style} data-testid="vote-nudge">
       <span>
-        <b>Vote for GoodCash.</b> It's free.
+        <b>Support GoodCash by voting.</b> It's free.
       </span>
       <button type="button" className="gc-btn gc-btn--yellow gc-hit gc-vote-nudge__btn" onClick={onVote}>
         Vote

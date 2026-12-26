@@ -232,7 +232,7 @@ export const ResendModal: React.FC<Props> = ({ orderId, wallet, onClose, onPaid 
     body = (
       <>
         <div className="gc-card" style={{ background: '#f5f4fd', padding: '10px 14px' }}>
-          <div className="gc-lab">You receive at today&apos;s rate</div>
+          <div className="gc-lab">You get</div>
           <div className="gc-big" style={{ fontSize: 30 }}>{receive != null ? formatNaira(receive) : '—'}</div>
           <div className="gc-sm">
             To {order.bank.institutionName} •••• {order.bank.last4}, {order.bank.accountName}

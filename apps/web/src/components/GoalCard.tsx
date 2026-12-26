@@ -26,8 +26,8 @@ export const GoalCard: React.FC<{ goal: Goal | null; balanceG: number; ngnPerUsd
       <button type="button" className="gc-bonusrow gc-bonusrow--btn gc-hit" data-testid="goal-start" onClick={onEdit}>
         <span className="gc-saved__ic"><Icon name="coins" size={22} /></span>
         <span className="gc-bonusrow__text">
-          <b>Save for something</b>
-          <span>Name a goal and watch your G$ fill it up.</span>
+          <b>Savings target</b>
+          <span>Rent, school fees, a phone…</span>
         </span>
         <span className="gc-bonusrow__go" aria-hidden="true"><Icon name="arrowRight" size={20} /></span>
       </button>
@@ -77,8 +77,8 @@ export const GoalModal: React.FC<{ goal: Goal | null; ngnPerUsdt: number | null 
   };
   return (
     <Modal
-      label={goal ? 'Change your goal' : 'Save for something'}
-      title={goal ? 'Change your goal' : 'Save for something'}
+      label={goal ? 'Change your target' : 'Savings target'}
+      title={goal ? 'Change your target' : 'Savings target'}
       onClose={onClose}
       size="sm"
       z={70}

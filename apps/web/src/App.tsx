@@ -1912,7 +1912,7 @@ export function App({
           footer={
             <div className="gc-wsheet__foot">
               <button type="button" className="gc-btn gc-btn--white gc-hit" onClick={handleDisconnectWallet}>
-                Disconnect wallet
+                Log out
               </button>
               <p className="gc-sm" style={{ margin: 0, textAlign: 'center' }}>
                 This only signs you out here. Your money stays in your wallet.
@@ -2241,12 +2241,12 @@ export function App({
             <>
               <div className="gc-card gc-cost gc-cash__costs">
                 <h2 className="gc-trk__h">What it costs</h2>
-                <div className="gc-row"><span>You give</span><span>{preview.g > 0 ? `${preview.g.toLocaleString('en-US')} G$` : '—'}</span></div>
-                <div className="gc-row"><span>GoodDollar contribution (10%)</span><span>{preview.g > 0 ? `${Math.floor(preview.g * 0.1).toLocaleString('en-US')} G$` : '—'}</span></div>
+                <div className="gc-row"><span>You cash out</span><span>{preview.g > 0 ? `${preview.g.toLocaleString('en-US')} G$` : '—'}</span></div>
+                <div className="gc-row"><span>GoodDollar (10%)</span><span>{preview.g > 0 ? `${Math.floor(preview.g * 0.1).toLocaleString('en-US')} G$` : '—'}</span></div>
                 {GOODCASH_FEE_PERCENT > 0 && (
                   <div className="gc-row"><span>GoodCash fee ({GOODCASH_FEE_PERCENT}%)</span><span>{preview.naira ? formatNaira(Math.max(1, (preview.naira * GOODCASH_FEE_PERCENT) / 100)) : '—'}</span></div>
                 )}
-                <div className="gc-row"><span>Network fee (paid in CELO)</span><span>{networkFee ? `₦${networkFee.celoUsd && liveNgnRate ? Math.max(1, Math.ceil(networkFee.feeCelo * networkFee.celoUsd * liveNgnRate)).toLocaleString('en-US') : '—'}` : 'checking…'}</span></div>
+                <div className="gc-row"><span>Network fee</span><span>{networkFee ? `₦${networkFee.celoUsd && liveNgnRate ? Math.max(1, Math.ceil(networkFee.feeCelo * networkFee.celoUsd * liveNgnRate)).toLocaleString('en-US') : '—'}` : 'checking…'}</span></div>
                 <div className="gc-row gc-cash__total"><span>You'll receive</span><span>{preview.g > 0 && preview.naira ? formatNaira(preview.naira) : '—'}</span></div>
               </div>
               <div className="gc-card gc-cash__safe">
@@ -2582,7 +2582,7 @@ export function App({
                       )}
                       {walletAddress ? <>{profile ? `@${profile.name}` : walletAddress.slice(0, 6) + '…' + walletAddress.slice(-4)}<Icon name="chevronDown" size={16} /></> : 'Connect wallet'}
                     </button>
-                    <button type="button" className="gc-phero__help gc-hit" aria-label="Help and more" onClick={() => setMoreTick((n) => n + 1)}>
+                    <button type="button" className="gc-phero__help gc-hit" aria-label="Help" onClick={() => setMoreTick((n) => n + 1)}>
                       <Icon name="question" size={22} />
                     </button>
                   </>

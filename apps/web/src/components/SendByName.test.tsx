@@ -104,7 +104,7 @@ describe('ask for money', () => {
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     render(<SendModal wallet={ME} balanceG={0} ngnPerUsd={null} onClose={() => undefined} deps={deps()} me={{ name: 'brightpalm27', avatar: 0 }} />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Ask for money' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Request' }));
     type('Amount (optional)', '5000');
     type("What's it for? (optional)", 'Rice for Saturday');
     expect(screen.getByText('goodcash.xyz/@brightpalm27/5000')).toBeInTheDocument();

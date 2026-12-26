@@ -171,7 +171,7 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
       <div className={`gc-card${mode === 'g' ? ' gc-card--typing' : ''}`}>
         <div className="gc-row mb-2">
           <span className="gc-lab">
-            You give
+            You cash out
           </span>
           <button
             type="button"
@@ -203,16 +203,13 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
 
       <div className={`gc-card${mode === 'naira' ? ' gc-card--typing' : ''}`}>
         <div className="gc-lab mb-1">
-          You receive at today's rate
+          You get
         </div>
         <div className="gc-row">
           <span className="gc-big" aria-label={mode === 'naira' ? 'Amount in naira' : 'Naira you receive'}>
             {mode === 'naira'
               ? `₦${targetNaira.toLocaleString('en-US')}`
-              : pricing && !payoutPaused ? <span className="gc-open__sk gc-amt-sk" role="status" aria-label="Working out the naira amount" /> : nairaEstimate !== null ? `₦${nairaEstimate.toLocaleString()}` : '₦—'}
-          </span>
-          <span className="gc-pill gc-pill--mint">
-            NGN
+              : pricing && !payoutPaused ? <span className="gc-open__sk gc-amt-sk" role="status" aria-label="Working out the naira amount" /> : nairaEstimate !== null ? `₦${nairaEstimate.toLocaleString()}` : payoutPaused ? '—' : <span className="gc-sm">Checking today's price</span>}
           </span>
         </div>
         {payoutPaused ? (
@@ -228,7 +225,7 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
         <div className="gc-sm mt-1 gc-cash__floor">
           {liveFailed && usdtEstimate === 0
             ? 'We could not get today\'s price. Check your connection and try again.'
-            : 'The exact amount is fixed on the next screen, before you confirm.'}
+            : 'Final amount on the next screen.'}
         </div>
         )}
       </div>
@@ -241,8 +238,8 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
         {shortOfNaira
           ? `That is more than your ${maxG.toLocaleString('en-US', { maximumFractionDigits: 1 })} G$ can give right now.`
           : belowMinimum
-          ? `Minimum cash out is ${minG.toLocaleString()} G$. Enter a bit more to continue.`
-          : `Minimum cash out is ${minG.toLocaleString()} G$`}
+          ? `At least ${minG.toLocaleString()} G$. Enter a bit more.`
+          : `At least ${minG.toLocaleString()} G$`}
       </p>
 
       {/* Number pad */}

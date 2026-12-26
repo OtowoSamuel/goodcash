@@ -335,7 +335,7 @@ export const SendModal: React.FC<Props> = ({ wallet, balanceG, ngnPerUsd, celoUs
   const tabs = (
     <div className="gc-send__tabs" role="tablist" aria-label="Send or ask">
       <button type="button" role="tab" aria-selected={tab === 'send'} className="gc-send__tab gc-hit" onClick={() => setTab('send')}>Send</button>
-      <button type="button" role="tab" aria-selected={tab === 'ask'} className="gc-send__tab gc-hit" onClick={() => setTab('ask')}>Ask for money</button>
+      <button type="button" role="tab" aria-selected={tab === 'ask'} className="gc-send__tab gc-hit" onClick={() => setTab('ask')}>Request</button>
     </div>
   );
 
@@ -493,8 +493,8 @@ const AskForMoney: React.FC<{ me: { name: string; avatar: number } | null; ngnPe
 
   return (
     <Modal
-      label="Ask for money"
-      title="Ask for money"
+      label="Request G$"
+      title="Request G$"
       onClose={onClose}
       z={130}
       footer={

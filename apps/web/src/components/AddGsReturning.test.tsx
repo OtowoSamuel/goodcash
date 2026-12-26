@@ -78,7 +78,7 @@ describe('Add G$: type the amount in G$', () => {
     fireEvent.click(screen.getByRole('button', { name: /type the amount in g\$ instead/i }));
     fireEvent.change(screen.getByLabelText('Amount in G$'), { target: { value: '59,000' } });
     await screen.findByText(/for ₦2,000\. Never less/);
-    fireEvent.click(screen.getByRole('button', { name: /CELO \(for fees\)/ }));
+    fireEvent.click(screen.getByRole('button', { name: /CELO for fees/ }));
     fireEvent.change(screen.getByLabelText('Amount in CELO'), { target: { value: '10' } });
     expect(await screen.findByText(/for ₦2,000\. Never less/, {}, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByText('10.00 CELO')).toBeInTheDocument();

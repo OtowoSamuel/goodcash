@@ -294,7 +294,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
                     </div>
                     <div className="text-xs font-semibold text-[#666] mt-2">
                       {formatDisplayDate(item.timestamp)}
-                      {!hidden && Number.isFinite(item.amountOutUsdt) && (!onramp || item.amountOutUsdt > 0) && ` · $${item.amountOutUsdt.toFixed(2)}`}
+                      
                     </div>
                   </div>
                   <span
@@ -313,7 +313,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
                     onClick={(e) => e.stopPropagation()}
                     className="text-xs font-mono text-[#1c1434] mt-8 gc-hit focus-visible:outline focus-visible:outline-3 focus-visible:outline-black focus-visible:outline-offset-2"
                   >
-                    {t.receipt || 'Receipt'} {item.txHash.slice(0, 6)}…{item.txHash.slice(-4)} ↗
+                    {t.receipt || 'Receipt'} ↗
                   </a>
                 ) : null}
               </div>

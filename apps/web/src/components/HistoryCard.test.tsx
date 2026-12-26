@@ -108,7 +108,7 @@ describe('HistoryCard', () => {
   it('the receipt line is the same as a cash out when there is a transaction, and absent (never an error-looking line) when there is none yet', () => {
     const tx = `0x${'ab'.repeat(32)}`;
     render(<HistoryCard history={[row({ orderId: 'has', txHash: tx, arrived: true, onrampStage: 'done', nairaIn: 3100 }), row({ orderId: 'not', nairaIn: 3200 })]} onCashOutClick={() => {}} language="en" />);
-    const link = screen.getByText(/Receipt 0xabab…abab/);
+    const link = screen.getByText(/^Receipt ↗$/);
     expect(link.closest('a')?.getAttribute('href')).toBe(`https://celo.blockscout.com/tx/${tx}`);
     expect(screen.getAllByText(/Receipt/)).toHaveLength(1);
     expect(document.body.textContent).not.toMatch(/pending/i);
@@ -189,7 +189,7 @@ describe('HistoryCard', () => {
   it('renders receipt links that open blockscout', () => {
     render(<HistoryCard history={[mockHistory[0]]} onCashOutClick={() => {}} language="en" ngnPerUsdt={1500} />);
     
-    const receiptLink = screen.getByRole('link', { name: /Receipt 0x1234…cdef/i });
+    const receiptLink = screen.getByRole('link', { name: /^Receipt/i });
     expect(receiptLink).toHaveAttribute('href', 'https://celo.blockscout.com/tx/0x1234567890abcdef');
     expect(receiptLink).toHaveAttribute('target', '_blank');
   });

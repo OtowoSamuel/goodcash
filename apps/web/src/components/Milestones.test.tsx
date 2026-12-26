@@ -23,9 +23,9 @@ describe('Milestones', () => {
 
   it('the row shows the count and opens the badges with progress', async () => {
     render(<div className="gc"><MilestonesRow wallet="0x7777777777777777777777777777777777777777" load={async () => c} /></div>);
-    expect(await screen.findByText('3 of 7 reached')).toBeTruthy();
+    expect(await screen.findByText('3 of 7')).toBeTruthy();
     fireEvent.click(screen.getByTestId('milestones-row'));
-    expect(screen.getByRole('dialog', { name: 'Your milestones' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Your badges' })).toBeTruthy();
     expect(screen.getAllByText('7 of 10').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Reached').length).toBe(3);
   });

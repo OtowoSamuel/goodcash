@@ -53,7 +53,7 @@ export const RecentActivity: React.FC<RecentActivityProps> = ({ history, ngnPerU
             const naira = getHistoryNaira(item, ngnPerUsdt);
             const isTopUp = item.kind === 'onramp';
             const isSend = item.kind === 'send';
-            const title = isSend ? 'Sent to a wallet' : isTopUp ? `Added ${item.asset === 'celo' ? 'CELO' : 'G$'}` : 'Cash out to bank';
+            const title = isSend ? (item.sentTo ? `Sent to ${item.sentTo.slice(0, 4)}…${item.sentTo.slice(-4)}` : 'Sent G$') : isTopUp ? `Added ${item.asset === 'celo' ? 'CELO' : 'G$'}` : 'Cash out to bank';
             const label = historyPill(item, status);
             // The icon says what it is (plus for added, arrow for a cash out); the circle's colour and the word say where it stands
             const icon = isTopUp ? 'plus' : 'cashOut';

@@ -37,18 +37,18 @@ describe('Add G$ / Add CELO choice', () => {
     expect(await screen.findByText(/29,500 G\$/)).toBeInTheDocument();
     expect(urls.some((u) => u.includes('/onramp/quote') && u.includes('asset=g'))).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: /CELO \(for fees\)/ }));
+    fireEvent.click(screen.getByRole('button', { name: /CELO for fees/ }));
     expect(await screen.findByText(/10\.10 CELO/)).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: /add celo/i })).toBeInTheDocument();
     expect(screen.getByText(/A little lasts a long time/)).toBeInTheDocument();
     expect(urls.some((u) => u.includes('asset=celo'))).toBe(true);
     // the step bar names what they are getting
-    expect(screen.getByText('Get CELO')).toBeInTheDocument();
+    expect(screen.getByText('Done')).toBeInTheDocument();
   });
 
   it('opens already on CELO when the top-up notice sent them here', () => {
     render(<AddGsModal wallet={WALLET} onClose={() => {}} onArrived={() => {}} initialAsset="celo" />);
-    expect(screen.getByRole('button', { name: /CELO \(for fees\)/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /CELO for fees/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('dialog', { name: /add celo/i })).toBeInTheDocument();
   });
 

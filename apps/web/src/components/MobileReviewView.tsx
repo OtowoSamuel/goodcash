@@ -96,7 +96,7 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
 
         {/* Top Card: YOU RECEIVE */}
         <div className="gc-card">
-          <div className="gc-lab">You receive at today's rate</div>
+          <div className="gc-lab">You get</div>
           <div className="gc-big">{nairaStr}</div>
           <div className="gc-sm">
             for {amountStr}
@@ -132,7 +132,7 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
         {/* Third Card: Breakdown */}
         <div className="gc-card gc-cost">
           <div className="gc-row">
-            <span>GoodDollar contribution (10%)</span>
+            <span>GoodDollar (10%)</span>
             <span className="gc-mark">−{Math.floor(exitContributionG).toLocaleString('en-US')} G$</span>
           </div>
           {GOODCASH_FEE_PERCENT > 0 && (
@@ -142,7 +142,7 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
             </div>
           )}
           <div className="gc-row">
-            <span>Network fee (paid in CELO, not G$)</span>
+            <span>Network fee</span>
             {feeCovered || freeFee ? <span className="gc-feefree">Free, GoodCash pays it</span> : <span>{feeText}</span>}
           </div>
           {bonusOffer && (

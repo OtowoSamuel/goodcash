@@ -48,8 +48,8 @@ describe('History on a phone: Naira rows look like cash out rows', () => {
     // an order that was never paid is not listed
     expect(screen.queryByText(/9,999/)).not.toBeInTheDocument();
     // receipt line: the same underlined link as a cash out, and none at all when there is no transaction yet
-    expect(screen.getAllByText(/^Receipt 0x/)).toHaveLength(2);
-    expect(screen.getByText(/Receipt 0xabab…abab/).closest('a')).toHaveAttribute('href', `https://celo.blockscout.com/tx/${tx}`);
+    expect(screen.getAllByText(/^Receipt ↗$/)).toHaveLength(2);
+    expect(screen.getAllByText(/^Receipt ↗$/).map((e) => e.closest('a')?.getAttribute('href'))).toContain(`https://celo.blockscout.com/tx/${tx}`);
   });
 
   it('Naira rows are not counted in "Your totals" for cash outs', () => {

@@ -24,7 +24,7 @@ describe('Phone Home round buttons', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cash out' }));
     expect(h.onCashOutClick).not.toHaveBeenCalled();
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText(/Cash out opens at/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Cash out from/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Claim your free G\$ every day/)).toBeInTheDocument();
   });
 
@@ -68,9 +68,9 @@ describe('Phone Home round buttons', () => {
     expect(amount()).toBe('1,240.00G$');
   });
 
-  it('money wording is precise: "Worth ... after fees", never "about"', () => {
+  it('money wording is precise: "Worth ₦..." below the minimum, never "about"', () => {
     hero({ balanceG: 1240 });
-    expect(screen.getByText(/^Worth .* after fees$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Worth ₦[\d,]+$/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/about ₦/);
   });
 

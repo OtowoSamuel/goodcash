@@ -13,7 +13,7 @@ describe('VoteNudge', () => {
     render(<VoteNudge wallet={W} onVote={onVote} ballotOf={vi.fn(async () => ballot({}))} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Vote' }));
     expect(onVote).toHaveBeenCalled();
-    expect(screen.getByText(/Vote for GoodCash/)).toBeInTheDocument();
+    expect(screen.getByText(/Support GoodCash by voting/)).toBeInTheDocument();
   });
 
   it('says nothing to someone who already voted for GoodCash, or when the ballot cannot be read', async () => {

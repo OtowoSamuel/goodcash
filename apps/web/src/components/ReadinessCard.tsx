@@ -106,6 +106,15 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
   const feeNaira =
     celoShort?.celoUsd && ngnPerUsdt ? Math.max(10, Math.ceil((missingCelo * celoShort.celoUsd * ngnPerUsdt) / 10) * 10) : null;
   const [hidden, toggleHidden] = useHiddenBalance();
+  // Board "GoodCash words and screens": what they get once they can cash out, what it is worth before that, and no
+  // dash when the price is still loading
+  const worthLine = hidden
+    ? 'Worth ₦•••'
+    : rate.rateUnavailable
+      ? "Checking today's price"
+      : rate.minimumReached
+        ? `You'd get ${nairaStr}`
+        : `Worth ${nairaStr}`;
   const [explainOpen, setExplainOpen] = useState(false);
 
   const statusKind = needsCelo ? 'warn' : minimumReached ? 'ok' : 'wait';
@@ -156,13 +165,13 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
             </div>
             <div className="gc-phero__naira">
               <Icon name="info" size={16} />
-              {hidden ? 'Worth ₦••• after fees' : t.aboutNairaAfterFees.replace('{naira}', nairaStr)}
+              {worthLine}
             </div>
             <div className="gc-phero__status">
               <span className={`gc-status__dot gc-status__dot--${statusKind}`} aria-hidden="true" />
               <span>{statusText}</span>
             </div>
-            {isStale && <div className="gc-sm gc-phero__stale">Balance refresh pending</div>}
+            {isStale && <div className="gc-sm gc-phero__stale">Updating…</div>}
           </div>
         </section>
 
@@ -272,7 +281,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
         </div>
         <div className="gc-dbal__naira">
           <Icon name="info" size={16} />
-          {hidden ? 'Worth ₦••• after fees' : t.aboutNairaAfterFees.replace('{naira}', nairaStr)}
+          {worthLine}
         </div>
         {/* Where you stand, under the balance (as on the phone), so a long message never covers the number */}
         <div className="gc-dbal__status">
@@ -314,7 +323,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
             </button>
           )}
         </div>
-        {isStale && <div className="gc-sm gc-dbal__stale">Balance refresh pending</div>}
+        {isStale && <div className="gc-sm gc-dbal__stale">Updating…</div>}
       </section>
     );
   }
@@ -397,7 +406,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
 
       {isStale && (
         <div className="gc-sm" style={{ textAlign: 'center', marginTop: '8px', color: 'var(--gc-mute, #6b6585)' }}>
-          Balance refresh pending
+          Updating…
         </div>
       )}
     </>

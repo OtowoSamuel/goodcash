@@ -43,7 +43,7 @@ describe('Phone cash out when the naira price is missing', () => {
     const retry = vi.fn();
     render(<MobileCashOut balanceG={50000} ngnPerUsdt={null} payoutPaused onRetryPrice={retry} onClose={() => {}} onReview={() => {}} />);
     expect(screen.getByText(/Your G\$ is safe/)).toHaveAttribute('role', 'alert');
-    expect(screen.getByText('₦—')).toBeInTheDocument();
+    expect(screen.getByText('—')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cash out is paused for now' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledTimes(1);

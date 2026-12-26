@@ -29,10 +29,10 @@ export const GetFasterCard: React.FC<{ onOpen: () => void }> = ({ onOpen }) => (
   <button type="button" className="gc-fasterrow gc-hit" onClick={onOpen}>
     <span className="gc-fasterrow__ic"><Icon name="flash" size={18} /></span>
     <span className="gc-fasterrow__t">
-      <b>Get G$ faster</b>
-      <span>Earn more G$ with our partners</span>
+      <b>Earn more G$</b>
+      <span>Tasks in other apps</span>
     </span>
-    <span className="gc-fasterrow__pill" aria-hidden="true">See ways</span>
+    <span className="gc-fasterrow__pill" aria-hidden="true">See tasks</span>
   </button>
 );
 

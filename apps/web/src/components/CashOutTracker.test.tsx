@@ -166,7 +166,7 @@ describe('CashOutTracker Component', () => {
   it('Paid follows the board: receipt rows, share, Done and Cash out again', () => {
     const onAgain = vi.fn();
     render(<CashOutTracker {...baseProps} onAgain={onAgain} startedAt={new Date(2026, 10, 30, 14, 20).getTime()} initialStep={4} initialOrder={{ orderId: 'ord-1', status: 'settled', expectedNaira: '1302' }} />);
-    for (const row of ['You sent', 'GoodDollar contribution (10%)', 'Amount sent', 'Paid to']) expect(screen.getByText(row)).toBeInTheDocument();
+    for (const row of ['You sent', 'GoodDollar (10%)', 'Amount sent', 'Paid to']) expect(screen.getByText(row)).toBeInTheDocument();
     expect(screen.getByText(/Monday 30 November 2026, 14:20/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /share receipt/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /cash out again/i }));

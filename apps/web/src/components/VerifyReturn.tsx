@@ -102,7 +102,7 @@ export const VerifyReturn: React.FC<Props> = ({ wallet, intent, recheck, onDone,
         footer={
           <div style={{ display: 'flex', gap: 10, width: '100%', flexWrap: 'wrap' }}>
             <button type="button" onClick={onVote} className="gc-btn gc-btn--yellow gc-hit" style={{ flex: '1 1 160px' }}>
-              Vote for GoodCash
+              Support GoodCash by voting
             </button>
             <button type="button" onClick={onDone} className="gc-btn gc-btn--white gc-hit" style={{ flex: '1 1 160px' }}>
               Skip for now
@@ -113,7 +113,7 @@ export const VerifyReturn: React.FC<Props> = ({ wallet, intent, recheck, onDone,
         <p style={{ margin: '0 0 10px' }}>
           <b>Optional:</b> support GoodCash by voting. It&apos;s free.
         </p>
-        <p style={{ margin: 0 }}>Voting uses points, not G$. Only a small network fee is paid, in CELO. You can skip this and go straight on.</p>
+        <p style={{ margin: 0 }}>Voting uses points, not G$, plus a small network fee. You can skip this and go straight on.</p>
       </Modal>
     );
   }

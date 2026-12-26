@@ -18,8 +18,8 @@ describe('Money words say only what is true', () => {
   it('Cash out does not promise a floor it cannot guarantee', () => {
     render(<MobileCashOut balanceG={20000} ngnPerUsdt={1500} onClose={vi.fn()} onReview={vi.fn()} />);
     expect(document.body.textContent).not.toMatch(/Never less than/);
-    expect(screen.getByText(/exact amount is fixed on the next screen/)).toBeInTheDocument();
-    expect(screen.getByText('You give')).toBeInTheDocument();
+    expect(screen.getByText(/Final amount on the next screen/)).toBeInTheDocument();
+    expect(screen.getByText('You cash out')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/about/);
   });
 
@@ -27,7 +27,7 @@ describe('Money words say only what is true', () => {
     render(
       <MobileReviewView amountG={8000} nairaEstimate={1302} usdtEstimate={0.9} usdtMin={0.89} onBack={vi.fn()} onConfirm={vi.fn()} />
     );
-    expect(screen.getByText("You receive at today's rate")).toBeInTheDocument();
+    expect(screen.getByText('You get')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/never less than/i);
     expect(document.body.textContent).not.toMatch(/\$\s?\d/);
     expect(document.body.textContent).not.toMatch(/Price protection/);
@@ -35,7 +35,7 @@ describe('Money words say only what is true', () => {
 
   it('Welcome states the 10% GoodDollar reserve cost, never a lone "1% fee"', () => {
     render(<WelcomeScreen variant="desk" onWalletApp={vi.fn()} onEmail={vi.fn()} />);
-    expect(screen.getByText(/10% goes to the GoodDollar reserve/)).toBeInTheDocument();
+    expect(screen.getByText(/10% goes to GoodDollar/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/A 1% GoodCash fee/);
   });
 

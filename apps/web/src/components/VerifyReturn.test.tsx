@@ -52,7 +52,7 @@ describe('back from GoodDollar', () => {
   it('Vote for GoodCash hands over to the vote screen', async () => {
     const s = setup(['verified']);
     await flush();
-    fireEvent.click(screen.getByRole('button', { name: /Vote for GoodCash/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Support GoodCash by voting/i }));
     expect(s.onVote).toHaveBeenCalledTimes(1);
   });
 

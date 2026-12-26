@@ -116,7 +116,7 @@ export const MobileHistoryView: React.FC<MobileHistoryViewProps> = ({ history, o
                 </div>
                 <div className="gc-sm" style={{ color: '#444', marginTop: 4 }}>
                   {formatDisplayDate(item.timestamp)}
-                  {!hidden && (!onramp || item.amountOutUsdt > 0) && ` · $${item.amountOutUsdt.toFixed(2)}`}
+                  
                 </div>
                 {item.txHash ? (
                   <a
@@ -127,7 +127,7 @@ export const MobileHistoryView: React.FC<MobileHistoryViewProps> = ({ history, o
                     className="gc-sm"
                     style={{ display: 'inline-block', marginTop: 6, textDecoration: 'underline' }}
                   >
-                    Receipt {item.txHash.slice(0, 6)}…{item.txHash.slice(-4)} ↗
+                    Receipt ↗
                   </a>
                 ) : null}
               </div>

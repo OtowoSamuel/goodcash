@@ -63,8 +63,7 @@ export const HomeLinks: React.FC<{
       {/* Desktop: what GoodCash is, as tiles that each open an explanation */}
       {part === 'deskLearn' && (
         <section className="gc-dlearn" aria-labelledby="gc-dlearn-title">
-          <h2 id="gc-dlearn-title" className="gc-dlearn__title">Learn about GoodCash</h2>
-          <p className="gc-dlearn__sub">How it works, fees and safety</p>
+          <h2 id="gc-dlearn-title" className="gc-dlearn__title">Questions?</h2>
           <div className="gc-tiles" role="group" aria-label="More about GoodCash">
             {items.map(([k, text]) => (
               <button key={k} type="button" className="gc-tile gc-hit" onClick={() => setOpen(k)}>
@@ -75,7 +74,7 @@ export const HomeLinks: React.FC<{
             {wallet && (
               <button type="button" className="gc-tile gc-hit" onClick={() => setVoting(true)}>
                 <Icon name="thumbsUp" size={24} />
-                <span>Vote for GoodCash</span>
+                <span>Support GoodCash by voting</span>
               </button>
             )}
           </div>
@@ -85,13 +84,13 @@ export const HomeLinks: React.FC<{
       {!part && (
         <div className="gc-more-row gc-only-phone">
           <button type="button" className="gc-more gc-hit" onClick={() => setMore(true)} aria-haspopup="dialog">
-            More
+            Help
             <svg viewBox="0 0 24 24" aria-hidden="true" className="gc-more__icon"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
         </div>
       )}
       {more && (
-        <Modal label="More" title="More" onClose={() => setMore(false)} z={70} tone="white">
+        <Modal label="Help" title="Help" onClose={() => setMore(false)} z={70} tone="white">
           <div className="gc-menu">
             {items.map(([k, text]) => (
               <button key={k} type="button" className="gc-menu__item" onClick={() => { setMore(false); setOpen(k); }}>
@@ -108,7 +107,7 @@ export const HomeLinks: React.FC<{
             {wallet && (
               <button type="button" className="gc-menu__item" onClick={() => { setMore(false); setVoting(true); }}>
                 <span>
-                  Vote for GoodCash
+                  Support GoodCash by voting
                   <span className="gc-menu__sub">Free, takes a minute</span>
                 </span>
                 <span aria-hidden="true">›</span>
@@ -153,7 +152,7 @@ export const HomeLinks: React.FC<{
             <div className="gc-note">
               {t.staySafeText}{' '}
               <a href={BLOCKSCOUT_URL} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline', fontWeight: 800 }}>
-                Contract {SHORT_ROUTER_ADDRESS} ↗
+                See proof ↗
               </a>
             </div>
           )}

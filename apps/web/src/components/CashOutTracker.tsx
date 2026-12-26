@@ -901,7 +901,7 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
               {amountGSwapped > 0 && (
                 <>
                   <div className="gc-row"><span>You sent</span><span>{amountGSwapped.toLocaleString()} G$</span></div>
-                  <div className="gc-row"><span>GoodDollar contribution (10%)</span><span>{Math.floor(amountGSwapped * 0.1).toLocaleString('en-US')} G$</span></div>
+                  <div className="gc-row"><span>GoodDollar (10%)</span><span>{Math.floor(amountGSwapped * 0.1).toLocaleString('en-US')} G$</span></div>
                 </>
               )}
               {GOODCASH_FEE_PERCENT > 0 && nairaEstimate !== null && (

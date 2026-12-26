@@ -78,7 +78,7 @@ function formatAssetAmount(n: number, asset: AddAsset): string {
     : `${Math.floor(n).toLocaleString('en-US')} G$`;
 }
 
-const stepsFor = (asset: AddAsset) => ['Amount', 'Details', 'Pay', `Get ${ASSET_LABEL[asset]}`] as const;
+const stepsFor = (_asset: AddAsset) => ['Amount', 'Details', 'Pay', 'Done'] as const;
 function stepIndex(step: Step): number {
   if (step === 'amount') return 0;
   if (step === 'details' || step === 'confirm') return 1;
@@ -469,7 +469,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
               }}
               className={`gc-pill gc-hit ${asset === a ? 'gc-pill--on' : ''}`}
             >
-              {a === 'g' ? 'G$' : 'CELO (for fees)'}
+              {a === 'g' ? 'G$' : 'CELO for fees'}
             </button>
           ))}
         </div>
@@ -479,10 +479,11 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
           </div>
         )}
         <section className="gc-amt">
-          <span className="gc-amt__lab">{inputIn === 'naira' ? 'Naira you pay' : `${what} you want`}</span>
+          <span className="gc-amt__lab">{inputIn === 'naira' ? 'You pay' : `${what} you want`}</span>
           <span className="gc-amt__row">
+            {inputIn === 'naira' && <span className="gc-amt__unit gc-amt__unit--pre">₦</span>}
             {inputIn === 'naira' ? (
-              <input className="gc-amt__in" inputMode="numeric" placeholder="5,000" value={naira} onChange={(e) => setNaira(e.target.value.replace(/[^\d,]/g, ''))} aria-label="Amount in naira" size={Math.max(4, naira.length || 5)} />
+              <input className="gc-amt__in" inputMode="numeric" placeholder="0" value={naira} onChange={(e) => setNaira(e.target.value.replace(/[^\d,]/g, ''))} aria-label="Amount in naira" size={Math.max(4, naira.length || 5)} />
             ) : (
               <input
                 className="gc-amt__in"
@@ -494,7 +495,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
                 size={Math.max(4, target.length || 5)}
               />
             )}
-            <span className="gc-amt__unit">{inputIn === 'naira' ? 'NGN' : what}</span>
+            {inputIn !== 'naira' && <span className="gc-amt__unit">{what}</span>}
           </span>
           <button type="button" className="gc-switch gc-amt__swap gc-hit" onClick={switchInput} aria-label={inputIn === 'naira' ? `Type the amount in ${what} instead` : 'Type the amount in naira instead'}>
             {inputIn === 'naira'
@@ -533,7 +534,7 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
         )}
         {amount > 0 && amount < ONRAMP_MIN_NAIRA && <div className="gc-note">The smallest amount you can add is {formatNaira(ONRAMP_MIN_NAIRA)}.</div>}
         {quoteError && <div className="gc-note">{quoteError}</div>}
-        <div className="gc-sm" style={{ textAlign: 'center' }}>Pay by transfer from your own account. Your bank may charge a small fee.</div>
+        <div className="gc-sm" style={{ textAlign: 'center' }}>Pay from your own bank account.</div>
       </>
     );
     footer = primary('Continue', () => setStep('details'), !!quote);

@@ -304,11 +304,10 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
             ) : Number.isFinite(rate.netNaira) ? (
               formatNaira(rate.netNaira)
             ) : (
-              t.nairaUnavailable
+              <span className="gc-sm">Checking today&apos;s price</span>
             )}
           </div>
           )}
-          <span className="gc-pill gc-pill--mint">NGN</span>
         </div>
         <div className="gc-sm" style={{ marginTop: '2px' }}>{t.estimateFinalAmountNote}</div>
         {shortOfNaira && (

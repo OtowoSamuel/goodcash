@@ -99,7 +99,7 @@ describe('Step 1 home validation', () => {
 
     expect(screen.getAllByText(/your balance/i)[0]).toBeInTheDocument();
     expect(screen.getAllByText(/to go/i)[0]).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /^More/ }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByRole('button', { name: /^Help/ }).length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText(/Cash out your GoodDollar/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/New\b/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/dune\.com/i)).not.toBeInTheDocument();
@@ -107,7 +107,7 @@ describe('Step 1 home validation', () => {
     expect(screen.getAllByRole('link', { name: /privacy/i }).length).toBeGreaterThanOrEqual(1);
 
     // Below minimum: main button should be disabled cash out
-    const primaryAction = screen.getAllByRole('button', { name: /Cash out opens at/i })[0];
+    const primaryAction = screen.getAllByRole('button', { name: /Cash out from/i })[0];
     expect(primaryAction).toBeInTheDocument();
     expect(primaryAction).toBeDisabled();
   });
@@ -165,15 +165,15 @@ describe('Step 2b shell and i18n', () => {
     expect(mobileNav.querySelectorAll('button')).toHaveLength(3);
   });
 
-  it('keeps the safety message in the More sheet, in one pop-up, instead of a banner', () => {
+  it('keeps the safety message in the Help sheet, in one pop-up, instead of a banner', () => {
     storageMock.clear();
     render(<App />);
 
-    expect(screen.queryByText(/Never share your seed phrase/i)).not.toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole('button', { name: /^More/ })[0]);
-    fireEvent.click(within(screen.getByRole('dialog', { name: /^More$/ })).getByRole('button', { name: /stay safe/i }));
+    expect(screen.queryByText(/Never share your secret words or PIN/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: /^Help/ })[0]);
+    fireEvent.click(within(screen.getByRole('dialog', { name: /^Help$/ })).getByRole('button', { name: /stay safe/i }));
     expect(screen.getByRole('dialog', { name: /stay safe/i })).toBeInTheDocument();
-    expect(screen.getByText(/Never share your seed phrase/i)).toBeInTheDocument();
+    expect(screen.getByText(/Never share your secret words or PIN/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /got it/i }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

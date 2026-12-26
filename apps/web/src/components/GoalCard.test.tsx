@@ -31,7 +31,7 @@ describe('Save for something', () => {
   it('with no goal, offers to start one', () => {
     const edit = vi.fn();
     render(<div className="gc"><GoalCard goal={null} balanceG={100} ngnPerUsdt={1500} onEdit={edit} onCashOut={() => {}} /></div>);
-    fireEvent.click(screen.getByRole('button', { name: /save for something/i }));
+    fireEvent.click(screen.getByRole('button', { name: /savings target/i }));
     expect(edit).toHaveBeenCalled();
   });
 

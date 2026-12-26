@@ -137,11 +137,11 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
         </div>
         <div className="gc-card gc-cost gc-cash__costs gc-review__costs">
           <div className="gc-row">
-            <span>You give</span>
+            <span>You cash out</span>
             <span>{amountG.toLocaleString(undefined, { maximumFractionDigits: 2 })} G$</span>
           </div>
           <div className="gc-row">
-            <span>GoodDollar contribution (10%)</span>
+            <span>GoodDollar (10%)</span>
             <span>{Math.floor(exitContributionG).toLocaleString('en-US')} G$</span>
           </div>
           {GOODCASH_FEE_PERCENT > 0 && Number.isFinite(cashoutRate.netNaira) && (
@@ -152,7 +152,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           )}
           {networkFee && (
             <div className="gc-row">
-              <span>Network fee (paid in CELO)</span>
+              <span>Network fee</span>
               {feeCovered || freeFee ? <span className="gc-feefree">Free, GoodCash pays it</span> : <span>{feeNaira ? `₦${feeNaira.toLocaleString('en-US')}` : '—'}</span>}
             </div>
           )}

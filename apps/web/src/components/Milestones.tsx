@@ -33,8 +33,8 @@ export const MilestonesRow: React.FC<{ wallet: string; load?: (w: string) => Pro
       <button type="button" className="gc-bonusrow gc-bonusrow--btn gc-hit" data-testid="milestones-row" onClick={openIt}>
         <span className="gc-saved__ic"><Icon name="gift" size={22} /></span>
         <span className="gc-bonusrow__text">
-          <b>{newest ? `New: ${newest.label}` : 'Milestones'}</b>
-          <span>{c.reached.length} of {MILESTONES.length} reached</span>
+          <b>{newest ? `New: ${newest.label}` : 'Badges'}</b>
+          <span>{c.reached.length} of {MILESTONES.length}</span>
         </span>
         {newest && <span className="gc-bonusrow__tag gc-bonusrow__tag--go">New</span>}
         <span className="gc-bonusrow__go" aria-hidden="true"><Icon name="arrowRight" size={20} /></span>
@@ -47,7 +47,7 @@ export const MilestonesRow: React.FC<{ wallet: string; load?: (w: string) => Pro
 export const MilestonesModal: React.FC<{ counts: MilestoneCounts; fresh: MilestoneId[]; onClose: () => void }> = ({ counts, fresh, onClose }) => {
   const newest = MILESTONES.filter((m) => fresh.includes(m.id)).pop();
   return (
-    <Modal label="Your milestones" title="Your milestones" onClose={onClose} z={70}
+    <Modal label="Your badges" title="Your badges" onClose={onClose} z={70}
       footer={<button type="button" className="gc-btn gc-hit w-full" onClick={onClose}>Done</button>}>
       {newest && (
         <div className="gc-ms__new" role="status">
@@ -81,7 +81,7 @@ export const MilestonesModal: React.FC<{ counts: MilestoneCounts; fresh: Milesto
           );
         })}
       </ul>
-      <p className="gc-sm" style={{ margin: 0, textAlign: 'center' }}>Milestones count cash outs, sends and top ups, never money amounts.</p>
+      <p className="gc-sm" style={{ margin: 0, textAlign: 'center' }}>Badges count cash outs, sends and top ups, never money.</p>
     </Modal>
   );
 };

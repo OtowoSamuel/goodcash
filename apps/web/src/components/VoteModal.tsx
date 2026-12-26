@@ -345,9 +345,9 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
   );
 
   return (
-    <Modal label="Vote for GoodCash" title="Vote for GoodCash" onClose={busy ? () => undefined : onClose} z={70} tone="white" footer={footer}>
+    <Modal label="Support GoodCash by voting" title="Support GoodCash by voting" onClose={busy ? () => undefined : onClose} z={70} tone="white" footer={footer}>
       <div className="gc-note">
-        <b>You can support GoodCash by voting.</b> Your vote uses voting points, not G$. Only a small network fee is paid, in CELO.
+        <b>You can support GoodCash by voting.</b> It uses voting points, not G$, plus a small network fee.
       </div>
 
       {phase === 'loading' && <div className="gc-sm" style={{ marginTop: 12 }} role="status">Checking your wallet…</div>}
