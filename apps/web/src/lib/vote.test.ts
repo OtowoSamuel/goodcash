@@ -49,10 +49,10 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe('planVote gives every point to GoodCash by default (founder, 16 Dec 2026)', () => {
-  it('is off: the default plan is all to GoodCash', () => {
-    expect(SHARE_WITH_GOODBUILDIT).toBe(false);
-    expect(planVoteDefault(base, 10)).toEqual(planVoteDefault(base, 10, false));
+describe('planVote shares with GoodBuildIt by default', () => {
+  it('is on: the default plan is the shared plan', () => {
+    expect(SHARE_WITH_GOODBUILDIT).toBe(true);
+    expect(planVoteDefault(base, 10)).toEqual(planVoteDefault(base, 10, true));
     expect(planVoteDefault(base, 10, false)).toEqual({ ok: true, newTotal: 10, partnerTotal: null, alone: T(10) });
   });
 });
