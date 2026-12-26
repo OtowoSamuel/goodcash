@@ -62,6 +62,8 @@ import { disconnectOkx, restoreOkx } from './lib/okxWallet';
 import { MAGIC_ENABLED, finishMagicLogin, restoreMagic, disconnectMagic, magicEmail, type MagicLoginResult } from './lib/magicWallet';
 import { PendingPayoutCard } from './components/PendingPayoutCard';
 import { GetFasterCard, GetFasterModal, useCampaigns } from './components/GetFaster';
+import { WrappedHomeCard, WrappedStory } from './components/Wrapped';
+import { hideWrapped, wrappedHidden, wrappedOpen } from './lib/wrapped';
 import { reportIssue } from './lib/diag';
 import { Avatar, ProfileIntro, ProfileModal } from './components/Profile';
 import { cachedProfile, cleanAskAmount, countVisit, fetchProfile, introSeen, markIntroSeen, type Profile } from './lib/profile';
@@ -844,6 +846,9 @@ export function App({
     if (payLink && walletAddress && !isDemoMode) setSendOpen(true);
   }, [payLink, walletAddress, isDemoMode]);
   const [profileOpen, setProfileOpen] = useState(false);
+  // Your 2026 with GoodCash: on Home from 27 Dec to 7 Jan (board Wrapped v3)
+  const [wrappedStory, setWrappedStory] = useState(false);
+  const [wrappedGone, setWrappedGone] = useState(false);
   const [introOpen, setIntroOpen] = useState(false);
   /** A claim or a top-up just finished: a good moment for "This is you" */
   const [profileMoment, setProfileMoment] = useState(false);
@@ -1696,6 +1701,10 @@ export function App({
   ]);
   // The strip stays out of the way while a pop-up is open
   const strip = addOpen || resendOpen ? null : <StatusStrip notice={statusNotice} />;
+  const wrappedCard =
+    walletAddress && !isDemoMode && wrappedOpen() && !wrappedGone && !wrappedHidden(walletAddress) ? (
+      <WrappedHomeCard onOpen={() => setWrappedStory(true)} onHide={() => { hideWrapped(walletAddress); setWrappedGone(true); }} />
+    ) : null;
 
   // First visit with no wallet: the sand welcome. People who connected here before go straight to Home (their wallet
   // reconnects by itself). There is no way past the Welcome without connecting a wallet or signing in.
@@ -1826,6 +1835,15 @@ export function App({
             setFreeFeeOpen(false);
             setFeeTick((n) => n + 1);
           }}
+        />
+      )}
+      {wrappedStory && walletAddress && (
+        <WrappedStory
+          wallet={walletAddress}
+          name={profile?.name ?? null}
+          avatar={profile?.avatar ?? null}
+          onClose={() => setWrappedStory(false)}
+          onCashOut={() => { setWrappedStory(false); setCurrentTab('cashout'); setMobileView('cashout'); }}
         />
       )}
       {fasterOpen && walletAddress && (
@@ -2076,6 +2094,7 @@ export function App({
             <HomeLinks part="deskInvite" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} />
             <div className="gc-dhome__left">
               <BonusRow state={bonusState} onCashOut={() => { setCurrentTab('cashout'); setMobileView('cashout'); }} />
+              {wrappedCard}
               {showFaster && <GetFasterCard onOpen={() => setFasterOpen(true)} />}
               {claimCard}
               <HomeLinks part="deskLearn" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} />
@@ -2559,6 +2578,7 @@ export function App({
               <BonusRow state={bonusState} onCashOut={() => { setCurrentTab('cashout'); setMobileView('cashout'); }} />
               {strip}
               {inviteCard}
+              {wrappedCard}
               {claimCard}
               {showFaster && <GetFasterCard onOpen={() => setFasterOpen(true)} />}
               <RecentActivity history={shownHistory} ngnPerUsdt={liveNgnRate} limit={3} title="Recent" onSeeAll={() => setMobileView('history')} />

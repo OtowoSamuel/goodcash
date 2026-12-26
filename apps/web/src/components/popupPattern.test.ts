@@ -12,9 +12,9 @@ describe('pop-up pattern', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('every dialog is built on the shared Modal frame (ConfirmModal is the one older exception)', () => {
+  it('every dialog is built on the shared Modal frame (ConfirmModal is the one older exception; the Wrapped story is a full-screen viewer)', () => {
     const offenders = components
-      .filter(([name, src]) => !/\/(Modal|ConfirmModal)\.tsx$/.test(name) && /role="dialog"/.test(src))
+      .filter(([name, src]) => !/\/(Modal|ConfirmModal|Wrapped)\.tsx$/.test(name) && /role="dialog"/.test(src))
       .map(([name]) => name);
     expect(offenders).toEqual([]);
   });

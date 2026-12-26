@@ -34,6 +34,7 @@ import { checkWaitingFriends, inviterFrom, isWallet, joinReferral, liveChain, pa
 import { recordClaim, type ClaimRecordEnv } from './claimRecord';
 import { parseRegisterBody, registerWithFlowState } from './vote';
 import { giveVoteFee, tankStatusInfo, tankStatus, personOf, type TankEnv, type TankDeps } from './voteTank';
+import { buildWrapped, type WrappedSwap } from './wrapped';
 import { canHaveProfile, ensureProfile, findByName, findByWallet, liveProfileDeps, profileStatus, updateProfile } from './profile';
 
 // The lock service (a Durable Object class) must be exported from the worker's entry file
@@ -1166,6 +1167,35 @@ async function handleWalletHistory(request: Request, env: Env): Promise<Response
     });
   }
   return json({ swaps: out, onramps: await listWalletOnramps(wallet, env), sends: await listSends(wallet, sentDeps(env)).catch(() => []), complete: (rows as { complete?: boolean }).complete !== false });
+}
+
+/** GET /wrapped?wallet=0x... - "Your 2026 with GoodCash": this wallet's year in counts (wrapped.ts). */
+async function handleWrapped(request: Request, env: Env): Promise<Response> {
+  const limited = await checkRateLimit(request, env, 'wrapped', 'read');
+  if (limited) return limited;
+  const wallet = new URL(request.url).searchParams.get('wallet') ?? '';
+  if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) return err('Invalid wallet address', 400);
+  if (!canHaveProfile(wallet)) return err('Unknown wallet', 400);
+  let rows: SwapRow[];
+  try {
+    rows = await getWalletSwapRows(wallet, env);
+  } catch {
+    return err('Could not load your year right now.', 503);
+  }
+  const swaps: WrappedSwap[] = rows
+    .map((r) => ({ txHash: r.transactionHash, at: parseInt(r.timeStamp, 16), data: r.data.startsWith('0x') ? r.data.slice(2) : r.data }))
+    .filter((r) => r.data.length >= 128)
+    .map((r) => ({ txHash: r.txHash, at: r.at, usdt: Number(BigInt(`0x${r.data.slice(64, 128)}`)) / 1e6 }));
+  const sends = await listSends(wallet, sentDeps(env)).catch(() => []);
+  const deps = liveProfileDeps(env, (w) => personOf({ rpc: rpcFor(env) } as unknown as TankDeps, w));
+  const year = await buildWrapped(2026, swaps, sends.map((s) => ({ to: s.to, at: s.at })), {
+    nairaOf: async (tx) => {
+      const v = Number(await env.ORDER_STORE.get(`naira:${tx.toLowerCase()}`));
+      return Number.isFinite(v) && v > 0 ? v : null;
+    },
+    nameOf: async (w) => (await findByWallet(deps, w))?.name ?? null,
+  });
+  return json({ ...year, complete: (rows as { complete?: boolean }).complete !== false });
 }
 
 // ---------------------------------------------------------------------------
@@ -3540,6 +3570,11 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   // GET /history?wallet=0x... - this wallet's cash outs on any device
   if (m === 'GET' && pathname === '/history') {
     return handleWalletHistory(request, env);
+  }
+
+  // GET /wrapped?wallet=0x... - this wallet's 2026 in counts
+  if (m === 'GET' && pathname === '/wrapped') {
+    return handleWrapped(request, env);
   }
 
   // POST /history/send {wallet, txHash} - keep a "Sent to another wallet" row, after reading the transaction on Celo
