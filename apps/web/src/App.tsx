@@ -63,6 +63,8 @@ import { MAGIC_ENABLED, finishMagicLogin, restoreMagic, disconnectMagic, magicEm
 import { PendingPayoutCard } from './components/PendingPayoutCard';
 import { GetFasterCard, GetFasterModal, useCampaigns } from './components/GetFaster';
 import { WrappedHomeCard, WrappedStory } from './components/Wrapped';
+import { GoalCard, GoalModal } from './components/GoalCard';
+import { readGoal, saveGoal, type Goal } from './lib/goal';
 import { hideWrapped, wrappedHidden, wrappedOpen } from './lib/wrapped';
 import { reportIssue } from './lib/diag';
 import { Avatar, ProfileIntro, ProfileModal } from './components/Profile';
@@ -849,6 +851,10 @@ export function App({
   // Your 2026 with GoodCash: on Home from 27 Dec to 7 Jan (board Wrapped v3)
   const [wrappedStory, setWrappedStory] = useState(false);
   const [wrappedGone, setWrappedGone] = useState(false);
+  // Save for something: one goal, kept on this device (board Six ideas)
+  const [goal, setGoal] = useState<Goal | null>(null);
+  const [goalOpen, setGoalOpen] = useState(false);
+  useEffect(() => setGoal(walletAddress ? readGoal(walletAddress) : null), [walletAddress]);
   const [introOpen, setIntroOpen] = useState(false);
   /** A claim or a top-up just finished: a good moment for "This is you" */
   const [profileMoment, setProfileMoment] = useState(false);
@@ -1701,6 +1707,16 @@ export function App({
   ]);
   // The strip stays out of the way while a pop-up is open
   const strip = addOpen || resendOpen ? null : <StatusStrip notice={statusNotice} />;
+  const goalRate = getCashoutRate(balanceG, 123.48, liveNgnRate);
+  const goalCard =
+    walletAddress && !isDemoMode ? (
+      <GoalCard
+        goal={goal}
+        haveNaira={goalRate.rateUnavailable ? null : Math.max(0, goalRate.netNaira)}
+        onEdit={() => setGoalOpen(true)}
+        onCashOut={() => { setCurrentTab('cashout'); setMobileView('cashout'); }}
+      />
+    ) : null;
   const wrappedCard =
     walletAddress && !isDemoMode && wrappedOpen() && !wrappedGone && !wrappedHidden(walletAddress) ? (
       <WrappedHomeCard onOpen={() => setWrappedStory(true)} onHide={() => { hideWrapped(walletAddress); setWrappedGone(true); }} />
@@ -1835,6 +1851,13 @@ export function App({
             setFreeFeeOpen(false);
             setFeeTick((n) => n + 1);
           }}
+        />
+      )}
+      {goalOpen && walletAddress && (
+        <GoalModal
+          goal={goal}
+          onClose={() => setGoalOpen(false)}
+          onSave={(g) => { saveGoal(walletAddress, g); setGoal(g); setGoalOpen(false); }}
         />
       )}
       {wrappedStory && walletAddress && (
@@ -2097,6 +2120,7 @@ export function App({
               {wrappedCard}
               {showFaster && <GetFasterCard onOpen={() => setFasterOpen(true)} />}
               {claimCard}
+              {goalCard}
               <HomeLinks part="deskLearn" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} />
             </div>
             <RecentActivity history={shownHistory} ngnPerUsdt={liveNgnRate} limit={4} onSeeAll={() => setCurrentTab('history')} />
@@ -2580,6 +2604,7 @@ export function App({
               {inviteCard}
               {wrappedCard}
               {claimCard}
+              {goalCard}
               {showFaster && <GetFasterCard onOpen={() => setFasterOpen(true)} />}
               <RecentActivity history={shownHistory} ngnPerUsdt={liveNgnRate} limit={3} title="Recent" onSeeAll={() => setMobileView('history')} />
               <HomeLinks language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} openMore={moreTick} />
