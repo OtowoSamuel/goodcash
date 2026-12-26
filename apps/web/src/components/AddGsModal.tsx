@@ -481,9 +481,9 @@ export const AddGsModal: React.FC<Props> = ({ wallet, onClose, onArrived, onOrde
         <section className="gc-amt">
           <span className="gc-amt__lab">{inputIn === 'naira' ? 'You pay' : `${what} you want`}</span>
           <span className="gc-amt__row">
-            {inputIn === 'naira' && <span className="gc-amt__unit gc-amt__unit--pre">₦</span>}
+            {inputIn === 'naira' && <span className={`gc-amt__unit gc-amt__unit--pre${naira ? '' : ' gc-amt__unit--empty'}`} aria-hidden="true">₦</span>}
             {inputIn === 'naira' ? (
-              <input className="gc-amt__in" inputMode="numeric" placeholder="0" value={naira} onChange={(e) => setNaira(e.target.value.replace(/[^\d,]/g, ''))} aria-label="Amount in naira" size={Math.max(4, naira.length || 5)} />
+              <input className="gc-amt__in gc-amt__in--hug" inputMode="numeric" placeholder="0" value={naira} onChange={(e) => { const d = e.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 9); setNaira(d ? Number(d).toLocaleString('en-US') : ''); }} aria-label="Amount in naira" size={Math.max(1, naira.length)} />
             ) : (
               <input
                 className="gc-amt__in"

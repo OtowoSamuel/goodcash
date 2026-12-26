@@ -22,7 +22,7 @@ describe('Cash out: type G$ or naira', () => {
     const g = Number(screen.getByLabelText('G$ you give').textContent!.replace(/,/g, ''));
     expect(nairaOf(g)).toBeGreaterThanOrEqual(5000);
     expect(nairaOf(g - 1)).toBeLessThan(5000);
-    fireEvent.click(screen.getByRole('button', { name: /^Review$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Continue$/ }));
     expect(onReview).toHaveBeenCalledWith(g, expect.anything(), expect.anything());
     // and back to typing G$
     fireEvent.click(screen.getByRole('button', { name: 'Type the amount in G$ instead' }));
@@ -35,7 +35,7 @@ describe('Cash out: type G$ or naira', () => {
     for (let i = 0; i < 9; i++) fireEvent.click(screen.getByRole('button', { name: 'Backspace' }));
     for (const d of '900000') fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${d}$`) }));
     expect(screen.getByRole('alert')).toHaveTextContent(/more than your 8,000 G\$ can give/);
-    expect(screen.getByRole('button', { name: /^Review$/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Continue$/ })).toBeDisabled();
   });
 
   it('desktop: typing naira fills in the G$ to give', async () => {

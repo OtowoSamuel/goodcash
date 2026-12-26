@@ -18,6 +18,7 @@ describe('Money words say only what is true', () => {
   it('Cash out does not promise a floor it cannot guarantee', () => {
     render(<MobileCashOut balanceG={20000} ngnPerUsdt={1500} onClose={vi.fn()} onReview={vi.fn()} />);
     expect(document.body.textContent).not.toMatch(/Never less than/);
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
     expect(screen.getByText(/Final amount on the next screen/)).toBeInTheDocument();
     expect(screen.getByText('You cash out')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/about/);

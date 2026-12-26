@@ -167,53 +167,49 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
 
       <StepBar steps={CASH_OUT_STEPS} at={0} />
 
-      {/* YOU GIVE card */}
-      <div className={`gc-card${mode === 'g' ? ' gc-card--typing' : ''}`}>
-        <div className="gc-row mb-2">
-          <span className="gc-lab">
-            You cash out
-          </span>
-          <button
-            type="button"
-            onClick={handleMax}
-            className="gc-pill gc-hit gc-pill--max"
-          >
-            Max
-          </button>
+      {/* One amount card, the same as Add G$ (board "GoodCash words and screens", 26 Dec 2026): the big number, what they
+          get right under it, the switch to type in naira, then Half and All */}
+      <section className="gc-amt gc-cash__amt">
+        <span className="gc-amt__lab">{mode === 'g' ? 'You cash out' : 'You get'}</span>
+        <span className="gc-amt__row" aria-live="polite">
+          {mode === 'naira' ? (
+            <span className={`gc-amt__unit--pre${targetNaira > 0 ? '' : ' gc-amt__unit--empty'}`} aria-label="Amount in naira">
+              ₦{targetNaira.toLocaleString('en-US')}
+            </span>
+          ) : (
+            <>
+              <span className={`gc-amt__unit--pre${amountG > 0 ? '' : ' gc-amt__unit--empty'}`} aria-label="Amount in G$">
+                {amountG.toLocaleString('en-US', { maximumFractionDigits: 4 })}
+              </span>
+              <span className="gc-amt__unit">G$</span>
+            </>
+          )}
+        </span>
+        <div className="gc-cash__get" role="status">
+          {payoutPaused ? null : mode === 'naira' ? (
+            targetNaira > 0 ? <>You cash out <b><span aria-label="G$ you give">{!ngnPerUsdt ? '…' : amountG.toLocaleString('en-US', { maximumFractionDigits: 4 })}</span> G$</b></> : 'Type how much naira you want'
+          ) : amountG <= 0 ? (
+            `You have ${maxG.toLocaleString('en-US', { maximumFractionDigits: 1 })} G$`
+          ) : pricing ? (
+            <span className="gc-open__sk gc-amt-sk" style={{ height: 20, width: 120 }} aria-label="Working out the naira amount" />
+          ) : nairaEstimate !== null ? (
+            <span aria-label="Naira you receive">You get <b>₦{nairaEstimate.toLocaleString()}</b></span>
+          ) : liveFailed ? (
+            "We couldn't get today's price. Check your connection."
+          ) : (
+            "Checking today's price"
+          )}
         </div>
-        <div className="gc-row">
-          <span className="gc-big tabular-nums" aria-label={mode === 'g' ? 'Amount in G$' : 'G$ you give'}>
-            {mode === 'naira' && targetNaira > 0 && !ngnPerUsdt ? '…' : amountG.toLocaleString('en-US', { maximumFractionDigits: 4 })}
-          </span>
-          <span className="gc-pill">
-            G$
-          </span>
-        </div>
-        <div className="gc-sm gc-cash__have">
-          You have {maxG.toLocaleString('en-US', { maximumFractionDigits: 1 })} G$
-        </div>
-      </div>
-
-      <div className="gc-swapwrap">
-        <button type="button" className="gc-swapbtn gc-hit" onClick={switchMode} aria-label={mode === 'g' ? 'Type the amount in naira instead' : 'Type the amount in G$ instead'}>
-          <Icon name="swap" size={22} />
+        <button type="button" className="gc-switch gc-amt__swap gc-hit" onClick={switchMode} aria-label={mode === 'g' ? 'Type the amount in naira instead' : 'Type the amount in G$ instead'}>
+          {mode === 'g' ? 'Type in naira instead' : 'Type in G$ instead'}
+          <Icon name="swap" size={18} />
         </button>
-      </div>
-
-
-      <div className={`gc-card${mode === 'naira' ? ' gc-card--typing' : ''}`}>
-        <div className="gc-lab mb-1">
-          You get
+        <div className="gc-amt__chips" role="group" aria-label="Quick amounts">
+          <button type="button" className="gc-amt__chip gc-hit" onClick={() => { setMode('g'); setRawInput(String(Math.floor(maxG / 2))); }}>Half</button>
+          <button type="button" className="gc-amt__chip gc-hit" onClick={handleMax}>All</button>
         </div>
-        <div className="gc-row">
-          <span className="gc-big" aria-label={mode === 'naira' ? 'Amount in naira' : 'Naira you receive'}>
-            {mode === 'naira'
-              ? `₦${targetNaira.toLocaleString('en-US')}`
-              : pricing && !payoutPaused ? <span className="gc-open__sk gc-amt-sk" role="status" aria-label="Working out the naira amount" /> : nairaEstimate !== null ? `₦${nairaEstimate.toLocaleString()}` : payoutPaused ? '—' : <span className="gc-sm">Checking today's price</span>}
-          </span>
-        </div>
-        {payoutPaused ? (
-          <div className="gc-sm mt-1" role="alert" style={{ padding: '10px 12px', borderRadius: 10, background: '#fff1bf', color: '#6b4e00' }}>
+        {payoutPaused && (
+          <div className="gc-sm" role="alert" style={{ padding: '10px 12px', borderRadius: 10, background: '#fff1bf', color: '#6b4e00' }}>
             Cash out is paused until we get today's naira price. Your G$ is safe.{' '}
             {onRetryPrice && (
               <button type="button" className="gc-hit" onClick={onRetryPrice} style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', fontWeight: 700, color: '#5b39a9', textDecoration: 'underline', cursor: 'pointer' }}>
@@ -221,26 +217,8 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
               </button>
             )}
           </div>
-        ) : (
-        <div className="gc-sm mt-1 gc-cash__floor">
-          {liveFailed && usdtEstimate === 0
-            ? 'We could not get today\'s price. Check your connection and try again.'
-            : 'Final amount on the next screen.'}
-        </div>
         )}
-      </div>
-
-      <p
-        className="gc-sm"
-        role={belowMinimum || shortOfNaira ? 'alert' : undefined}
-        style={{ margin: '10px 4px 0', textAlign: 'center', fontWeight: 800, color: belowMinimum || shortOfNaira ? '#b00020' : '#333' }}
-      >
-        {shortOfNaira
-          ? `That is more than your ${maxG.toLocaleString('en-US', { maximumFractionDigits: 1 })} G$ can give right now.`
-          : belowMinimum
-          ? `At least ${minG.toLocaleString()} G$. Enter a bit more.`
-          : `At least ${minG.toLocaleString()} G$`}
-      </p>
+      </section>
 
       {/* Number pad */}
       <div className="gc-keys mt-auto">
@@ -257,17 +235,23 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
         ))}
       </div>
 
-      {/* Sticky Review button */}
+      {/* Sticky Continue button; when it cannot go on, the reason sits right under it */}
       <div className="fixed bottom-0 left-0 right-0 px-4 pt-2 pb-6 bg-[#f5f4fd]">
         <button
           type="button"
           disabled={!canReview}
           onClick={() => onReview(amountG, nairaEstimate, usdtEstimate)}
-          className="gc-btn"
-          style={{ background: canReview ? '#7145d2' : '#b9a6e6' }}
+          className={`gc-btn${canReview ? '' : ' gc-btn--dis'}`}
         >
-          {payoutPaused ? 'Cash out is paused for now' : 'Review'}
+          {payoutPaused ? 'Cash out is paused for now' : 'Continue'}
         </button>
+        <p className="gc-cash__why" role={belowMinimum || shortOfNaira ? 'alert' : undefined} data-warn={belowMinimum || shortOfNaira ? '' : undefined}>
+          {shortOfNaira
+            ? `That is more than your ${maxG.toLocaleString('en-US', { maximumFractionDigits: 1 })} G$ can give right now.`
+            : belowMinimum
+            ? `At least ${minG.toLocaleString()} G$. Enter a bit more.`
+            : amountG > 0 && !payoutPaused ? 'Final amount on the next screen.' : `At least ${minG.toLocaleString()} G$`}
+        </p>
       </div>
     </div>
   );

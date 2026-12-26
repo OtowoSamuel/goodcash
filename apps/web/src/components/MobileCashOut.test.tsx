@@ -19,7 +19,7 @@ describe('MobileCashOut minimum', () => {
     render(<MobileCashOut balanceG={20000} ngnPerUsdt={1368} onClose={() => {}} onReview={onReview} />);
     // starts at the demo default of 1,000 outside production, which is below the minimum
     expect(screen.getByRole('alert')).toHaveTextContent(/At least/i);
-    const review = screen.getByRole('button', { name: /^Review$/ });
+    const review = screen.getByRole('button', { name: /^Continue$/ });
     expect(review).toBeDisabled();
     fireEvent.click(review);
     expect(onReview).not.toHaveBeenCalled();
@@ -33,7 +33,7 @@ describe('MobileCashOut minimum', () => {
     fireEvent.click(screen.getByRole('button', { name: /backspace|⌫/i }));
     fireEvent.click(screen.getByRole('button', { name: /backspace|⌫/i }));
     type('6000');
-    const review = screen.getByRole('button', { name: /^Review$/ });
+    const review = screen.getByRole('button', { name: /^Continue$/ });
     expect(review).not.toBeDisabled();
     fireEvent.click(review);
     expect(onReview).toHaveBeenCalled();

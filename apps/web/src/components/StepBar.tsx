@@ -6,12 +6,12 @@ export const StepBar: React.FC<{ steps: readonly string[]; at: number }> = ({ st
     {steps.map((label, i) => (
       <div key={label} style={{ flex: 1, textAlign: 'center' }}>
         <div style={{ height: 8, borderRadius: 99, border: '1px solid #e1ddfe', background: i < at ? '#d9f9e8' : i === at ? '#7145d2' : '#fff' }} />
-        <div className="gc-sm" style={{ marginTop: 3, fontSize: 11, fontWeight: i === at ? 800 : 600 }}>{label}</div>
+        <div className="gc-sm" style={{ marginTop: 3, fontSize: 13, fontWeight: i === at ? 800 : 600 }}>{label}</div>
       </div>
     ))}
   </div>
 );
 
-export const CASH_OUT_STEPS = ['Amount', 'Review', 'Confirm', 'Done'] as const;
+export const CASH_OUT_STEPS = ['Amount', 'Bank', 'Confirm', 'Done'] as const;
 
 export default StepBar;
