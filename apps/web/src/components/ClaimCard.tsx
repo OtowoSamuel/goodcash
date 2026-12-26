@@ -7,7 +7,6 @@ import {
   needsClaimGas,
   readClaim,
   reportClaim,
-  nextClaimTime,
   sendClaim,
   timeUntil,
   waitForClaimGas,
@@ -185,20 +184,16 @@ export const ClaimCard: React.FC<{
   }
   if (verified !== 'verified' || !info) return null;
 
-  // Claimed (just now, or earlier today)
+  // Claimed (just now, or earlier today): one slim line, so it stops taking a big card's room once it is done
+  // (board "GoodCash words and screens", 26 Dec 2026)
   if (claimedG !== null || info.readyG === 0) {
     return (
-      <div className="gc-free gc-free--done" data-testid="claim-card" role={claimedG !== null ? 'status' : undefined}>
-        <div className="gc-free__text">
-          <div className="gc-free__lab">Free G$ today</div>
-          <div className="gc-free__amount">{claimedG !== null ? `+${fmt(claimedG)} G$` : 'Claimed'}</div>
-          <div className="gc-free__sub">
-            {info.nextAt > 0
-              ? `${claimedG !== null ? 'Claimed. ' : ''}Next free G$ ${nextClaimTime(info.nextAt, now)} · in ${timeUntil(info.nextAt, now)}`
-              : 'In your balance now'}
-          </div>
-        </div>
-        <span className="gc-free__done" aria-hidden="true"><svg className="gc-claim__tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
+      <div className="gc-free gc-free--done gc-free--slim" data-testid="claim-card" role={claimedG !== null ? 'status' : undefined}>
+        <span className="gc-free__tickc" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
+        <span className="gc-free__line">
+          <b>{claimedG !== null ? `+${fmt(claimedG)} G$ claimed` : 'Claimed'}</b>
+          <span>{info.nextAt > 0 ? ` · next in ${timeUntil(info.nextAt, now)}` : ' · in your balance'}</span>
+        </span>
       </div>
     );
   }

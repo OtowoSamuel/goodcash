@@ -140,3 +140,29 @@ describe('Recent on the phone Home', () => {
     expect(onSeeAll).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Phone Home: Request and the bar to the first cash out (board "GoodCash words and screens")', () => {
+  it('with Request given, the row is Cash out, Add G$, Send, Request; History lives in the bottom menu', () => {
+    const onRequestClick = vi.fn();
+    hero({ balanceG: 1240, onSendClick: vi.fn(), onRequestClick });
+    const names = within(screen.getByRole('navigation', { name: 'Quick actions' })).getAllByRole('button').map((b) => b.textContent);
+    expect(names).toEqual(['Cash out', 'Add G$', 'Send', 'Request']);
+    fireEvent.click(screen.getByRole('button', { name: 'Request' }));
+    expect(onRequestClick).toHaveBeenCalled();
+  });
+  it('shows the bar between 0 and the minimum, never at 0, above the minimum or while hidden', () => {
+    const { unmount } = render(<ReadinessCard variant="phoneHero" balanceG={1240} language="en" ngnPerUsdt={1500} onCashOutClick={vi.fn()} />);
+    const bar = screen.getByRole('progressbar', { name: 'Towards your first cash out' });
+    expect(bar).toHaveAttribute('aria-valuenow', '1240');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide balance' }));
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show balance' }));
+    unmount();
+    const zero = render(<ReadinessCard variant="phoneHero" balanceG={0} language="en" ngnPerUsdt={1500} onCashOutClick={vi.fn()} />);
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    zero.unmount();
+    render(<ReadinessCard variant="phoneHero" balanceG={90000} language="en" ngnPerUsdt={1500} onCashOutClick={vi.fn()} />);
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.getByText(/^You'd get ₦/)).toBeInTheDocument();
+  });
+});

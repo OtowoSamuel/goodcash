@@ -2864,3 +2864,19 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-ms__new span span { font-size: 14px; color: #5c5670; }
 .gc .gc-ms__newface { font-size: 30px; font-weight: 800; color: #7145d2; }
 .gc .gc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Free G$, once claimed: one slim line (board "GoodCash words and screens", 26 Dec 2026) */
+.gc .gc-free.gc-free--slim, .gc .gc-dhome .gc-free.gc-free--slim { justify-content: flex-start; gap: 12px; padding: 12px 16px; min-height: 0; }
+.gc .gc-free__tickc { flex: none; width: 32px; height: 32px; border-radius: 50%; background: #d9f9e8; color: #0b6b3f; display: flex; align-items: center; justify-content: center; }
+.gc .gc-free__tickc svg { width: 18px; height: 18px; }
+.gc .gc-free__line { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; line-height: 1.35; color: var(--gc-ink, #1c1434); }
+.gc .gc-free__line b { font-weight: 800; }
+.gc .gc-free__line span { color: var(--gc-muted, #5c5670); }
+
+/* Board "GoodCash words and screens" (26 Dec 2026): Cash out is the one filled round button; a thin bar shows how far
+   to the smallest cash out */
+.gc .gc-pact--main .gc-pact__icon { background: var(--gc-pu); border-color: var(--gc-pu); color: #fff; }
+.gc .gc-pact--main:active .gc-pact__icon { background: var(--gc-pu-press, #5b39a9); }
+.gc .gc-prog { width: 100%; max-width: 320px; height: 8px; margin-top: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.6); overflow: hidden; }
+.gc .gc-prog__fill { display: block; height: 100%; border-radius: inherit; background: var(--gc-pu); transition: width .4s ease-out; }
+@media (prefers-reduced-motion: reduce) { .gc .gc-prog__fill { transition: none; } }

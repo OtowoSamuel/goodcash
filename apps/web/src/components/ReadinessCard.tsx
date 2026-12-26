@@ -48,6 +48,9 @@ interface ReadinessCardProps {
   onClaimClick?: () => void;
   /** `phoneHero`: the History round button; it shows only when given */
   onHistoryClick?: () => void;
+  /** Opens Send on its Request tab. When given, the phone's round buttons are Cash out, Add G$, Send, Request (History
+   *  is in the bottom menu), as in Nigerian money apps (board "GoodCash words and screens", 26 Dec 2026) */
+  onRequestClick?: () => void;
   /** `phoneHero`: shown between the balance and the round buttons (the "You have enough" card) */
   afterBalance?: React.ReactNode;
 }
@@ -83,6 +86,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
   onSendClick,
   onClaimClick,
   onHistoryClick,
+  onRequestClick,
   afterBalance,
 }) => {
   const t = getTranslations('en');
@@ -115,6 +119,16 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
       : rate.minimumReached
         ? `You'd get ${nairaStr}`
         : `Worth ${nairaStr}`;
+  // How far to the smallest cash out, as a bar under the words (goal-gradient: people speed up as the end comes into
+  // view). Not at 0 G$ (an empty bar only discourages), not once it is reached, not when the balance is hidden.
+  const minG = getMinimumCashOutG();
+  const showBar = !hidden && !minimumReached && balanceG > 0 && balanceG < minG;
+  const barPct = Math.max(4, Math.min(100, Math.round((balanceG / minG) * 100)));
+  const progressBar = showBar ? (
+    <div className="gc-prog" role="progressbar" aria-label="Towards your first cash out" aria-valuemin={0} aria-valuemax={minG} aria-valuenow={Math.floor(balanceG)} aria-valuetext={`${Math.floor(balanceG).toLocaleString()} of ${minG.toLocaleString()} G$`}>
+      <span className="gc-prog__fill" style={{ width: `${barPct}%` }} />
+    </div>
+  ) : null;
   const [explainOpen, setExplainOpen] = useState(false);
 
   const statusKind = needsCelo ? 'warn' : minimumReached ? 'ok' : 'wait';
@@ -171,13 +185,14 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
               <span className={`gc-status__dot gc-status__dot--${statusKind}`} aria-hidden="true" />
               <span>{statusText}</span>
             </div>
+            {progressBar}
             {isStale && <div className="gc-sm gc-phero__stale">Updating…</div>}
           </div>
         </section>
 
         {afterBalance}
         <nav className="gc-pactions" aria-label="Quick actions">
-          <button type="button" className="gc-pact gc-hit" onClick={cashOutAction} disabled={needsCelo && !freeFee && !onAddCelo}>
+          <button type="button" className="gc-pact gc-pact--main gc-hit" onClick={cashOutAction} disabled={needsCelo && !freeFee && !onAddCelo}>
             <span className="gc-pact__icon"><Icon name="cashOut" size={24} /></span>
             <span>{needsCelo && !freeFee ? 'Add CELO' : t.cashOut}</span>
           </button>
@@ -193,7 +208,13 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
               <span>Send</span>
             </button>
           )}
-          {onHistoryClick && (
+          {onRequestClick && (
+            <button type="button" className="gc-pact gc-hit" onClick={onRequestClick}>
+              <span className="gc-pact__icon"><Icon name="request" size={24} /></span>
+              <span>Request</span>
+            </button>
+          )}
+          {onHistoryClick && !onRequestClick && (
             <button type="button" className="gc-pact gc-hit" onClick={onHistoryClick}>
               <span className="gc-pact__icon"><Icon name="history" size={24} /></span>
               <span>History</span>
@@ -288,6 +309,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
           <span className={`gc-status__dot gc-status__dot--${statusKind}`} aria-hidden="true" />
           <span>{statusText}</span>
         </div>
+        {progressBar}
         {needsCelo && !freeFee && <div className="gc-help gc-dbal__help">Smallest top-up is ₦1,000. The rest stays in your wallet.</div>}
         <div className="gc-dbal__actions">
           {freeFee ? (

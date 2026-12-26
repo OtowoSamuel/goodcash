@@ -39,18 +39,18 @@ describe('ClaimCard', () => {
     expect(await screen.findByText('+120.87 G$')).toBeInTheDocument();
     (d.readClaim as ReturnType<typeof vi.fn>).mockResolvedValue({ readyG: 0, nextAt: Date.now() + 5 * 3600_000 });
     fireEvent.click(screen.getByRole('button', { name: 'Claim' }));
-    expect(await screen.findByText(/Claimed\. Next free G\$|In your balance now/)).toBeInTheDocument();
+    await waitFor(async () => expect((await screen.findByTestId('claim-card')).textContent).toMatch(/claimed · next in|in your balance/i));
     expect(onClaimed).toHaveBeenCalledWith(120.87);
     expect(d.askClaimGas).not.toHaveBeenCalled();
     expect(d.reportClaim).toHaveBeenCalledWith(W, '0xabc'); // so it counts as a GoodCash claim
-    await waitFor(() => expect(screen.getByText(/Next free G\$/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('claim-card').textContent).toMatch(/next in/));
   });
 
   it('gets the network fee first when the wallet has none', async () => {
     const d = deps({ needsClaimGas: vi.fn(async () => true) });
     render(<ClaimCard wallet={W} verified="verified" onVerify={() => undefined} deps={d} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Claim' }));
-    expect(await screen.findByText(/Claimed\. Next free G\$|In your balance now/)).toBeInTheDocument();
+    await waitFor(async () => expect((await screen.findByTestId('claim-card')).textContent).toMatch(/claimed · next in|in your balance/i));
     expect(d.askClaimGas).toHaveBeenCalledWith(W);
     expect(d.sendClaim).toHaveBeenCalled();
   });
@@ -70,7 +70,7 @@ describe('ClaimCard', () => {
     const d = deps({ readClaim: vi.fn(async () => ({ readyG: 0, nextAt: Date.now() + 3 * 3600_000 + 5 * 60_000 })) });
     render(<ClaimCard wallet={W} verified="verified" onVerify={() => undefined} deps={d} />);
     expect(await screen.findByText('Claimed', undefined, { timeout: 4000 })).toBeInTheDocument();
-    expect(screen.getByText(/Next free G\$ (at|tomorrow at) .* · in 3h \d+m/)).toBeInTheDocument();
+    expect(screen.getByTestId('claim-card').textContent).toMatch(/^Claimed · next in 3h \d+m$/);
   });
 
   it('a cancel in the wallet leaves the claim ready to try again', async () => {
@@ -105,7 +105,7 @@ describe('ClaimCard tells Home whether it is on screen', () => {
     expect(await screen.findByText('Confirm the claim in your wallet')).toBeInTheDocument();
     ready = 0; // the claim lands
     expect(await screen.findByText('+120.87 G$')).toBeInTheDocument();
-    expect(await screen.findByText(/Claimed\. Next free G\$/)).toBeInTheDocument();
+    await waitFor(async () => expect((await screen.findByTestId('claim-card')).textContent).toMatch(/claimed · next in/i));
     expect(onClaimed).toHaveBeenCalledWith(120.87);
   });
 
@@ -117,7 +117,7 @@ describe('ClaimCard tells Home whether it is on screen', () => {
     });
     render(<ClaimCard wallet={W} verified="verified" onVerify={() => undefined} deps={d} watchEveryMs={5000} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Claim' }));
-    expect(await screen.findByText(/Claimed\. Next free G\$/)).toBeInTheDocument();
+    await waitFor(async () => expect((await screen.findByTestId('claim-card')).textContent).toMatch(/claimed · next in/i));
     expect(screen.queryByText(/did not go through/)).toBeNull();
   });
 });

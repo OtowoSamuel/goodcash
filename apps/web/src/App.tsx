@@ -841,6 +841,7 @@ export function App({
   const [walletSheetOpen, setWalletSheetOpen] = useState(false);
   // Send G$ to another wallet: only email wallets, which have no wallet app of their own to send from
   const [sendOpen, setSendOpen] = useState(false);
+  const [sendTab, setSendTab] = useState<'send' | 'ask'>('send');
   // Came from a goodcash.xyz/@name link's "Pay with G$": open Send filled in once a wallet is connected
   const [payLink, setPayLink] = useState<{ to: string; amount: string } | null>(PAY_LINK);
   // Profiles (board "Your avatar and @name", 21 Dec 2026): given automatically, shown in the wallet button
@@ -1962,6 +1963,7 @@ export function App({
           me={profile}
           initialTo={payLink?.to}
           initialAmount={payLink?.amount}
+          initialTab={payLink ? 'send' : sendTab}
           balanceG={balanceG}
           ngnPerUsd={liveNgnRate}
           celoUsd={networkFee?.celoUsd ?? null}
@@ -2591,7 +2593,8 @@ export function App({
                 dailyClaimG={123.48}
                 onCashOutClick={() => setMobileView('cashout')}
                 onAddClick={ADDG_ENABLED ? () => handleAddClick() : undefined}
-                onSendClick={walletAddress && !isDemoMode ? () => setSendOpen(true) : undefined}
+                onSendClick={walletAddress && !isDemoMode ? () => { setSendTab('send'); setSendOpen(true); } : undefined}
+                onRequestClick={walletAddress && !isDemoMode ? () => { setSendTab('ask'); setSendOpen(true); } : undefined}
                 onClaimClick={claimCard && claimShown ? goToClaim : undefined}
                 onHistoryClick={() => setMobileView('history')}
                 language={language}
