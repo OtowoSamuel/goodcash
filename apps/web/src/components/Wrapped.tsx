@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { avatarUrl } from '../lib/profile';
+import { DUNE_A, DUNE_B, canvasFonts, canvasToPng, drawSandFooter, sharePicture } from '../lib/sharePicture';
 import {
   STYLE_TEXT,
   bestMonth,
@@ -24,8 +25,6 @@ import {
  * side to go back. Cards move on by themselves unless the phone asks for reduced motion.
  */
 
-const DUNE_A = 'M0 80 C80 30 150 20 195 50 S310 130 390 80 C470 30 540 20 585 50 S700 130 780 80 L780 200 L0 200 Z';
-const DUNE_B = 'M0 60 C65 40 130 30 195 45 S325 80 390 60 C455 40 520 30 585 45 S715 80 780 60 L780 200 L0 200 Z';
 const CARD_MS = 7000;
 
 const Dune: React.FC<{ d: string; fill: string; className: string }> = ({ d, fill, className }) => (
@@ -359,15 +358,6 @@ function loadImg(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
-function dunePath(ctx: CanvasRenderingContext2D, d: string, x: number, y: number, w: number, h: number, fill: string) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(w / 780, h / 200);
-  ctx.fillStyle = fill;
-  ctx.fill(new Path2D(d));
-  ctx.restore();
-}
-
 export async function drawShareImage(y: WrappedYear, o: ShareOpts): Promise<Blob> {
   const W = 1080;
   const H = 1920;
@@ -376,11 +366,7 @@ export async function drawShareImage(y: WrappedYear, o: ShareOpts): Promise<Blob
   c.height = H;
   const ctx = c.getContext('2d');
   if (!ctx) throw new Error('no canvas');
-  try {
-    await Promise.all([document.fonts.load('800 100px Manrope'), document.fonts.load('700 40px Manrope')]);
-  } catch {
-    // falls back to the system font
-  }
+  await canvasFonts();
   const font = (w: number, s: number) => `${w} ${s}px Manrope, system-ui, sans-serif`;
   ctx.fillStyle = '#bcaef9';
   ctx.fillRect(0, 0, W, H);
@@ -424,37 +410,11 @@ export async function drawShareImage(y: WrappedYear, o: ShareOpts): Promise<Blob
   }
   ctx.fillText(word, 84, top + (o.showNaira && y.nairaComplete ? 168 : 84) + size * 0.95);
 
-  dunePath(ctx, DUNE_A, 0, H - 760, W, 300, '#9d82f0');
-  ctx.fillStyle = '#9d82f0';
-  ctx.fillRect(0, H - 470, W, 470);
-  dunePath(ctx, DUNE_B, 0, H - 560, W, 260, '#8463e8');
-  ctx.fillStyle = '#8463e8';
-  ctx.fillRect(0, H - 310, W, 310);
+  drawSandFooter(ctx, W, H);
 
-  ctx.fillStyle = '#ffffff';
-  ctx.font = font(800, 54);
-  ctx.textAlign = 'center';
-  ctx.fillText('goodcash.xyz', W / 2, H - 150);
-  ctx.font = font(600, 40);
-  ctx.fillText('Cash out G$ to your bank', W / 2, H - 90);
-
-  return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('no picture'))), 'image/png'));
+  return canvasToPng(c);
 }
 
 export async function shareYear(y: WrappedYear, o: ShareOpts, mode: 'share' | 'save'): Promise<void> {
-  const blob = await drawShareImage(y, o);
-  const file = new File([blob], 'my-2026-with-goodcash.png', { type: 'image/png' });
-  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-  if (mode === 'share' && nav.canShare?.({ files: [file] })) {
-    await nav.share({ files: [file], text: 'My 2026 with GoodCash. goodcash.xyz' });
-    return;
-  }
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = file.name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  await sharePicture(await drawShareImage(y, o), 'my-2026-with-goodcash.png', 'My 2026 with GoodCash. goodcash.xyz', mode);
 }

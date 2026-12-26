@@ -1,5 +1,6 @@
 import React from 'react';
 import { formatNaira } from '../lib/rate';
+import { ShareCashOut } from './ShareCashOut';
 
 interface MobileSuccessViewProps {
   nairaEstimate: number | null;
@@ -20,9 +21,10 @@ export const MobileSuccessView: React.FC<MobileSuccessViewProps> = ({
   const nairaStr = nairaEstimate != null ? formatNaira(nairaEstimate) : '₦ -';
   // When GoodCash saw the payment confirmed (this screen opens at that moment); fixed so it never changes while open
   const [confirmedAt] = React.useState(nowText);
+  const [paidAt] = React.useState(() => Date.now());
 
   return (
-    <div className="gc fixed inset-0 z-50 flex flex-col overflow-hidden md:hidden">
+    <div className="gc fixed inset-0 z-50 flex flex-col overflow-y-auto md:hidden">
       <div className="gc-col gc-done" style={{ padding: '28px 18px 0', gap: '12px', flex: 1 }}>
         <div className="gc-card gc-done__card">
           <span className="gc-done__tick" aria-hidden="true">
@@ -35,14 +37,16 @@ export const MobileSuccessView: React.FC<MobileSuccessViewProps> = ({
           <div className="gc-done__when">Confirmed {confirmedAt}</div>
           <span className="gc-tag gc-tag--paid">Paid</span>
         </div>
+        {/* Share it (board Six ideas): proof from a real person that it works */}
+        <ShareCashOut naira={nairaEstimate} timestamp={paidAt} />
         <div className="gc-sp" />
-        <button onClick={onClose} className="gc-btn gc-hit">
+        <button onClick={onClose} className="gc-btn gc-btn--white gc-hit">
           Done
         </button>
         <button
           onClick={onViewTransaction}
-          className="gc-btn gc-btn--white gc-hit"
-          style={{ marginBottom: 'calc(env(safe-area-inset-bottom, 0px) + 14px)' }}
+          className="gc-done__link gc-hit"
+          style={{ marginBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)' }}
         >
           View receipt
         </button>

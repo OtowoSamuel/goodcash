@@ -6,6 +6,7 @@ import { fetchOnrampStatus } from '../lib/addGs';
 import { formatNaira, ORDERS_API_BASE } from '../lib/rate';
 import { SupportModal } from './SupportModal';
 import { Modal } from './Modal';
+import { ShareCashOut } from './ShareCashOut';
 
 export interface HistoryDetailItem {
   id: string;
@@ -303,6 +304,9 @@ const TransferDetail: React.FC<HistoryDetailModalProps> = ({ item, naira, savedS
             </div>
           )}
         </div>
+
+        {/* Share it (board Six ideas), last: the details come first */}
+        {paid && !isOnramp && item.kind !== 'send' && <ShareCashOut naira={naira} timestamp={item.timestamp} />}
 
         {resendNote && <div className="gc-note" role="status">{resendNote}</div>}
 
