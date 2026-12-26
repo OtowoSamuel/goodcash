@@ -57,20 +57,20 @@ describe('Save for something', () => {
     expect(cash).toHaveBeenCalled();
   });
 
-  it('the editor checks the name and amount, says the price moves, and can remove the goal', () => {
+  it('the editor checks the name and amount, says the naira value can change, and can remove the goal', () => {
     const save = vi.fn();
     const { unmount } = render(<GoalModal goal={null} ngnPerUsdt={1500} onSave={save} onClose={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Start saving' }));
-    expect(screen.getByText('Give your goal a name.')).toBeTruthy();
+    expect(screen.getByText('Add a name.')).toBeTruthy();
     expect(save).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText('What are you saving for?'), { target: { value: 'School fees' } });
-    fireEvent.change(screen.getByLabelText('How much'), { target: { value: '15,000' } });
-    expect(screen.getByText(/The G\$ price moves, so the naira can change/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('For what?'), { target: { value: 'School fees' } });
+    fireEvent.change(screen.getByLabelText('How much G$'), { target: { value: '15,000' } });
+    expect(screen.getByText(/Its naira value can change/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Start saving' }));
     expect(save).toHaveBeenCalledWith({ name: 'School fees', g: 15000 });
     unmount();
     render(<GoalModal goal={{ name: 'Rent', g: 30000 }} ngnPerUsdt={1500} onSave={save} onClose={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Remove goal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
     expect(save).toHaveBeenLastCalledWith(null);
   });
 });

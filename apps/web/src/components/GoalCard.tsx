@@ -84,28 +84,28 @@ export const GoalModal: React.FC<{ goal: Goal | null; ngnPerUsdt: number | null 
       z={70}
       footer={
         <div className="gc-goalm__foot">
-          <button type="button" className="gc-btn gc-hit w-full" onClick={save}>{goal ? 'Save goal' : 'Start saving'}</button>
-          {goal && <button type="button" className="gc-btn gc-btn--white gc-hit w-full" onClick={() => onSave(null)}>Remove goal</button>}
+          <button type="button" className="gc-btn gc-hit w-full" onClick={save}>{goal ? 'Save' : 'Start saving'}</button>
+          {goal && <button type="button" className="gc-btn gc-btn--white gc-hit w-full" onClick={() => onSave(null)}>Remove</button>}
         </div>
       }
     >
       <form className="gc-goalm" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <div>
-          <label className="gc-lab block mb-1.5" htmlFor="goal-name">What are you saving for?</label>
+          <label className="gc-lab block mb-1.5" htmlFor="goal-name">For what?</label>
           <div className="gc-send__field">
-            <input id="goal-name" type="text" autoComplete="off" maxLength={GOAL_NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} placeholder="Rent" aria-invalid={tried && nameBad} />
+            <input id="goal-name" type="text" autoComplete="off" maxLength={GOAL_NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} placeholder="Rent, school fees…" aria-invalid={tried && nameBad} />
           </div>
-          {tried && nameBad && <div className="gc-send__err" role="alert">Give your goal a name.</div>}
+          {tried && nameBad && <div className="gc-send__err" role="alert">Add a name.</div>}
         </div>
         <div>
-          <label className="gc-lab block mb-1.5" htmlFor="goal-amount">How much</label>
+          <label className="gc-lab block mb-1.5" htmlFor="goal-amount">How much G$</label>
           <div className="gc-send__field">
-            <input id="goal-amount" type="text" inputMode="numeric" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d,]/g, ''))} placeholder="30,000" className="gc-send__amt" aria-invalid={tried && amountBad} />
+            <input id="goal-amount" type="text" inputMode="numeric" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d,]/g, ''))} placeholder="0" className="gc-send__amt" aria-invalid={tried && amountBad} />
             <span className="gc-send__unit">G$</span>
           </div>
           {tried && amountBad
             ? <div className="gc-send__err" role="alert">Use a whole amount from {g(GOAL_MIN)} to {g(GOAL_MAX)}.</div>
-            : <div className="gc-sm gc-send__hint">{worth != null ? `Worth ${formatNaira(worth)} today, after fees. ` : ''}The G$ price moves, so the naira can change. Your G$ stays in your wallet.</div>}
+            : <div className="gc-sm gc-send__hint">{worth != null ? `Worth ${formatNaira(worth)} today. ` : ''}Your G$ stays with you. Its naira value can change.</div>}
         </div>
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
       </form>
