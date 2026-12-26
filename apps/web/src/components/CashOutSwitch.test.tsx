@@ -54,3 +54,23 @@ describe('Cash out: type G$ or naira', () => {
     expect(screen.getByLabelText('Amount in G$')).toHaveValue('100,000');
   });
 });
+
+describe('Cash out: the first key after a switch starts a new amount', () => {
+  it('₦ carried over from G$, then typing 5000, gives ₦5,000 (not the old amount with 5000 on the end)', () => {
+    render(<MobileCashOut balanceG={200000} ngnPerUsdt={NGN} onClose={() => {}} onReview={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Type the amount in naira instead' }));
+    for (const d of '5000') fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${d}$`) }));
+    expect(screen.getByLabelText('Amount in naira')).toHaveTextContent('₦5,000');
+  });
+  it('after Half, typing starts a new G$ amount; Backspace still edits the filled-in one', () => {
+    render(<MobileCashOut balanceG={20000} ngnPerUsdt={NGN} onClose={() => {}} onReview={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Half' }));
+    expect(screen.getByLabelText('Amount in G$')).toHaveTextContent('10,000');
+    fireEvent.click(screen.getByRole('button', { name: 'Backspace' }));
+    expect(screen.getByLabelText('Amount in G$')).toHaveTextContent('1,000');
+    fireEvent.click(screen.getByRole('button', { name: 'Half' }));
+    fireEvent.click(screen.getByRole('button', { name: /^6$/ }));
+    expect(screen.getByLabelText('Amount in G$')).toHaveTextContent(/^6$/);
+  });
+});

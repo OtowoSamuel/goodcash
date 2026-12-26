@@ -2594,7 +2594,7 @@ export function App({
                 onCashOutClick={() => setMobileView('cashout')}
                 onAddClick={ADDG_ENABLED ? () => handleAddClick() : undefined}
                 onSendClick={walletAddress && !isDemoMode ? () => { setSendTab('send'); setSendOpen(true); } : undefined}
-                onRequestClick={walletAddress && !isDemoMode ? () => { setSendTab('ask'); setSendOpen(true); } : undefined}
+                onRequestClick={walletAddress && !isDemoMode && profile ? () => { setSendTab('ask'); setSendOpen(true); } : undefined}
                 onClaimClick={claimCard && claimShown ? goToClaim : undefined}
                 onHistoryClick={() => setMobileView('history')}
                 language={language}

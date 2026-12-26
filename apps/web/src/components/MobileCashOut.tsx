@@ -36,6 +36,9 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
   // The money always moves as G$: in naira mode the G$ is worked out from today's price.
   const [mode, setMode] = useState<'g' | 'naira'>('g');
   const [rawNaira, setRawNaira] = useState('');
+  // After a switch or Half/All the amount shown was filled in for them: the first key starts a new amount, like a
+  // calculator, instead of adding digits to it (₦136 then 5000 used to become ₦1,365,000)
+  const fresh = React.useRef(false);
   /** A little more G$ when the live price gave less naira than typed (at most twice per amount) */
   const [nudgeG, setNudgeG] = useState<number | null>(null);
   const nudges = React.useRef(0);
@@ -103,13 +106,23 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
     if (mode === 'g') {
       setRawNaira(nairaEstimate !== null && amountG > 0 ? String(nairaEstimate) : '');
       setMode('naira');
+      fresh.current = true;
     } else {
       setRawInput(amountG > 0 ? String(Math.ceil(amountG)) : '');
       setMode('g');
+      fresh.current = true;
     }
   };
 
   const handleKey = (key: string) => {
+    if (fresh.current) {
+      fresh.current = false;
+      if (key !== '⌫' && key !== '.') {
+        if (mode === 'naira') setRawNaira(key === '0' ? '' : key);
+        else setRawInput(key);
+        return;
+      }
+    }
     if (mode === 'naira') {
       // Whole naira only
       if (key === '.') return;
@@ -140,6 +153,7 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
   const handleMax = () => {
     setMode('g');
     setRawInput(String(maxG));
+    fresh.current = true;
   };
 
   const minG = getMinimumCashOutG();
@@ -205,7 +219,7 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
           <Icon name="swap" size={18} />
         </button>
         <div className="gc-amt__chips" role="group" aria-label="Quick amounts">
-          <button type="button" className="gc-amt__chip gc-hit" onClick={() => { setMode('g'); setRawInput(String(Math.floor(maxG / 2))); }}>Half</button>
+          <button type="button" className="gc-amt__chip gc-hit" onClick={() => { setMode('g'); setRawInput(String(Math.floor(maxG / 2))); fresh.current = true; }}>Half</button>
           <button type="button" className="gc-amt__chip gc-hit" onClick={handleMax}>All</button>
         </div>
         {payoutPaused && (
