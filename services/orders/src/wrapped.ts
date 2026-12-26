@@ -122,3 +122,43 @@ export async function buildWrapped(year: number, swapsIn: WrappedSwap[], sendsIn
     style: pickStyle({ months, people: seen.size, biggestNaira: biggest?.naira ?? 0, earlyShare: cashOuts ? early / cashOuts : 0, cashOuts }),
   };
 }
+
+/**
+ * Milestones (board Six ideas, 26 Dec 2026): counts only, all time, never money. Monthly, not daily: daily streaks
+ * belong to GoodBuild.
+ */
+export type MilestoneId = 'first' | 'five' | 'ten' | 'twentyFive' | 'firstSend' | 'threeMonths' | 'firstTopUp';
+export interface Milestones {
+  cashOuts: number;
+  /** Longest run of calendar months in a row with a cash out (Lagos time) */
+  bestRun: number;
+  sends: number;
+  topUps: number;
+  reached: MilestoneId[];
+}
+
+export function bestMonthRun(ats: number[]): number {
+  const months = [...new Set(ats.map((at) => { const p = lagosParts(at); return p.year * 12 + p.month; }))].sort((a, b) => a - b);
+  let best = 0;
+  let run = 0;
+  for (let i = 0; i < months.length; i++) {
+    run = i > 0 && months[i] === months[i - 1] + 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+  }
+  return best;
+}
+
+export function buildMilestones(swaps: WrappedSwap[], sends: number, topUps: number): Milestones {
+  const real = swaps.filter((s) => s.usdt >= MIN_CASHOUT_USDT);
+  const cashOuts = real.length;
+  const bestRun = bestMonthRun(real.map((s) => s.at));
+  const reached: MilestoneId[] = [];
+  if (cashOuts >= 1) reached.push('first');
+  if (cashOuts >= 5) reached.push('five');
+  if (cashOuts >= 10) reached.push('ten');
+  if (cashOuts >= 25) reached.push('twentyFive');
+  if (sends >= 1) reached.push('firstSend');
+  if (bestRun >= 3) reached.push('threeMonths');
+  if (topUps >= 1) reached.push('firstTopUp');
+  return { cashOuts, bestRun, sends, topUps, reached };
+}

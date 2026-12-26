@@ -34,7 +34,7 @@ import { checkWaitingFriends, inviterFrom, isWallet, joinReferral, liveChain, pa
 import { recordClaim, type ClaimRecordEnv } from './claimRecord';
 import { parseRegisterBody, registerWithFlowState } from './vote';
 import { giveVoteFee, tankStatusInfo, tankStatus, personOf, type TankEnv, type TankDeps } from './voteTank';
-import { buildWrapped, type WrappedSwap } from './wrapped';
+import { buildMilestones, buildWrapped, type WrappedSwap } from './wrapped';
 import { canHaveProfile, ensureProfile, findByName, findByWallet, liveProfileDeps, profileStatus, updateProfile } from './profile';
 
 // The lock service (a Durable Object class) must be exported from the worker's entry file
@@ -1167,6 +1167,28 @@ async function handleWalletHistory(request: Request, env: Env): Promise<Response
     });
   }
   return json({ swaps: out, onramps: await listWalletOnramps(wallet, env), sends: await listSends(wallet, sentDeps(env)).catch(() => []), complete: (rows as { complete?: boolean }).complete !== false });
+}
+
+/** GET /milestones?wallet=0x... - counts for the Milestones badges (wrapped.ts). Never money. */
+async function handleMilestones(request: Request, env: Env): Promise<Response> {
+  const limited = await checkRateLimit(request, env, 'milestones', 'read');
+  if (limited) return limited;
+  const wallet = new URL(request.url).searchParams.get('wallet') ?? '';
+  if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) return err('Invalid wallet address', 400);
+  if (!canHaveProfile(wallet)) return err('Unknown wallet', 400);
+  let rows: SwapRow[];
+  try {
+    rows = await getWalletSwapRows(wallet, env);
+  } catch {
+    return err('Could not load your milestones right now.', 503);
+  }
+  const swaps: WrappedSwap[] = rows
+    .map((r) => ({ txHash: r.transactionHash, at: parseInt(r.timeStamp, 16), data: r.data.startsWith('0x') ? r.data.slice(2) : r.data }))
+    .filter((r) => r.data.length >= 128)
+    .map((r) => ({ txHash: r.txHash, at: r.at, usdt: Number(BigInt(`0x${r.data.slice(64, 128)}`)) / 1e6 }));
+  const sends = await listSends(wallet, sentDeps(env)).catch(() => []);
+  const topUps = (await listWalletOnramps(wallet, env).catch(() => [])).filter((o) => o.arrived).length;
+  return json({ ...buildMilestones(swaps, sends.length, topUps), complete: (rows as { complete?: boolean }).complete !== false });
 }
 
 /** GET /wrapped?wallet=0x... - "Your 2026 with GoodCash": this wallet's year in counts (wrapped.ts). */
@@ -3570,6 +3592,11 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   // GET /history?wallet=0x... - this wallet's cash outs on any device
   if (m === 'GET' && pathname === '/history') {
     return handleWalletHistory(request, env);
+  }
+
+  // GET /milestones?wallet=0x... - counts for the Milestones badges
+  if (m === 'GET' && pathname === '/milestones') {
+    return handleMilestones(request, env);
   }
 
   // GET /wrapped?wallet=0x... - this wallet's 2026 in counts

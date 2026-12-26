@@ -64,6 +64,7 @@ import { PendingPayoutCard } from './components/PendingPayoutCard';
 import { GetFasterCard, GetFasterModal, useCampaigns } from './components/GetFaster';
 import { WrappedHomeCard, WrappedStory } from './components/Wrapped';
 import { GoalCard, GoalModal } from './components/GoalCard';
+import { MilestonesRow } from './components/Milestones';
 import { readGoal, saveGoal, type Goal } from './lib/goal';
 import { hideWrapped, wrappedHidden, wrappedOpen } from './lib/wrapped';
 import { reportIssue } from './lib/diag';
@@ -2256,6 +2257,7 @@ export function App({
 
           {currentTab === 'history' && (
             <>
+              {walletAddress && !isDemoMode && <MilestonesRow wallet={walletAddress} />}
               <div className="gc-card gc-cost">
                 <div className="gc-lab" style={{ marginBottom: '2px' }}>{t.yourTotals}</div>
                 <div className="gc-row">

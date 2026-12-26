@@ -56,3 +56,18 @@ describe('wrapped', () => {
     expect(pickStyle({ months: m(2), people: 0, biggestNaira: 900, earlyShare: 0.7, cashOuts: 2 })).toBe('freshStart');
   });
 });
+
+import { bestMonthRun, buildMilestones } from './wrapped';
+describe('milestones', () => {
+  it('finds the longest run of months, across a new year', () => {
+    const at = (iso: string) => Math.floor(Date.parse(iso) / 1000);
+    expect(bestMonthRun([at('2026-11-02T10:00:00Z'), at('2026-12-05T10:00:00Z'), at('2027-01-03T10:00:00Z'), at('2026-08-01T10:00:00Z')])).toBe(3);
+    expect(bestMonthRun([])).toBe(0);
+  });
+  it('lists what is reached, counting only real cash outs', () => {
+    const swaps = Array.from({ length: 6 }, (_, i) => ({ txHash: String(i), at: 1790000000 + i * 86400, usdt: i === 0 ? 0.1 : 2 }));
+    const m = buildMilestones(swaps, 1, 0);
+    expect(m.cashOuts).toBe(5);
+    expect(m.reached).toEqual(['first', 'five', 'firstSend']);
+  });
+});

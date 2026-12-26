@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { MilestonesRow } from './Milestones';
 import { getHistoryNaira, getHistoryTitle, getSavedHistoryStatus, hiddenHistoryTitle, historyPill, isListedInHistory, type SwapHistoryItem } from './HistoryCard';
 import { formatNaira } from '../lib/rate';
 import { HIDDEN_AMOUNT, useHiddenBalance } from '../lib/hiddenBalance';
@@ -60,6 +61,8 @@ export const MobileHistoryView: React.FC<MobileHistoryViewProps> = ({ history, o
           </span>
           <div style={{ width: 34 }} />
         </header>
+
+        {walletAddress && <MilestonesRow wallet={walletAddress} />}
 
         <div className="flex gap-2">
           {pill('all', 'All')}
