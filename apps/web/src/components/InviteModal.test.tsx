@@ -65,6 +65,15 @@ describe('InviteModal', () => {
     unmount();
     m.fetchReferralSummary.mockResolvedValue({ ...base, open: false });
     render(<InviteModal wallet={W} onClose={() => undefined} />);
-    expect(await screen.findByText(/The invite rewards have ended/)).toBeInTheDocument();
+    expect(await screen.findByText(/Friend rewards have ended/)).toBeInTheDocument();
+  });
+});
+
+describe('InviteModal never promises a reward it cannot pay', () => {
+  it('while the reward status loads, it only offers the link', () => {
+    globalThis.fetch = (() => new Promise(() => {})) as typeof fetch;
+    render(<InviteModal wallet={W} onClose={() => undefined} />);
+    expect(screen.getByText('Send friends your link to GoodCash.')).toBeInTheDocument();
+    expect(screen.queryByText(/get G\$/i)).not.toBeInTheDocument();
   });
 });

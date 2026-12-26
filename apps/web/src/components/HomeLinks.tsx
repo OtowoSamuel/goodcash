@@ -51,13 +51,13 @@ export const HomeLinks: React.FC<{
     <>
       {/* Desktop: Invite friends as its own card, beside the balance */}
       {part === 'deskInvite' && wallet && (
-        <button type="button" className="gc-dinvite gc-hit" onClick={() => setInviting(true)} aria-label="Invite friends. Share your link with people you know">
+        <button type="button" className="gc-dinvite gc-hit" onClick={() => setInviting(true)} aria-label="Share GoodCash. Send your link to friends">
           <Icon name="users" size={40} />
           <span className="gc-dinvite__text">
-            <span className="gc-dinvite__title">Invite friends</span>
-            <span className="gc-dinvite__sub">Share your link with people you know</span>
+            <span className="gc-dinvite__title">Share GoodCash</span>
+            <span className="gc-dinvite__sub">Send your link to friends</span>
           </span>
-          <span className="gc-dinvite__btn" aria-hidden="true">Invite</span>
+          <span className="gc-dinvite__btn" aria-hidden="true">Share</span>
         </button>
       )}
       {/* Desktop: what GoodCash is, as tiles that each open an explanation */}
@@ -101,10 +101,7 @@ export const HomeLinks: React.FC<{
             ))}
             {wallet && (
               <button type="button" className="gc-menu__item" onClick={() => { setMore(false); setInviting(true); }}>
-                <span>
-                  Invite friends
-                  <span className="gc-menu__sub">Earn G$ for every 2 friends who join</span>
-                </span>
+                <span>Share GoodCash</span>
                 <span aria-hidden="true">›</span>
               </button>
             )}
