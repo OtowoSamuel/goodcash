@@ -2823,7 +2823,7 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc label.gc-shareco__toggle:has(> input[type='checkbox']) > input[type='checkbox'], .gc label.gc-wr__toggle:has(> input[type='checkbox']) > input[type='checkbox'] { margin: 0 !important; width: 22px !important; height: 22px !important; }
 
 /* Save for something (board Six ideas, 26 Dec 2026): the sand rises with the balance */
-.gc .gc-goal { position: relative; overflow: hidden; min-height: 172px; border-radius: 20px; background: #bcaef9; color: #1c1434; padding: 14px 16px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+.gc .gc-goal { position: relative; overflow: hidden; min-height: 190px; border-radius: 20px; background: #bcaef9; color: #1c1434; padding: 14px 16px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
 .gc .gc-dhome .gc-goal { border-radius: 22px; }
 .gc .gc-goal__sand { position: absolute; left: 0; right: 0; bottom: 0; background: #8463e8; transition: height 0.6s ease; }
 .gc .gc-goal__sand svg { position: absolute; left: 0; bottom: 100%; width: 100%; height: 18px; margin-bottom: -1px; }
@@ -2834,6 +2834,7 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-goal__name { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
 .gc .gc-goal__have { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
 .gc .gc-goal__of { font-size: 14px; font-weight: 700; color: #2d2546; }
+.gc .gc-goal__worth { margin-top: 2px; font-size: 13px; font-weight: 600; color: #2d2546; }
 .gc .gc-goal__edit { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: #fff; color: #5b39a9; font: 700 14px Manrope, sans-serif; cursor: pointer; }
 .gc .gc-goal__pct { font-size: 15px; font-weight: 800; color: #fff; background: rgba(28, 20, 52, 0.6); padding: 6px 12px; border-radius: 999px; }
 .gc .gc-goal__cash { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: #fff; color: #1c1434; font: 800 15px Manrope, sans-serif; cursor: pointer; }

@@ -1708,12 +1708,12 @@ export function App({
   ]);
   // The strip stays out of the way while a pop-up is open
   const strip = addOpen || resendOpen ? null : <StatusStrip notice={statusNotice} />;
-  const goalRate = getCashoutRate(balanceG, 123.48, liveNgnRate);
   const goalCard =
     walletAddress && !isDemoMode ? (
       <GoalCard
         goal={goal}
-        haveNaira={goalRate.rateUnavailable ? null : Math.max(0, goalRate.netNaira)}
+        balanceG={balanceG}
+        ngnPerUsdt={liveNgnRate}
         onEdit={() => setGoalOpen(true)}
         onCashOut={() => { setCurrentTab('cashout'); setMobileView('cashout'); }}
       />
@@ -1857,6 +1857,7 @@ export function App({
       {goalOpen && walletAddress && (
         <GoalModal
           goal={goal}
+          ngnPerUsdt={liveNgnRate}
           onClose={() => setGoalOpen(false)}
           onSave={(g) => { saveGoal(walletAddress, g); setGoal(g); setGoalOpen(false); }}
         />
