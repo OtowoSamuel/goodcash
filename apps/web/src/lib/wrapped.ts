@@ -27,9 +27,12 @@ export const WRAPPED_FROM = Date.parse('2026-12-26T23:00:00Z');
 export const WRAPPED_UNTIL = Date.parse('2027-01-07T23:00:00Z');
 
 /** On Home now? `?wrapped=show` shows it at any time (for checking; it only ever shows the person's own year). */
-export function wrappedOpen(now = Date.now(), search = typeof location !== 'undefined' ? location.search : ''): boolean {
+/** Off until the server keeps a running count of cash outs (26 Dec 2026: reading a whole wallet is too slow). Test with ?wrapped=show */
+export const WRAPPED_LIVE = false;
+
+export function wrappedOpen(now = Date.now(), search = typeof location !== 'undefined' ? location.search : '', live = WRAPPED_LIVE): boolean {
   if (/[?&]wrapped=show\b/.test(search)) return true;
-  return now >= WRAPPED_FROM && now < WRAPPED_UNTIL;
+  return live && now >= WRAPPED_FROM && now < WRAPPED_UNTIL;
 }
 
 const hiddenKey = (wallet: string) => `goodcash_wrapped_hidden_${wallet.toLowerCase()}`;

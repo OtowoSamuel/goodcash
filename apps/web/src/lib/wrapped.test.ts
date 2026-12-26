@@ -8,10 +8,11 @@ const year = (over: Partial<WrappedYear> = {}): WrappedYear => ({
 
 describe('wrapped lib', () => {
   it('is on Home from 27 Dec 2026 to 7 Jan 2027, Lagos time', () => {
-    expect(wrappedOpen(WRAPPED_FROM - 1, '')).toBe(false);
-    expect(wrappedOpen(WRAPPED_FROM, '')).toBe(true);
-    expect(wrappedOpen(WRAPPED_UNTIL - 1, '')).toBe(true);
-    expect(wrappedOpen(WRAPPED_UNTIL, '')).toBe(false);
+    expect(wrappedOpen(WRAPPED_FROM, '', false)).toBe(false);
+    expect(wrappedOpen(WRAPPED_FROM - 1, '', true)).toBe(false);
+    expect(wrappedOpen(WRAPPED_FROM, '', true)).toBe(true);
+    expect(wrappedOpen(WRAPPED_UNTIL - 1, '', true)).toBe(true);
+    expect(wrappedOpen(WRAPPED_UNTIL, '', true)).toBe(false);
     expect(wrappedOpen(0, '?wrapped=show')).toBe(true);
   });
 
