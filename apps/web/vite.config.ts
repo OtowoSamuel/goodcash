@@ -40,7 +40,7 @@ export default defineConfig(({ mode }) => ({
       manifest: {
         name: 'GoodCash',
         short_name: 'GoodCash',
-        theme_color: '#bcaef9',
+        theme_color: '#5b39a9',
         background_color: '#f5f4fd',
         display: 'standalone',
         scope: '/',

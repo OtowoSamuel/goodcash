@@ -1739,8 +1739,8 @@ export function App({
   const showWelcome = !walletAddress && !isDemoMode && (!hadWalletHere || restoreDone);
   const opening = !showWelcome && !isDemoMode && (openingShownAt !== null || (!walletAddress && !restoreDone && !!lastWalletAtStart));
   // The phone's status bar takes the colour of the top of the screen: the dark sand on Home (board "Darker balance
-  // card", option C, 27 Dec 2026), the lavender sky on Welcome, the page colour elsewhere
-  const statusBarColour = showWelcome ? '#bcaef9' : mobileView === 'home' ? '#5b39a9' : '#f5f4fd';
+  // card", option C, 27 Dec 2026), the same on Welcome (27 Dec 2026), the page colour elsewhere
+  const statusBarColour = showWelcome || mobileView === 'home' ? '#5b39a9' : '#f5f4fd';
   useEffect(() => {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', statusBarColour);
   }, [statusBarColour]);
