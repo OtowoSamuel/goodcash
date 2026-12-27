@@ -2912,3 +2912,36 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-cash__amt .gc-amt__chip { min-height: 44px; min-width: 72px; font-size: 14px; }
 .gc .gc-cash__why { margin: 8px 4px 0; text-align: center; font-size: 13px; font-weight: 600; color: var(--gc-muted, #5c5670); }
 .gc .gc-cash__why[data-warn] { color: #b00020; font-weight: 700; }
+
+/* ── Dark Purple sand balance card (board "Darker balance card", option C, chosen 27 Dec 2026) ──
+   Desktop Home balance and the phone Home top: a deep purple sky (#5b39a9) with the same two dunes in flat, slightly
+   lighter purples, white text (8.1:1), a solid white naira pill, and a white outline for "Cash out from 5,060 G$" so it
+   never looks tappable. When cash out is open, Cash out is the one solid white button. No gradients. */
+.gc .gc-dhome .gc-dbal, .gc .gc-phero { background: #5b39a9; color: #fff; }
+.gc .gc-dhome .gc-dbal path[fill="#9d82f0"], .gc .gc-phero path[fill="#9d82f0"] { fill: #6a46c9; }
+.gc .gc-dhome .gc-dbal path[fill="#8463e8"], .gc .gc-phero path[fill="#8463e8"] { fill: #7a55d8; }
+.gc .gc-dhome .gc-dbal .gc-sand__wisp, .gc .gc-phero .gc-sand__wisp { stroke: rgba(255, 255, 255, 0.35); }
+.gc .gc-dhome .gc-dbal .gc-dbal__lab, .gc .gc-phero .gc-phero__lab { color: rgba(255, 255, 255, 0.92); }
+.gc .gc-dhome .gc-dbal .gc-dbal__eye, .gc .gc-phero .gc-dbal__eye { color: #fff; }
+.gc .gc-dhome .gc-dbal .gc-dbal__amount, .gc .gc-dhome .gc-dbal .gc-dbal__frac, .gc .gc-dhome .gc-dbal .gc-dbal__unit,
+.gc .gc-phero .gc-phero__amount, .gc .gc-phero .gc-dbal__frac, .gc .gc-phero .gc-phero__unit { color: #fff; }
+.gc .gc-dhome .gc-dbal .gc-dbal__naira, .gc .gc-phero .gc-phero__naira { align-self: flex-start; width: auto; padding: 5px 12px 5px 10px; border-radius: 999px; background: #fff; color: var(--gc-ink); }
+.gc .gc-phero .gc-phero__naira { display: inline-flex; }
+.gc .gc-dhome .gc-dbal .gc-dbal__naira svg, .gc .gc-phero .gc-phero__naira svg { color: var(--gc-pu); }
+.gc .gc-dhome .gc-dbal .gc-dbal__naira .gc-linkbtn, .gc .gc-phero .gc-phero__naira .gc-linkbtn { color: var(--gc-pu-text); }
+.gc .gc-dhome .gc-dbal .gc-dbal__status, .gc .gc-phero .gc-phero__status { background: rgba(255, 255, 255, 0.16); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); }
+.gc .gc-dhome .gc-dbal .gc-status__dot--wait, .gc .gc-phero .gc-status__dot--wait { background: #fff; }
+.gc .gc-dhome .gc-dbal .gc-prog, .gc .gc-phero .gc-prog { background: rgba(255, 255, 255, 0.22); }
+.gc .gc-dhome .gc-dbal .gc-prog__fill, .gc .gc-phero .gc-prog__fill { background: #fff; }
+.gc .gc-dhome .gc-dbal .gc-dbal__help { color: rgba(255, 255, 255, 0.92); }
+.gc .gc-dhome .gc-dbal .gc-dbal__stale, .gc .gc-phero .gc-phero__stale { color: rgba(255, 255, 255, 0.85); }
+/* Buttons on the dark card */
+.gc .gc-dhome .gc-dbal .gc-btn.gc-dbal__main.gc-btn--dis { background: transparent; color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55); opacity: 1; }
+.gc .gc-dhome .gc-dbal .gc-btn.gc-dbal__main.gc-dbal__main--pu { background: #fff; color: var(--gc-pu-text); font-weight: 800; }
+.gc .gc-dhome .gc-dbal .gc-btn.gc-dbal__main.gc-dbal__main--pu:hover:not(:disabled) { background: #f5f4fd; }
+.gc .gc-dhome .gc-dbal:has(.gc-dbal__main--pu) .gc-btn--white.gc-dbal__main { background: rgba(255, 255, 255, 0.14); color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.5); }
+.gc .gc-dhome .gc-dbal:has(.gc-dbal__main--pu) .gc-btn--white.gc-dbal__main:hover:not(:disabled) { background: rgba(255, 255, 255, 0.24); }
+.gc .gc-dhome .gc-dbal *:focus-visible, .gc .gc-phero *:focus-visible { outline-color: #fff; }
+/* Phone top bar on the dark sky */
+.gc .gc-phero .gc-phero__wallet { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.gc .gc-phero .gc-phero__help { color: #fff; }

@@ -1738,6 +1738,12 @@ export function App({
   // A wallet used here before gets a moment to reconnect by itself; if it does not, they see the Welcome
   const showWelcome = !walletAddress && !isDemoMode && (!hadWalletHere || restoreDone);
   const opening = !showWelcome && !isDemoMode && (openingShownAt !== null || (!walletAddress && !restoreDone && !!lastWalletAtStart));
+  // The phone's status bar takes the colour of the top of the screen: the dark sand on Home (board "Darker balance
+  // card", option C, 27 Dec 2026), the lavender sky on Welcome, the page colour elsewhere
+  const statusBarColour = showWelcome ? '#bcaef9' : mobileView === 'home' ? '#5b39a9' : '#f5f4fd';
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', statusBarColour);
+  }, [statusBarColour]);
   const welcomeProps = {
     onGoodWallet: WALLETCONNECT_ENABLED && !isDemoMode ? () => void handleGoodWallet() : undefined,
     onWalletApp: () => void handleConnectWallet('wallet'),
