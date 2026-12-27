@@ -77,6 +77,12 @@ export const HomeLinks: React.FC<{
                 <span>Support GoodCash by voting</span>
               </button>
             )}
+            {wallet && (
+              <button type="button" className="gc-tile gc-hit" onClick={() => setInviting(true)}>
+                <Icon name="users" size={24} />
+                <span>Share GoodCash</span>
+              </button>
+            )}
           </div>
         </section>
       )}

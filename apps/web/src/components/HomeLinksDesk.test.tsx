@@ -14,13 +14,13 @@ describe('Desktop Home pieces of HomeLinks', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it('deskLearn shows the four tiles with no View tips button, and each tile explains', () => {
+  it('deskLearn shows five links (Share GoodCash is one now) with no View tips button, and each tile explains', () => {
     render(<HomeLinks language="en" wallet={W} part="deskLearn" />);
     expect(screen.getByRole('heading', { name: 'Questions?' })).toBeInTheDocument();
     const tiles = screen.getByRole('group', { name: 'More about GoodCash' });
-    expect(tiles.querySelectorAll('button')).toHaveLength(4);
+    expect(tiles.querySelectorAll('button')).toHaveLength(5);
     expect(screen.queryByText(/view tips/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /share goodcash/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /share goodcash/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /how it works/i }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
