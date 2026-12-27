@@ -102,7 +102,7 @@ export const VerifyReturn: React.FC<Props> = ({ wallet, intent, recheck, onDone,
         footer={
           <div style={{ display: 'flex', gap: 10, width: '100%', flexWrap: 'wrap' }}>
             <button type="button" onClick={onVote} className="gc-btn gc-btn--yellow gc-hit" style={{ flex: '1 1 160px' }}>
-              Support GoodCash by voting
+              Vote for GoodCash
             </button>
             <button type="button" onClick={onDone} className="gc-btn gc-btn--white gc-hit" style={{ flex: '1 1 160px' }}>
               Skip for now

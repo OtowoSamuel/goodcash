@@ -51,13 +51,13 @@ export const HomeLinks: React.FC<{
     <>
       {/* Desktop: Invite friends as its own card, beside the balance */}
       {part === 'deskInvite' && wallet && (
-        <button type="button" className="gc-dinvite gc-hit" onClick={() => setInviting(true)} aria-label="Share GoodCash. Send your link to friends">
+        <button type="button" className="gc-dinvite gc-hit" onClick={() => setInviting(true)} aria-label="Invite friends. Share your link with people you know">
           <Icon name="users" size={40} />
           <span className="gc-dinvite__text">
-            <span className="gc-dinvite__title">Share GoodCash</span>
-            <span className="gc-dinvite__sub">Send your link to friends</span>
+            <span className="gc-dinvite__title">Invite friends</span>
+            <span className="gc-dinvite__sub">Share your link with people you know</span>
           </span>
-          <span className="gc-dinvite__btn" aria-hidden="true">Share</span>
+          <span className="gc-dinvite__btn" aria-hidden="true">Invite</span>
         </button>
       )}
       {/* Desktop: what GoodCash is, as tiles that each open an explanation */}
@@ -74,13 +74,7 @@ export const HomeLinks: React.FC<{
             {wallet && (
               <button type="button" className="gc-tile gc-hit" onClick={() => setVoting(true)}>
                 <Icon name="thumbsUp" size={24} />
-                <span>Support GoodCash by voting</span>
-              </button>
-            )}
-            {wallet && (
-              <button type="button" className="gc-tile gc-hit" onClick={() => setInviting(true)}>
-                <Icon name="users" size={24} />
-                <span>Share GoodCash</span>
+                <span>Vote for GoodCash</span>
               </button>
             )}
           </div>
@@ -106,14 +100,14 @@ export const HomeLinks: React.FC<{
             ))}
             {wallet && (
               <button type="button" className="gc-menu__item" onClick={() => { setMore(false); setInviting(true); }}>
-                <span>Share GoodCash</span>
+                <span>Invite friends</span>
                 <span aria-hidden="true">›</span>
               </button>
             )}
             {wallet && (
               <button type="button" className="gc-menu__item" onClick={() => { setMore(false); setVoting(true); }}>
                 <span>
-                  Support GoodCash by voting
+                  Vote for GoodCash
                   <span className="gc-menu__sub">Free, takes a minute</span>
                 </span>
                 <span aria-hidden="true">›</span>

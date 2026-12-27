@@ -2946,23 +2946,6 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-phero .gc-phero__wallet { background: rgba(255, 255, 255, 0.16); color: #fff; }
 .gc .gc-phero .gc-phero__help { color: #fff; }
 
-/* ═══ Desktop Home (board "GoodCash words and screens", 26 Dec 2026) ═══
-   Left: the balance, then the other cards and Questions?. Right: free G$ first, then Recent. No big Invite card; Share
-   GoodCash is one of the Questions links, which sit as one row of round pills. */
-@media (min-width: 768px) {
-  .gc .gc-dhome { grid-template-areas: "top top" "bal right" "left right"; }
-  .gc .gc-dhome:not(:has(> .gc-dhome__top)) { grid-template-areas: "bal right" "left right"; }
-  .gc .gc-dhome:not(:has(> .gc-dinvite)) > .gc-dbal { grid-column: bal; }
-  .gc .gc-dhome > .gc-dhome__right { grid-area: right; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-  .gc .gc-dhome__right > .gc-recent { overflow: visible; padding: 20px 24px; border-radius: 20px; }
-  .gc .gc-dhome .gc-dlearn .gc-tiles { display: flex; flex-wrap: wrap; gap: 10px; }
-  .gc .gc-dhome .gc-dlearn .gc-tile { flex: 0 1 auto; min-height: 44px; padding: 10px 16px; border-radius: 999px; background: #fff; }
-}
-@media (min-width: 768px) and (max-width: 979px) {
-  .gc .gc-dhome, .gc .gc-dhome:not(:has(> .gc-dhome__top)) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "bal" "right" "left"; }
-  .gc .gc-dhome:not(:has(> .gc-dhome__top)) { grid-template-areas: "bal" "right" "left"; }
-}
-
 /* ── Sign-in screen matches the dark Home card (27 Dec 2026) ──
    Phone Welcome and the desktop Welcome card: the same deep sky #5b39a9 and flat dunes as Home, white words.
    The opening screen's balance placeholder shimmers in the same purples, so nothing flashes lavender on the way in. */

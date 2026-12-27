@@ -2106,9 +2106,8 @@ export function App({
         <div className={currentTab === 'home' ? 'gc-dhome' : 'gc-col gc-col--desk'}>
           {currentTab === 'home' ? (
             <>
-            {/* Desktop Home (board "GoodCash words and screens", 26 Dec 2026, with the dark card from "Darker balance card"):
-                left, the balance, then the other cards and Questions?; right, what changes every day: free G$ first, then
-                Recent. Share GoodCash is one of the Questions links now that friend rewards have ended. */}
+            {/* Desktop Home (approved board 2 Dec): the balance on purple sand beside Invite friends, then the free G$ card
+                and Learn about GoodCash beside Recent activity. The same pieces, words and colours as the phone. */}
             {(strip || inviteCard) && <div className="gc-dhome__top">{strip}{inviteCard}</div>}
             <ReadinessCard
               variant="deskBalance"
@@ -2125,17 +2124,16 @@ export function App({
               onAddCelo={ADDG_ENABLED && !isDemoMode ? () => handleAddClick('celo') : undefined}
               onSeeCosts={() => setCostsTick((n) => n + 1)}
             />
+            <HomeLinks part="deskInvite" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} />
             <div className="gc-dhome__left">
               <BonusRow state={bonusState} onCashOut={() => { setCurrentTab('cashout'); setMobileView('cashout'); }} />
               {wrappedCard}
               {showFaster && <GetFasterCard onOpen={() => setFasterOpen(true)} />}
+              {claimCard}
               {goalCard}
               <HomeLinks part="deskLearn" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} />
             </div>
-            <div className="gc-dhome__right">
-              {claimCard}
-              <RecentActivity history={shownHistory} ngnPerUsdt={liveNgnRate} limit={4} onSeeAll={() => setCurrentTab('history')} />
-            </div>
+            <RecentActivity history={shownHistory} ngnPerUsdt={liveNgnRate} limit={4} onSeeAll={() => setCurrentTab('history')} />
             </>
           ) : currentTab === 'cashout' ? (
             <>

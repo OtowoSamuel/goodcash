@@ -49,8 +49,8 @@ export const InviteModal: React.FC<{ wallet: string; onClose: () => void; onVote
 
   return (
     <Modal
-      label="Share GoodCash"
-      title="Share GoodCash"
+      label="Invite friends"
+      title="Invite friends"
       onClose={onClose}
       z={70}
       tone="white"
@@ -90,7 +90,7 @@ export const InviteModal: React.FC<{ wallet: string; onClose: () => void; onVote
             Friends who used GoodCash before they opened your link do not count. Each person counts once.
           </div>
           <div style={{ marginTop: 6 }}>
-            Support GoodCash by voting for us, and ask your friends to vote too (Help, then Support GoodCash by voting). It's free.
+            Support GoodCash by voting for us, and ask your friends to vote too (Help, then Vote for GoodCash). It's free.
           </div>
         </div>
       )}
