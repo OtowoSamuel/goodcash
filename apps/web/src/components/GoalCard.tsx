@@ -5,8 +5,6 @@ import { formatNaira, getCashoutRate } from '../lib/rate';
 import { HIDDEN_AMOUNT, useHiddenBalance } from '../lib/hiddenBalance';
 import { GOAL_MAX, GOAL_MIN, GOAL_NAME_MAX, cleanGoalName, goalAmount, goalPercent, type Goal } from '../lib/goal';
 
-const DUNE_B = 'M0 60 C65 40 130 30 195 45 S325 80 390 60 C455 40 520 30 585 45 S715 80 780 60 L780 200 L0 200 Z';
-
 const g = (n: number) => `${Math.floor(n).toLocaleString('en-US')} G$`;
 
 /** What an amount of G$ is worth today after fees, or null while the price is unknown */
@@ -19,7 +17,7 @@ export function worthToday(amountG: number, ngnPerUsdt: number | null | undefine
  * Save for something on Home (board Six ideas): the sand rises as the G$ balance grows. The goal is in G$, so the
  * price moving never moves the sand; the naira the goal is worth today is shown under it.
  */
-export const GoalCard: React.FC<{ goal: Goal | null; balanceG: number; ngnPerUsdt: number | null | undefined; onEdit: () => void; onCashOut: () => void }> = ({ goal, balanceG, ngnPerUsdt, onEdit, onCashOut }) => {
+export const GoalCard: React.FC<{ goal: Goal | null; balanceG: number; ngnPerUsdt: number | null | undefined; onEdit: () => void; onCashOut?: () => void }> = ({ goal, balanceG, onEdit }) => {
   const [hidden] = useHiddenBalance();
   if (!goal) {
     return (
@@ -36,27 +34,29 @@ export const GoalCard: React.FC<{ goal: Goal | null; balanceG: number; ngnPerUsd
   const have = Math.max(0, balanceG);
   const pct = goalPercent(have, goal);
   const done = pct >= 100;
-  const worth = worthToday(goal.g, ngnPerUsdt);
   const show = (text: string) => (hidden ? HIDDEN_AMOUNT : text);
+  // A slim white row like the other Home cards (board "Savings target on Home", option A, 28 Dec 2026): name, how much
+  // of the target, a thin bar. Tapping it opens the same form to change or remove the target.
   return (
-    <section className="gc-goal" aria-label={`Goal: ${goal.name}`} data-testid="goal-card">
-      <div className="gc-goal__sand" style={{ height: `${6 + pct * 0.2}%` }} aria-hidden="true">
-        <svg viewBox="0 0 780 200" preserveAspectRatio="none"><path d={DUNE_B} fill="#9d82f0" /></svg>
-      </div>
-      <div className="gc-goal__top">
-        <div className="gc-goal__text">
-          <span className="gc-goal__name">{goal.name}</span>
-          <b className="gc-goal__have">{show(g(Math.min(have, goal.g)))}</b>
-          <span className="gc-goal__of">of {show(g(goal.g))}</span>
-          {worth != null && <span className="gc-goal__worth">Worth {hidden ? `₦${HIDDEN_AMOUNT}` : formatNaira(worth)} today</span>}
-        </div>
-        <button type="button" className="gc-goal__edit gc-hit" onClick={onEdit} aria-label={`Change goal ${goal.name}`}>Change</button>
-      </div>
-      <div className="gc-goal__foot">
-        <span className="gc-goal__pct" role="status">{done ? 'You reached it' : `${pct}% there`}</span>
-        {done && <button type="button" className="gc-goal__cash gc-hit" onClick={onCashOut}>Cash out</button>}
-      </div>
-    </section>
+    <button
+      type="button"
+      className={`gc-goalrow gc-hit${done ? ' gc-goalrow--done' : ''}`}
+      data-testid="goal-card"
+      onClick={onEdit}
+      aria-label={`${goal.name}: ${done ? 'reached' : `${pct}%`}. Change target`}
+    >
+      <span className="gc-goalrow__top">
+        <span className="gc-goalrow__name">{goal.name}</span>
+        <span className="gc-goalrow__end">
+          {done ? <span className="gc-goalrow__tag">Reached</span> : <span className="gc-goalrow__pct">{pct}%</span>}
+          <Icon name="chevronRight" size={18} />
+        </span>
+      </span>
+      <span className="gc-goalrow__sub">{show(Math.floor(Math.min(have, goal.g)).toLocaleString('en-US'))} of {show(g(goal.g))}</span>
+      <span className="gc-goalrow__bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Progress to your target">
+        <i style={{ width: `${pct}%` }} />
+      </span>
+    </button>
   );
 };
 

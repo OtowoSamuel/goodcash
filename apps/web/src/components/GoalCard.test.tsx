@@ -35,26 +35,26 @@ describe('Save for something', () => {
     expect(edit).toHaveBeenCalled();
   });
 
-  it('progress follows the G$ balance, never the price', () => {
+  it('a slim row: progress follows the G$ balance, never the price', () => {
     const goal = { name: 'Rent', g: 30000 };
-    const { rerender } = render(<div className="gc"><GoalCard goal={goal} balanceG={18600} ngnPerUsdt={1500} onEdit={() => {}} onCashOut={() => {}} /></div>);
-    expect(screen.getByText('18,600 G$')).toBeTruthy();
-    expect(screen.getByText('62% there')).toBeTruthy();
-    expect(screen.getByText(`Worth ₦${Math.round(worthToday(30000, 1500)!).toLocaleString('en-NG')} today`)).toBeTruthy();
+    const { rerender } = render(<div className="gc"><GoalCard goal={goal} balanceG={18600} ngnPerUsdt={1500} onEdit={() => {}} /></div>);
+    expect(screen.getByText('18,600 of 30,000 G$')).toBeTruthy();
+    expect(screen.getByText('62%')).toBeTruthy();
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('62');
+    expect(screen.queryByText(/today$/)).toBeNull();
     // The price halves: the same G$, the same progress
-    rerender(<div className="gc"><GoalCard goal={goal} balanceG={18600} ngnPerUsdt={750} onEdit={() => {}} onCashOut={() => {}} /></div>);
-    expect(screen.getByText('62% there')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Cash out' })).toBeNull();
+    rerender(<div className="gc"><GoalCard goal={goal} balanceG={18600} ngnPerUsdt={750} onEdit={() => {}} /></div>);
+    expect(screen.getByText('62%')).toBeTruthy();
   });
 
-  it('offers Cash out once reached, and shows no naira while the price is unknown', () => {
-    const cash = vi.fn();
-    render(<div className="gc"><GoalCard goal={{ name: 'Rent', g: 30000 }} balanceG={31000} ngnPerUsdt={null} onEdit={() => {}} onCashOut={cash} /></div>);
-    expect(screen.getByText('You reached it')).toBeTruthy();
-    expect(screen.getByText('of 30,000 G$')).toBeTruthy();
-    expect(screen.queryByText(/today$/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Cash out' }));
-    expect(cash).toHaveBeenCalled();
+  it('once reached it says Reached, has no second Cash out, and tapping it opens the form', () => {
+    const edit = vi.fn();
+    render(<div className="gc"><GoalCard goal={{ name: 'Rent', g: 30000 }} balanceG={31000} ngnPerUsdt={null} onEdit={edit} /></div>);
+    expect(screen.getByText('Reached')).toBeTruthy();
+    expect(screen.getByText('30,000 of 30,000 G$')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cash out' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Rent: reached\. Change target/ }));
+    expect(edit).toHaveBeenCalled();
   });
 
   it('the editor checks the name and amount, says the naira value can change, and can remove the goal', () => {

@@ -2975,3 +2975,18 @@ body:has([role="dialog"]) .gc-banner { display: none; }
   .gc .gc-dhome > .gc-recent { padding-top: 10px; padding-bottom: 10px; }
   .gc .gc-dhome .gc-recent__row { padding: 7px 0; }
 }
+
+/* ── Savings target as a slim row (board "Savings target on Home", option A, 28 Dec 2026) ──
+   White like the other Home cards: name, "13,117 of 20,000 G$", the % (or a green "Reached" tag) and a thin bar. */
+.gc .gc-goalrow { display: block; box-sizing: border-box; width: 100%; padding: 14px 18px 16px; border: 1px solid var(--gc-line, #ebe8fe); border-radius: 20px; background: #fff; color: var(--gc-ink); font: inherit; text-align: left; cursor: pointer; }
+.gc .gc-goalrow:hover { background: #faf9fe; }
+.gc .gc-goalrow__top { display: flex; align-items: center; gap: 10px; }
+.gc .gc-goalrow__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 700; }
+.gc .gc-goalrow__end { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; flex: none; color: var(--gc-pu-text); }
+.gc .gc-goalrow__pct { font-size: 15px; font-weight: 700; }
+.gc .gc-goalrow__tag { padding: 3px 9px; border-radius: 999px; background: #d9f9e8; color: #0b6b3f; font-size: 12px; font-weight: 700; }
+.gc .gc-goalrow__sub { display: block; margin-top: 2px; font-size: 14px; color: var(--gc-muted); }
+.gc .gc-goalrow__bar { display: block; margin-top: 10px; height: 6px; border-radius: 999px; background: #ebe8fe; overflow: hidden; }
+.gc .gc-goalrow__bar i { display: block; height: 100%; border-radius: 999px; background: var(--gc-pu); }
+.gc .gc-goalrow--done .gc-goalrow__bar i { background: #0b6b3f; }
+@media (min-width: 768px) { .gc .gc-goalrow { border-radius: 22px; } }
