@@ -1166,7 +1166,34 @@ async function handleWalletHistory(request: Request, env: Env): Promise<Response
       ...(resent ? { resent } : {}),
     });
   }
-  return json({ swaps: out, onramps: await listWalletOnramps(wallet, env), sends: await listSends(wallet, sentDeps(env)).catch(() => []), complete: (rows as { complete?: boolean }).complete !== false });
+  const sends = await listSends(wallet, sentDeps(env)).catch(() => []);
+  return json({ swaps: out, onramps: await listWalletOnramps(wallet, env), sends: await withSendNames(sends, env), complete: (rows as { complete?: boolean }).complete !== false });
+}
+
+/**
+ * Each send with the @name of the wallet it went to (toName), so History can say "Sent to @tunde" without the phone
+ * asking for every name itself: people on the same mobile network share an IP, and the per-IP limit on /profile/find
+ * then refused those lookups (28 Dec 2026). Up to 20 different wallets; a lookup that fails just leaves the name out.
+ */
+async function withSendNames<T extends { to: string }>(sends: T[], env: Env): Promise<Array<T & { toName?: string }>> {
+  const wallets = [...new Set(sends.map((s) => s.to.toLowerCase()))].slice(0, 20);
+  if (wallets.length === 0) return sends;
+  const deps = liveProfileDeps(env, (w) => personOf({ rpc: rpcFor(env) } as unknown as TankDeps, w));
+  const names = new Map<string, string>();
+  await Promise.all(
+    wallets.map(async (w) => {
+      try {
+        const p = await findByWallet(deps, w);
+        if (p) names.set(w, p.name);
+      } catch {
+        /* leave this name out */
+      }
+    }),
+  );
+  return sends.map((s) => {
+    const n = names.get(s.to.toLowerCase());
+    return n ? { ...s, toName: n } : s;
+  });
 }
 
 /** GET /milestones?wallet=0x... - counts for the Milestones badges (wrapped.ts). Never money. */

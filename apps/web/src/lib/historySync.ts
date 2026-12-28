@@ -1,4 +1,5 @@
 import { isPaidOutStatus } from './useOffRamp';
+import { rememberSentName, sentName } from './sentNames';
 import type { SwapHistoryItem } from '../components/HistoryCard';
 import { MIN_NET_USDT_REQUIRED } from './rate';
 
@@ -50,6 +51,8 @@ export interface ServerSend {
   amountG: number;
   /** Unix seconds */
   at: number;
+  /** The @name of the wallet it went to, when it has one (the server adds it) */
+  toName?: string;
 }
 
 export function mergeServerHistory(
@@ -151,6 +154,8 @@ export function mergeServerHistory(
 
   // Sends made on another device (a send made here is already in the list, with the same hash)
   for (const sd of sends) {
+    // The server says who has this wallet: History shows "@name" with no lookup of its own
+    if (typeof sd.toName === 'string' && sd.toName && sentName(sd.to) !== sd.toName) rememberSentName(sd.to, sd.toName);
     const key = sd.txHash.toLowerCase();
     if (next.some((h) => h.txHash.toLowerCase() === key)) continue;
     next.push({
