@@ -2990,3 +2990,10 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-goalrow__bar i { display: block; height: 100%; border-radius: 999px; background: var(--gc-pu); }
 .gc .gc-goalrow--done .gc-goalrow__bar i { background: #0b6b3f; }
 @media (min-width: 768px) { .gc .gc-goalrow { border-radius: 22px; } }
+
+/* ── Home card order (board "Home card order", 28 Dec 2026) ──
+   Free G$ ready to claim stays first. Once claimed, "Claimed · next in …" needs nothing from the person, so it moves
+   to the end of the cards: above Help on the phone, above Questions on desktop. It is a status line, not a button, so
+   the reading order does not matter for keyboard users. */
+.gc .gc-col > .gc-free--done, .gc .gc-dhome__left > .gc-free--done { order: 1; }
+.gc .gc-col > .gc-more-row, .gc .gc-dhome__left > .gc-dlearn { order: 2; }

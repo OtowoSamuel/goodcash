@@ -2128,9 +2128,9 @@ export function App({
             <div className="gc-dhome__left">
               <BonusRow state={bonusState} onCashOut={() => { setCurrentTab('cashout'); setMobileView('cashout'); }} />
               {wrappedCard}
-              {showFaster && <GetFasterCard onOpen={() => setFasterOpen(true)} />}
               {claimCard}
               {goalCard}
+              {showFaster && <GetFasterCard onOpen={() => setFasterOpen(true)} />}
               <HomeLinks part="deskLearn" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} />
             </div>
             <RecentActivity history={shownHistory} ngnPerUsdt={liveNgnRate} limit={4} onSeeAll={() => setCurrentTab('history')} />
