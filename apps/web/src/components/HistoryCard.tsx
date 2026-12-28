@@ -6,6 +6,7 @@ import { getTranslations } from '../lib/i18n';
 import { ORDERS_API_BASE, formatNaira } from '../lib/rate';
 import { HIDDEN_AMOUNT, useHiddenBalance } from '../lib/hiddenBalance';
 import { HistoryDetailModal } from './HistoryDetailModal';
+import { sentName, useSentNames } from '../lib/sentNames';
 
 export type OnrampStage = 'waiting' | 'received' | 'done' | 'expired' | 'refund' | 'review';
 
@@ -71,7 +72,10 @@ export function hiddenHistoryTitle(item: SwapHistoryItem): string {
 
 /** The main line of a row: "1,000 G$ → ₦1,500" or "₦5,000 → 4,000 G$". */
 export function getHistoryTitle(item: SwapHistoryItem, ngnPerUsdt?: number | null): string {
-  if (item.kind === 'send') return `${item.amountInG.toLocaleString('en-US')} G$ → ${item.sentTo ? `${item.sentTo.slice(0, 6)}…${item.sentTo.slice(-4)}` : 'another wallet'}`;
+  if (item.kind === 'send') {
+    const name = sentName(item.sentTo);
+    return `${item.amountInG.toLocaleString('en-US')} G$ → ${item.sentTo ? (name ? `@${name}` : `${item.sentTo.slice(0, 6)}…${item.sentTo.slice(-4)}`) : 'another wallet'}`;
+  }
   if (item.kind === 'onramp') {
     const naira = item.nairaIn != null ? formatNaira(item.nairaIn) : '—';
     const label = ASSET_LABEL[item.asset ?? 'g'];
@@ -172,6 +176,7 @@ export function useLiveOrderStatuses(items: SwapHistoryItem[]): Record<string, s
 export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClick: _onCashOutClick, language, ngnPerUsdt = null, walletAddress = null }) => {
   const t = getTranslations(language);
   const [currentFilter, setCurrentFilter] = useState<FilterType>('all');
+  useSentNames(history.map((h) => (h.kind === 'send' ? h.sentTo : null)));
   const [openId, setOpenId] = React.useState<string | null>(null);
   // The balance eye hides the amounts here too
   const [hidden] = useHiddenBalance();

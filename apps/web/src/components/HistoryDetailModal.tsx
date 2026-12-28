@@ -1,5 +1,6 @@
 import { isPaidOutStatus } from '../lib/useOffRamp';
 import React, { useEffect, useState } from 'react';
+import { sentName } from '../lib/sentNames';
 import { fetchOrderStatus, fetchResendInfo, type OffRampStatus, type ResendInfo } from '../lib/useOffRamp';
 import { ResendModal, blockedText } from './ResendModal';
 import { fetchOnrampStatus } from '../lib/addGs';
@@ -108,6 +109,7 @@ const SendDetail: React.FC<{ item: HistoryDetailItem; onClose: () => void }> = (
       {item.sentTo && (
         <div style={{ marginTop: 8 }}>
           <div className="gc-lab">To</div>
+          {sentName(item.sentTo) && <div style={{ fontSize: 16, fontWeight: 700, marginTop: 4 }}>@{sentName(item.sentTo)}</div>}
           <div className="font-mono break-all" style={{ fontSize: 13, marginTop: 4 }}>{item.sentTo}</div>
         </div>
       )}

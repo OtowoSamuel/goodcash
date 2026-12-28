@@ -5,6 +5,7 @@ import { formatNaira } from '../lib/rate';
 import { HIDDEN_AMOUNT, useHiddenBalance } from '../lib/hiddenBalance';
 import { MobileBottomNav, type MobileTab } from './MobileBottomNav';
 import { HistoryDetailModal } from './HistoryDetailModal';
+import { useSentNames } from '../lib/sentNames';
 
 export interface MobileHistoryViewProps {
   history: SwapHistoryItem[];
@@ -27,6 +28,7 @@ const isPaid = (item: SwapHistoryItem) => getSavedHistoryStatus(item) === 'paid'
 
 export const MobileHistoryView: React.FC<MobileHistoryViewProps> = ({ history, onClose, ngnPerUsdt = null, onNavigate, walletAddress = null }) => {
   const [filter, setFilter] = useState<Filter>('all');
+  useSentNames(history.map((h) => (h.kind === 'send' ? h.sentTo : null)));
   const [openId, setOpenId] = useState<string | null>(null);
   // The balance eye hides the amounts here too
   const [hidden] = useHiddenBalance();

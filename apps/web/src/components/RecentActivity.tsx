@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from './Icon';
+import { sentName, shortWallet, useSentNames } from '../lib/sentNames';
 import { HIDDEN_AMOUNT, useHiddenBalance } from '../lib/hiddenBalance';
 import {
   getHistoryNaira,
@@ -31,6 +32,7 @@ export const RecentActivity: React.FC<RecentActivityProps> = ({ history, ngnPerU
   // The balance eye hides these amounts too
   const [hidden] = useHiddenBalance();
   const items = history.filter(isListedInHistory).slice(0, limit);
+  useSentNames(items.map((i) => (i.kind === 'send' ? i.sentTo : null)));
   // The same live check History does, so a paid cash out never still says Processing here
   const live = useLiveOrderStatuses(items);
   const headingId = `gc-recent-title-${limit}`;
@@ -53,7 +55,8 @@ export const RecentActivity: React.FC<RecentActivityProps> = ({ history, ngnPerU
             const naira = getHistoryNaira(item, ngnPerUsdt);
             const isTopUp = item.kind === 'onramp';
             const isSend = item.kind === 'send';
-            const title = isSend ? (item.sentTo ? `Sent to ${item.sentTo.slice(0, 4)}…${item.sentTo.slice(-4)}` : 'Sent G$') : isTopUp ? `Added ${item.asset === 'celo' ? 'CELO' : 'G$'}` : 'Cash out to bank';
+            const name = isSend ? sentName(item.sentTo) : null;
+            const title = isSend ? (item.sentTo ? `Sent to ${name ? `@${name}` : shortWallet(item.sentTo)}` : 'Sent G$') : isTopUp ? `Added ${item.asset === 'celo' ? 'CELO' : 'G$'}` : 'Cash out to bank';
             const label = historyPill(item, status);
             // The icon says what it is (plus for added, arrow for a cash out); the circle's colour and the word say where it stands
             const icon = isTopUp ? 'plus' : 'cashOut';
@@ -65,7 +68,7 @@ export const RecentActivity: React.FC<RecentActivityProps> = ({ history, ngnPerU
                 <span className="gc-recent__body">
                   <span className="gc-recent__name">{title}</span>
                   <span className="gc-recent__sub">
-                    <span className="gc-recent__status">{label}</span> · {shortDate(item.timestamp)}
+                    <span className="gc-recent__status">{label}</span>{name && item.sentTo ? ` · ${shortWallet(item.sentTo)}` : ''} · {shortDate(item.timestamp)}
                   </span>
                 </span>
                 <span className="gc-recent__end">

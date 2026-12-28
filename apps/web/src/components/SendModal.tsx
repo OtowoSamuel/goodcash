@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from './Modal';
 import { Icon } from './Icon';
 import { Avatar } from './Profile';
+import { rememberSentName } from '../lib/sentNames';
 import { NAME_RULE, NOTE_MAX, askLink, cleanAskAmount, cleanNote, findProfile, nameFromInput, nearName, type FoundProfile } from '../lib/profile';
 import { getCashoutRate } from '../lib/rate';
 import { fetchVerified } from '../lib/verified';
@@ -224,6 +225,7 @@ export const SendModal: React.FC<Props> = ({ wallet, balanceG, ngnPerUsd, celoUs
       setHash(h);
       await deps.confirm(h);
       saveRecent(wallet, { to: dest, amountG, at: Date.now(), ...(sendTo.name ? { name: sendTo.name, avatar: sendTo.avatar ?? 0 } : {}) });
+      if (sendTo.name) rememberSentName(dest, sendTo.name);
       setStep('done');
       onSent?.({ hash: h, to: dest, amountG });
     } catch (e) {
