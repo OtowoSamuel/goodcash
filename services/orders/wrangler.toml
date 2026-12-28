@@ -61,7 +61,7 @@ new_sqlite_classes = ["KeyLock"]
 # Every 10 minutes: look for payouts that are taking too long and tell the team,
 # and (when the partner API is on) retry partner webhooks and refresh open partner cash outs
 [triggers]
-crons = ["*/10 * * * *"]
+crons = ["*/10 * * * *", "*/5 * * * *"]
 
 [observability]
 enabled = true

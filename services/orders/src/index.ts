@@ -35,6 +35,7 @@ import { recordClaim, type ClaimRecordEnv } from './claimRecord';
 import { parseRegisterBody, registerWithFlowState } from './vote';
 import { giveVoteFee, tankStatusInfo, tankStatus, personOf, type TankEnv, type TankDeps } from './voteTank';
 import { buildMilestones, buildWrapped, type WrappedSwap } from './wrapped';
+import { indexedCashOuts, runCashOutIndex, type IndexDeps, type IndexTarget } from './cashOutIndex';
 import { canHaveProfile, ensureProfile, findByName, findByWallet, liveProfileDeps, profileStatus, updateProfile } from './profile';
 
 // The lock service (a Durable Object class) must be exported from the worker's entry file
@@ -707,6 +708,10 @@ type SwapRow = { transactionHash: string; data: string; timeStamp: string; v2?: 
 const LOG_WINDOW = 5000;
 /** Blocks (about a second each) the scan stays behind the newest one, so every node behind the address has them. */
 const CHAIN_HEAD_LAG = 10;
+/** wrangler.toml [triggers]: the running list of cash outs (cashOutIndex.ts), every 5 minutes */
+const CASHOUT_INDEX_CRON = '*/5 * * * *';
+/** Log windows per run: 40 stays inside the smallest Workers request limit (50); the first pass takes about 4 hours */
+const CASHOUT_INDEX_WINDOWS = 40;
 
 interface ScanState {
   fwd: number; // next block not yet scanned going forward
@@ -805,6 +810,28 @@ async function scanWalletSwapsViaRpc(wallet: string, env: Env, target: ScanTarge
   if (!saved || changed) await env.ORDER_STORE.put(stateKey, JSON.stringify(state), { expirationTtl: 60 * 60 * 24 * 120 });
   // Finished when nothing is left to scan in either direction (the backward scan takes a few calls for a new wallet)
   return Object.assign(rows, { complete: back < target.deployBlock && fwd === latest + 1 });
+}
+
+function cashOutIndexDeps(env: Env): IndexDeps {
+  return {
+    rpc: (method, params) => rpcCall(env, method, params),
+    get: (key) => env.ORDER_STORE.get(key),
+    put: (key, value) => env.ORDER_STORE.put(key, value),
+  };
+}
+const cashOutIndexTargets = (env: Env): IndexTarget[] =>
+  scanTargets(env).map((t) => ({ router: t.router, topic0: t.topic0, deployBlock: t.deployBlock, v2: t.v2 }));
+
+/** A wallet's whole cash out past for Wrapped and Milestones: from the running list (cashOutIndex.ts) once it has
+ *  reached today, else read from the chain the old way (which can take many visits for an older wallet). */
+async function yearSwapRows(wallet: string, env: Env): Promise<SwapRow[]> {
+  try {
+    const rows = await indexedCashOuts(cashOutIndexDeps(env), cashOutIndexTargets(env), wallet);
+    if (rows) return Object.assign(rows, { complete: true });
+  } catch (e) {
+    console.error('[cashout-index] read failed:', e instanceof Error ? e.message : 'unknown');
+  }
+  return getWalletSwapRows(wallet, env);
 }
 
 async function getWalletSwapRows(wallet: string, env: Env): Promise<SwapRow[]> {
@@ -1205,7 +1232,7 @@ async function handleMilestones(request: Request, env: Env): Promise<Response> {
   if (!canHaveProfile(wallet)) return err('Unknown wallet', 400);
   let rows: SwapRow[];
   try {
-    rows = await getWalletSwapRows(wallet, env);
+    rows = await yearSwapRows(wallet, env);
   } catch {
     return err('Could not load your milestones right now.', 503);
   }
@@ -1227,7 +1254,7 @@ async function handleWrapped(request: Request, env: Env): Promise<Response> {
   if (!canHaveProfile(wallet)) return err('Unknown wallet', 400);
   let rows: SwapRow[];
   try {
-    rows = await getWalletSwapRows(wallet, env);
+    rows = await yearSwapRows(wallet, env);
   } catch {
     return err('Could not load your year right now.', 503);
   }
@@ -3781,7 +3808,19 @@ export default {
     return withCors(response, request, env);
   },
   /** Runs on a schedule: tells the team about payouts that are taking too long. */
-  async scheduled(_event: unknown, env: Env): Promise<void> {
+  async scheduled(event: { cron?: string }, env: Env): Promise<void> {
+    // The running list of cash outs has its own trigger, so its chain reads never take room from the jobs below
+    if (event?.cron === CASHOUT_INDEX_CRON) {
+      try {
+        const out = await runCashOutIndex(cashOutIndexDeps(env), cashOutIndexTargets(env), CASHOUT_INDEX_WINDOWS);
+        if (out.found > 0 || !out.caughtUp) {
+          console.log(`[cashout-index] read ${out.windows} windows, ${out.found} cash outs for ${out.wallets} wallets${out.caughtUp ? ', up to date' : ''}`);
+        }
+      } catch (e) {
+        console.error('[cashout-index] failed:', e instanceof Error ? e.message : 'unknown');
+      }
+      return;
+    }
     try {
       const out = await alertSlowPayouts(env);
       if (out.alerted > 0) console.error(`[slow-payout] alerted ${out.alerted} of ${out.checked} open orders`);
