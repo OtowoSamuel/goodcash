@@ -2960,3 +2960,18 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-welcome *:focus-visible { outline-color: #fff; }
 .gc .gc-dwelcome__card { box-shadow: 0 24px 50px rgba(52, 28, 120, 0.28); }
 .gc .gc-open__sk--hero { background: linear-gradient(90deg, #5b39a9 0%, #6a46c9 50%, #5b39a9 100%); background-size: 200% 100%; }
+
+/* ── Desktop Home fits laptop-height windows (28 Dec 2026) ──
+   With a real wallet the left column also has Earn more G$ and the claim line, so on windows up to 860px tall Home
+   ran past the bottom and scrolled. Slightly tighter spacing there; nothing moved or removed, every word whole. */
+@media (min-width: 980px) and (max-height: 860px) {
+  .gc .gc-desk > .gc-main.gc-main--rail { padding-top: 10px; padding-bottom: 10px; }
+  .gc .gc-dhome { gap: 12px; }
+  .gc .gc-dhome > .gc-dhome__left { gap: 10px; }
+  .gc .gc-dhome .gc-dbal, .gc .gc-dhome .gc-dinvite { min-height: 236px; padding-top: 20px; padding-bottom: 20px; }
+  .gc .gc-dlearn { padding: 14px 20px 16px; }
+  .gc .gc-dlearn .gc-tiles { margin-top: 10px; }
+  .gc .gc-dlearn .gc-tile { min-height: 44px; padding: 6px 12px; line-height: 1.2; }
+  .gc .gc-dhome > .gc-recent { padding-top: 10px; padding-bottom: 10px; }
+  .gc .gc-dhome .gc-recent__row { padding: 7px 0; }
+}
