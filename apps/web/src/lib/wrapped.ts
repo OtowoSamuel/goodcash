@@ -27,8 +27,8 @@ export const WRAPPED_FROM = Date.parse('2026-12-26T23:00:00Z');
 export const WRAPPED_UNTIL = Date.parse('2027-01-07T23:00:00Z');
 
 /** On Home now? `?wrapped=show` shows it at any time (for checking; it only ever shows the person's own year). */
-/** Off until the server keeps a running count of cash outs (26 Dec 2026: reading a whole wallet is too slow). Test with ?wrapped=show */
-export const WRAPPED_LIVE = false;
+/** On since 29 Dec 2026: the server keeps a running list of cash outs (services/orders/src/cashOutIndex.ts). Test with ?wrapped=show */
+export const WRAPPED_LIVE = true;
 
 export function wrappedOpen(now = Date.now(), search = typeof location !== 'undefined' ? location.search : '', live = WRAPPED_LIVE): boolean {
   if (/[?&]wrapped=show\b/.test(search)) return true;
