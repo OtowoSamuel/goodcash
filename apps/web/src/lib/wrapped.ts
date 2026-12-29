@@ -35,6 +35,15 @@ export function wrappedOpen(now = Date.now(), search = typeof location !== 'unde
   return live && now >= WRAPPED_FROM && now < WRAPPED_UNTIL;
 }
 
+/**
+ * Did this person cash out in 2026 (Lagos time)? Without one their year is almost empty, so Home does not offer it
+ * (board "Clearer Home", 29 Dec 2026). Sends and top-ups don't count.
+ */
+const YEAR_START = Date.parse('2025-12-31T23:00:00Z');
+const YEAR_END = Date.parse('2026-12-31T23:00:00Z');
+export const cashedOutThisYear = (history: Array<{ kind?: string; timestamp: number }>): boolean =>
+  history.some((h) => h.kind !== 'send' && h.kind !== 'onramp' && h.timestamp >= YEAR_START && h.timestamp < YEAR_END);
+
 const hiddenKey = (wallet: string) => `goodcash_wrapped_hidden_${wallet.toLowerCase()}`;
 export const wrappedHidden = (wallet: string) => safeStorage.getItem(hiddenKey(wallet)) === '1';
 export const hideWrapped = (wallet: string) => safeStorage.setItem(hiddenKey(wallet), '1');

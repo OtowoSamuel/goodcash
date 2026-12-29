@@ -66,7 +66,7 @@ import { WrappedHomeCard, WrappedStory } from './components/Wrapped';
 import { GoalCard, GoalModal } from './components/GoalCard';
 import { MilestonesRow } from './components/Milestones';
 import { readGoal, saveGoal, type Goal } from './lib/goal';
-import { hideWrapped, wrappedHidden, wrappedOpen } from './lib/wrapped';
+import { cashedOutThisYear, hideWrapped, wrappedHidden, wrappedOpen } from './lib/wrapped';
 import { reportIssue } from './lib/diag';
 import { Avatar, ProfileIntro, ProfileModal } from './components/Profile';
 import { cachedProfile, cleanAskAmount, countVisit, fetchProfile, introSeen, markIntroSeen, type Profile } from './lib/profile';
@@ -1720,7 +1720,7 @@ export function App({
       />
     ) : null;
   const wrappedCard =
-    walletAddress && !isDemoMode && wrappedOpen() && !wrappedGone && !wrappedHidden(walletAddress) ? (
+    walletAddress && !isDemoMode && wrappedOpen() && cashedOutThisYear(history) && !wrappedGone && !wrappedHidden(walletAddress) ? (
       <WrappedHomeCard onOpen={() => setWrappedStory(true)} onHide={() => { hideWrapped(walletAddress); setWrappedGone(true); }} />
     ) : null;
 

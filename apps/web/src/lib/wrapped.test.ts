@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WRAPPED_FROM, WRAPPED_UNTIL, bestMonth, cardsFor, dayMonth, fetchWrapped, peopleLine, wrappedOpen, type WrappedYear } from './wrapped';
+import { WRAPPED_FROM, WRAPPED_UNTIL, bestMonth, cardsFor, cashedOutThisYear, dayMonth, fetchWrapped, peopleLine, wrappedOpen, type WrappedYear } from './wrapped';
 
 const year = (over: Partial<WrappedYear> = {}): WrappedYear => ({
   year: 2026, cashOuts: 12, months: [0, 0, 0, 0, 0, 0, 0, 0, 2, 3, 4, 3], first: { at: 1789380000, naira: 2410 }, biggest: null,
@@ -56,5 +56,16 @@ describe('loadWrapped', () => {
   it('says "counting" when it is still not finished, and null after repeated failures', async () => {
     expect(await loadWrapped('0x1', async () => year({ complete: false }), async () => {}, 4)).toBe('counting');
     expect(await loadWrapped('0x1', async () => null, async () => {})).toBeNull();
+  });
+});
+
+describe('who is offered their year on Home', () => {
+  const at = Date.parse('2026-12-20T10:00:00Z');
+  it('only people with a cash out in 2026; sends and top-ups do not count', () => {
+    expect(cashedOutThisYear([])).toBe(false);
+    expect(cashedOutThisYear([{ kind: 'send', timestamp: at }, { kind: 'onramp', timestamp: at }])).toBe(false);
+    expect(cashedOutThisYear([{ timestamp: at }])).toBe(true);
+    // Lagos midnight: 23:30 UTC on 31 Dec is already 2027 there
+    expect(cashedOutThisYear([{ timestamp: Date.parse('2026-12-31T23:30:00Z') }])).toBe(false);
   });
 });
