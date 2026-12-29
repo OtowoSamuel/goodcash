@@ -2753,7 +2753,8 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-wr__giant--cover { top: 18cqh; font-size: 77cqw; color: #fff; }
 .gc .gc-wr__giant--first { top: 27.7cqh; font-size: 42.7cqw; }
 .gc .gc-wr__giant--count { top: 28.5cqh; letter-spacing: -0.09em; color: #1c1434; }
-.gc .gc-wr__giant--share { top: 31cqh; letter-spacing: -0.06em; color: #1c1434; z-index: 4; }
+/* In the flow, under the sentences: they grow by a line when naira is shown, and the word must move down with them */
+.gc .gc-wr__body > .gc-wr__giant--share { position: relative; left: auto; right: auto; margin: 0.5cqh 0 0 -2cqw; line-height: 0.88; letter-spacing: -0.06em; color: #1c1434; z-index: 4; }
 .gc .gc-wr__giant--empty { bottom: 21cqh; font-size: 32cqw; color: #1c1434; letter-spacing: -0.05em; }
 .gc .gc-wr__dune { left: 0; width: 100%; pointer-events: none; }
 .gc .gc-wr__dune--cover1 { bottom: 6.2cqh; height: 26.2cqh; z-index: 4; }

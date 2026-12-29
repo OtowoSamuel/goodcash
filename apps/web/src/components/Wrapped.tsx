@@ -305,7 +305,9 @@ export const WrappedStory: React.FC<StoryProps> = ({ wallet, name, avatar, onClo
                     {handle && <b>{handle}</b>}
                   </div>
                   <p className="gc-wr__lead">
-                    {y.cashOuts} {y.cashOuts === 1 ? 'cash out' : 'cash outs'} in 2026.{showNaira && y.nairaComplete ? ` ${naira(y.totalNaira)} to my bank.` : ''} My style is
+                    <span className="gc-wr__line">{y.cashOuts} {y.cashOuts === 1 ? 'cash out' : 'cash outs'} in 2026.</span>{' '}
+                    {showNaira && y.nairaComplete && <><span className="gc-wr__line">{naira(y.totalNaira)} to my bank.</span>{' '}</>}
+                    <span className="gc-wr__line">My style is</span>
                   </p>
                   <p className="gc-wr__giant gc-wr__giant--share" style={{ fontSize: shareSize }}>{styleWords.map((w, k) => <span key={k} className="gc-wr__line">{w}</span>)}</p>
                   <Dune d={DUNE_A} fill="#9d82f0" className="gc-wr__dune gc-wr__dune--share" />
