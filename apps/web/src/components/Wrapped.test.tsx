@@ -23,6 +23,22 @@ describe('Wrapped', () => {
     expect(hide).toHaveBeenCalled();
   });
 
+  it('asks the server once when used the way the app uses it, and stays open when Home redraws', async () => {
+    const ask = vi.fn(async () => new Response(JSON.stringify(y), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', ask);
+    try {
+      const el = () => <div className="gc"><WrappedStory wallet="0x1111111111111111111111111111111111111111" name={null} avatar={null} onClose={() => {}} onCashOut={() => {}} /></div>;
+      const { rerender } = render(el());
+      await screen.findByText(/Your year with GoodCash/);
+      rerender(el());
+      await new Promise((r) => setTimeout(r, 50));
+      expect(screen.getByText(/Your year with GoodCash/)).toBeTruthy();
+      expect(ask).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('walks through the cards with Next and Previous and the arrow keys', async () => {
     story();
     await screen.findByText(/Your year with GoodCash, @brightpalm27/);

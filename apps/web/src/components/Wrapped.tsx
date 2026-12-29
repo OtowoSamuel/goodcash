@@ -59,6 +59,9 @@ function useReducedMotion(): boolean {
 /** Font size for one word so it fills the card's width without running off (Manrope 800 is about 0.6em a letter) */
 const fit = (word: string, max: number) => `${Math.min(max, 160 / Math.max(1, word.length))}cqw`;
 
+/** The number of people by how many digits it has, so the word "people" beside it always fits */
+const PEOPLE_SIZE: Record<number, number> = { 1: 68, 2: 37, 3: 25 };
+
 interface StoryProps {
   wallet: string;
   name: string | null;
@@ -70,7 +73,10 @@ interface StoryProps {
   share?: (y: WrappedYear, opts: ShareOpts, mode: 'share' | 'save') => Promise<void>;
 }
 
-export const WrappedStory: React.FC<StoryProps> = ({ wallet, name, avatar, onClose, onCashOut, load = (w) => loadWrapped(w), share = shareYear }) => {
+/** One function for the life of the page: a new one on every draw made the story load again for ever (29 Dec 2026) */
+const loadYear = (wallet: string) => loadWrapped(wallet);
+
+export const WrappedStory: React.FC<StoryProps> = ({ wallet, name, avatar, onClose, onCashOut, load = loadYear, share = shareYear }) => {
   const [year, setYear] = useState<WrappedYear | null | 'loading' | 'counting'>('loading');
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -259,7 +265,7 @@ export const WrappedStory: React.FC<StoryProps> = ({ wallet, name, avatar, onClo
                 <>
                   <p className="gc-wr__lead">You sent G$ to</p>
                   <div className="gc-wr__people">
-                    <span className="gc-wr__giant gc-wr__giant--people gc-wr__purple">{y.people}</span>
+                    <span className="gc-wr__giant gc-wr__giant--people gc-wr__purple" style={{ fontSize: `${PEOPLE_SIZE[String(y.people).length] ?? 18}cqw` }}>{y.people}</span>
                     <span className="gc-wr__peoplew gc-wr__purple">{y.people === 1 ? 'person' : 'people'}</span>
                   </div>
                   <div className="gc-wr__faces" aria-hidden="true">
