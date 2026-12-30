@@ -127,7 +127,7 @@ export const FirstBonusFlow: React.FC<Props> = ({ wallet, bonus, voteOpen, onVot
         }}>{canClaim ? "Claim today's G$" : 'Come back tomorrow'}</button>
       }>
         <ol className="gc-fb__list">
-          <li><Dot n={1} /><span><b>Claim your free G$ on {bonus.need} days</b><span>They don't have to be in a row</span></span></li>
+          <li><Dot n={1} /><span><b>Claim your free G$ for {bonus.need} days</b><span>They don't have to be in a row</span></span></li>
           <li><Dot n={2} /><span><b>Join us</b><span>Follow on X, and join Telegram or WhatsApp</span></span></li>
           <li><Dot n={3} /><span><b>Add your bank</b><span>Where your naira will go</span></span></li>
           <li><Dot n={4} /><span><b>We add the rest</b><span>Then cash out to your bank</span></span></li>

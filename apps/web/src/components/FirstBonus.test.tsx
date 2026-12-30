@@ -139,7 +139,7 @@ describe('FirstBonusFlow', () => {
 
   it('while claiming, explains the steps and asks for nothing', () => {
     flow(undefined, { days: 1 });
-    expect(screen.getByText('Claim your free G$ on 3 days')).toBeInTheDocument();
+    expect(screen.getByText('Claim your free G$ for 3 days')).toBeInTheDocument();
     expect(screen.queryByLabelText('Your X username')).toBeNull();
   });
 });
