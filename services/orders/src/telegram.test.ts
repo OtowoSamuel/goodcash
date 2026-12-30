@@ -230,10 +230,10 @@ describe('the questions people really ask (22 Dec 2026)', () => {
   });
 
   it('a GoodCash question with no answer: one reply in the group, and the founder is told', async () => {
-    const out = await decide(group('Can I use GoodCash from Ghana?'), { TELEGRAM_OWNER_ID: OWNER }, free);
+    const out = await decide(group('Does GoodCash have a dark colour?'), { TELEGRAM_OWNER_ID: OWNER }, free);
     expect(out[0]).toEqual({ kind: 'send', chatId: -100, text: TEXT.unknownGroup, replyTo: 9 });
     expect(out[1]).toMatchObject({ kind: 'send', chatId: 555 });
-    expect((out[1] as { text: string }).text).toContain('Can I use GoodCash from Ghana?');
+    expect((out[1] as { text: string }).text).toContain('Does GoodCash have a dark colour?');
     expect((out[1] as { text: string }).text).toContain('the group GoodCash');
   });
 
@@ -242,14 +242,14 @@ describe('the questions people really ask (22 Dec 2026)', () => {
   });
 
   it('a private question with no answer says the team was told, and tells the founder', async () => {
-    const out = await decide(dm('Can I use GoodCash from Ghana?'), { TELEGRAM_OWNER_ID: OWNER }, free);
+    const out = await decide(dm('Does GoodCash have a dark colour?'), { TELEGRAM_OWNER_ID: OWNER }, free);
     expect(out[0]).toEqual({ kind: 'send', chatId: 7, text: TEXT.unknownPrivate });
     expect(out[1]).toMatchObject({ kind: 'send', chatId: 555 });
   });
 
   it('the founder is not told twice within a minute from the same chat, and never about their own messages', async () => {
-    expect(await decide(dm('Can I use GoodCash from Ghana?'), { TELEGRAM_OWNER_ID: OWNER }, busy)).toEqual([{ kind: 'send', chatId: 7, text: TEXT.unknownPrivate }]);
-    const own = await decide(dm('Can I use GoodCash from Ghana?', 555), { TELEGRAM_OWNER_ID: OWNER }, free);
+    expect(await decide(dm('Does GoodCash have a dark colour?'), { TELEGRAM_OWNER_ID: OWNER }, busy)).toEqual([{ kind: 'send', chatId: 7, text: TEXT.unknownPrivate }]);
+    const own = await decide(dm('Does GoodCash have a dark colour?', 555), { TELEGRAM_OWNER_ID: OWNER }, free);
     expect(own).toEqual([{ kind: 'send', chatId: 555, text: TEXT.unknownPrivate }]);
   });
 
@@ -278,5 +278,51 @@ describe('the questions people really ask (22 Dec 2026)', () => {
   it('the old "reply here and an admin will check" promise is gone', () => {
     expect(TEXT.naira).not.toMatch(/reply here/i);
     expect(TEXT.naira).toContain('Contact support');
+  });
+});
+
+describe('everyday questions it used to miss (30 Dec 2026)', () => {
+  const cases: Array<[string, string]> = [
+    ['Where can I add my bank details in the app?', 'bank'], ['How do I add my bank?', 'bank'], ['how do i change my bank account', 'bank'],
+    ['which banks do you support', 'bank'], ['Is Opay supported?', 'bank'], ['can i use palmpay', 'bank'],
+    ['I sent to the wrong bank', 'wrongBank'],
+    ['How do I get the bonus?', 'bonus'], ['what is the first cash out bonus', 'bonus'], ['I have claimed 3 days where is my bonus', 'bonus'], ['i no see the bonus', 'bonus'],
+    ['how can i vote', 'vote'], ['where do i vote for goodcash', 'vote'],
+    ['How do I invite friends?', 'invite'], ['is there referral', 'invite'],
+    ['What is G$?', 'about'], ['what is goodcash', 'about'], ['how to start', 'about'], ['wetin be goodcash', 'about'],
+    ['is this app safe', 'safety'], ['how do i download the app', 'install'], ['is there an app on play store', 'install'],
+    ['where is my history', 'history'], ['how long does it take', 'naira'], ['how long does cash out take', 'naira'], ['how long before I can claim again', 'claim'],
+    ['how do i contact support', 'support'], ['is it available in ghana', 'country'], ['can i use it outside nigeria', 'country'],
+    ['where can i see my balance', 'wallet'], ['my balance is zero', 'wallet'], ['how can i earn more g$', 'earn'],
+    ['how many G$ can i cash out', 'maximum'], ['what is the maximum', 'maximum'], ['do i need bvn', 'id'], ['do you need kyc', 'id'],
+    // Still right after the new topics
+    ['my opay has not received the money', 'naira'], ['how do I cash out to my bank account', 'cashout'], ['what is the minimum', 'minimum'], ['How do I cash out?', 'cashout'],
+  ];
+  it.each(cases)('%s → %s', (q, t) => {
+    expect(topicOf(q)).toBe(t);
+    expect(looksLikeQuestion(q)).toBe(true);
+  });
+
+  it('two people asking the same thing both get an answer; the same person is not answered twice', async () => {
+    const taken = new Set<string>();
+    const cool: Cooldowns = { take: async (k) => !taken.has(k) && !!taken.add(k) };
+    const ask = (id: number) => decide(group('How do I add my bank?', { from: { id, first_name: 'Ada' } }), {}, cool);
+    expect(await ask(1)).toHaveLength(1);
+    expect(await ask(2)).toHaveLength(1);
+    expect(await ask(1)).toEqual([]);
+  });
+
+  it('talks about the bonus only while it is running', async () => {
+    const on = { FIRST_BONUS_ENABLED: 'true', FIRST_BONUS_UNTIL: '2027-01-31T22:59:59Z' };
+    const said = async (env: object, at: string) => ((await decide(dm('/bonus'), env, free, Date.parse(at)))[0] as { text: string }).text;
+    expect(await said(on, '2026-12-30T12:00:00Z')).toBe(TEXT.bonus);
+    expect(await said(on, '2027-02-01T00:00:00Z')).toBe(TEXT.bonusOff);
+    expect(await said({ ...on, FIRST_BONUS_ENABLED: 'false' }, '2026-12-30T12:00:00Z')).toBe(TEXT.bonusOff);
+  });
+
+  it('never says how many bonuses there are', () => expect(TEXT.bonus).not.toMatch(/50/));
+
+  it('happy messages in the group stay unanswered', async () => {
+    for (const m of ['I just cashed out and got my money in my bank, thank you', 'Voted for GoodCash!', 'Got my bonus, thanks']) expect(await decide(group(m), {}, free)).toEqual([]);
   });
 });
