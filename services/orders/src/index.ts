@@ -9,6 +9,7 @@
  *   POST /webhooks/paycrest    Receive and verify Paycrest status webhooks
  */
 
+import { runBonusEmails, type BonusEmailEnv } from './bonusEmail';
 import { recordSend, listSends, type SentDeps } from './sentHistory';
 import { giveSendFee, sendFeeStatus, type SendFeeEnv } from './sendFee';
 import { priceLooksWrong, readRelayWatch, watchRelay } from './relayWatch';
@@ -3913,6 +3914,13 @@ export default {
       await watchOnrampPrice(env);
     } catch (e) {
       console.error('[onramp-watch] failed:', e);
+    }
+    // After everything else: a few emails about the first cash out bonus
+    try {
+      const out = await runBonusEmails(env as unknown as BonusEmailEnv);
+      if (out.sent > 0) console.log(`[bonus-emails] sent ${out.sent}`);
+    } catch (e) {
+      console.error('[bonus-emails] failed:', e instanceof Error ? e.name : 'unknown');
     }
     try {
       await watchRelay(env);
