@@ -5,7 +5,7 @@ import { VoteNudge } from './VoteNudge';
 import type { Ballot } from '../lib/vote';
 
 const W = '0x2222222222222222222222222222222222222222';
-const ballot = (over: Partial<Ballot>): Ballot => ({ registered: true, power: 10, allocated: 0, mine: 0, partnerMine: 0, partnerActive: true, available: 10, active: true, spread: 0, projects: 0, ...over });
+const ballot = (over: Partial<Ballot>): Ballot => ({ registered: true, power: 10, allocated: 0, mine: 0, others: [], partnerActive: true, available: 10, active: true, spread: 0, projects: 0, ...over });
 
 describe('VoteNudge', () => {
   it('asks someone who has not voted for GoodCash, and opens the vote screen', async () => {

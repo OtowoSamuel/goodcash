@@ -19,8 +19,7 @@ export function canOfferVote(ballot: Ballot): boolean {
   if (ballot.mine > 0) return false; // already supports GoodCash
   // Not set up yet: the vote screen sets up their points first, so they can vote
   if (!ballot.registered) return true;
-  // Set up: they need free points, and room for one more project
-  return ballot.available > 0 && planVote(ballot, ballot.available).ok;
+  return planVote(ballot).ok;
 }
 
 export function isVotePromptSnoozed(wallet: string, now: number = Date.now()): boolean {

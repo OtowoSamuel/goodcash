@@ -9,7 +9,7 @@ import {
   type Ballot,
   checkCouncilCode,
   confirmVote,
-  estimateBestVote,
+  estimateVoteFee,
   friendlyVoteError,
   loadPendingVote,
   planVote,
@@ -18,15 +18,11 @@ import {
   registerVoter,
   savePendingVote,
   sendVote,
-  VOTE_CHAIN_ID,
-  VOTE_COUNCIL,
   waitForFee,
   type RegisterOutcome,
   type VoteFee,
   type VoteTotals,
 } from '../lib/vote';
-
-const COUNCIL_PAGE = `https://flowstate.network/flow-councils/${VOTE_CHAIN_ID}/${VOTE_COUNCIL}`;
 
 type Phase = 'loading' | 'unavailable' | 'ready' | 'registering' | 'sending' | 'confirming' | 'done' | 'unclear';
 
@@ -47,12 +43,9 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
   const [phase, setPhase] = useState<Phase>('loading');
   const [ballot, setBallot] = useState<Ballot | null>(null);
   const [verified, setVerified] = useState<boolean | null>(null);
-  const [points, setPoints] = useState(0);
-  // The fee is worked out for one particular vote; it stays valid until the chosen points change
-  // `totals` is the vote that was checked (the shared one, or all to GoodCash if sharing would be refused): send exactly that
+  // The fee is worked out for one particular vote. `totals` is the vote that was checked: send exactly that
   const [feeState, setFeeState] = useState<{ for: string; fee: VoteFee | null; totals: VoteTotals | null; failed: boolean } | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [gave, setGave] = useState<{ gc: number; gb: number }>({ gc: 0, gb: 0 });
   // A first-time voter pressed Vote: once their points are set up and the fee is fine, the vote goes on by itself
   const [continueVote, setContinueVote] = useState(false);
   // Verifying signs with this same wallet on our site, then GoodDollar's face check, then back here
@@ -88,7 +81,6 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
       if (!alive.current) return;
       setBallot(b);
       setVerified(v);
-      setPoints(b.available);
       setPhase('ready');
     } catch {
       if (alive.current) setPhase('unavailable');
@@ -100,11 +92,10 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
     const pending = loadPendingVote(wallet);
     if (!pending) return false;
     setPhase('confirming');
-    const r = await confirmVote(pending.hash, { newTotal: pending.newTotal, partnerTotal: pending.partnerTotal }, wallet);
+    const r = await confirmVote(pending.hash, { newTotal: pending.newTotal }, wallet);
     if (!alive.current) return true;
     if (r.status === 'done') {
       savePendingVote(wallet, null);
-      setGave({ gc: r.ballot.mine, gb: pending.partnerTotal === null ? 0 : r.ballot.partnerMine });
       setBallot(r.ballot);
       setPhase('done');
     } else if (r.status === 'failed') {
@@ -123,14 +114,14 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
     })();
   }, [followPending, load]);
 
-  // The network fee for the vote as chosen. Worked out a moment after the slider stops.
-  const plan = ballot ? planVote(ballot, points) : null;
-  const planned = plan && plan.ok ? `${plan.newTotal}/${plan.partnerTotal}` : null;
+  // The network fee for the vote as chosen. Worked out once the ballot is read.
+  const plan = ballot ? planVote(ballot) : null;
+  const planned = plan && plan.ok ? JSON.stringify(plan.votes) : null;
   const feeNow = feeState && feeState.for === planned ? feeState : null;
   const fee = feeNow?.fee ?? null;
   const checked = feeNow?.totals ?? null;
   const feeFailed = feeNow?.failed === true;
-  // The plan is worked out from ballot and points on every render; `planned` stands for it in the effect below
+  // The plan is worked out from the ballot on every render; `planned` stands for it in the effect below
   const planRef = useRef(plan);
   planRef.current = plan;
   useEffect(() => {
@@ -138,8 +129,8 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
     if (phase !== 'ready' || planned === null || !p || !p.ok || feeState?.for === planned) return;
     let live = true;
     const t = setTimeout(() => {
-      estimateBestVote(wallet, p)
-        .then((r) => live && setFeeState({ for: planned, fee: r.fee, totals: r.totals, failed: false }))
+      estimateVoteFee(wallet, p)
+        .then((f) => live && setFeeState({ for: planned, fee: f, totals: p, failed: false }))
         .catch(() => live && setFeeState({ for: planned, fee: null, totals: null, failed: true }));
     }, 250);
     return () => {
@@ -160,7 +151,6 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
         if (!alive.current) return;
         if (r.status === 'done') {
           savePendingVote(wallet, null);
-          setGave({ gc: r.ballot.mine, gb: totals.partnerTotal === null ? 0 : r.ballot.partnerMine });
           setBallot(r.ballot);
           setPhase('done');
         } else if (r.status === 'failed') {
@@ -263,7 +253,6 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
           if (!alive.current) return;
           if (b.registered) {
             setBallot(b);
-            setPoints(b.available);
             setFeeState(null);
             setContinueVote(true);
             setPhase('ready');
@@ -298,7 +287,7 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
   const registered = !!ballot && ballot.registered;
   const needsVerify = phase === 'ready' && !!ballot && ballot.active && !registered && verified === false;
   const firstVote = phase === 'ready' && !!ballot && ballot.active && !registered && verified === true;
-  const noPointsLeft = phase === 'ready' && registered && !!ballot && ballot.available < 1;
+  const points = ballot?.power ?? 0;
   const canVote = phase === 'ready' && !!plan && plan.ok && !!fee && (fee.enough || !feeGiftGone);
 
   const primary = (label: string, onClick: () => void, enabled: boolean) => (
@@ -395,29 +384,12 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
         </div>
       )}
 
-      {noPointsLeft && ballot && ballot.mine === 0 && (
-        <div className="gc-sm" style={{ marginTop: 12 }}>
-          You have used all {ballot.power} of your voting points on other projects. To give some to GoodCash, move them on{' '}
-          <a href={COUNCIL_PAGE} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline', fontWeight: 800 }}>Flow State</a>.
-        </div>
-      )}
-
-      {phase === 'ready' && registered && ballot && ballot.available >= 1 && (
+      {phase === 'ready' && registered && ballot && plan?.ok && (
         <div style={{ marginTop: 14 }}>
-          <label htmlFor="gc-vote-points" className="gc-sm" style={{ fontWeight: 800, display: 'block' }}>
-            How many points do you want to give? <span style={{ fontSize: 20 }}>{points}</span> of {ballot.available}
-          </label>
-          <input
-            id="gc-vote-points"
-            type="range"
-            min={1}
-            max={ballot.available}
-            step={1}
-            value={points}
-            onChange={(e) => setPoints(Number(e.target.value))}
-            disabled={ballot.available === 1}
-            style={{ width: '100%', marginTop: 8, accentColor: '#7c3aed', height: 32 }}
-          />
+          {/* Said before the tap: an email wallet may approve without showing anything */}
+          {ballot.others.length > 0 && (
+            <div className="gc-sm" style={{ fontWeight: 800 }}>All your votes move to GoodCash, including any you gave to other projects.</div>
+          )}
           {checked && (
             <div className="gc-sm" style={{ marginTop: 8 }}>
               Thank you for supporting GoodCash.

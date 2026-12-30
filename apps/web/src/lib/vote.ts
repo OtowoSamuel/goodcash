@@ -17,8 +17,8 @@ export const VOTE_COUNCIL: Address = '0x889e0aadaa3f8b28a794ef70da147827c620a590
 /** GoodCash's funding address in that council: recipient 13 since the old one (recipient 11) was removed after its key was stolen */
 export const GOODCASH_RECIPIENT: Address = '0xfb5ded21c08c8cda342f212419c4904b59550599';
 /**
- * GoodBuildIt, a fellow GoodBuilders project (recipient number 10). Each vote from GoodCash is shared 50/50 with it,
- * the odd point going to GoodCash; GoodBuild's own app shares its voters' points with GoodCash the same way.
+ * GoodBuildIt, a fellow GoodBuilders project (recipient number 10). Votes were shared 50/50 with it until
+ * 30 Dec 2026 (see SHARE_WITH_GOODBUILDIT).
  */
 export const GOODBUILDIT_RECIPIENT: Address = '0xf0449277e30cc9063147bfb9ecdf036bf9d41531';
 /** keccak256 of the council's code, read on chain on 23 November 2026. A changed contract stops voting before anything is signed. */
@@ -74,6 +74,11 @@ export type Eip1193 = { request: (args: { method: string; params?: unknown[] }) 
 
 // --- reading the ballot ---------------------------------------------------------------------------------------
 
+export interface VoteEntry {
+  recipient: Address;
+  amount: number;
+}
+
 export interface Ballot {
   /** The wallet has been given voting points in this council */
   registered: boolean;
@@ -83,8 +88,8 @@ export interface Ballot {
   allocated: number;
   /** Points already given to GoodCash */
   mine: number;
-  /** Points already given to GoodBuildIt */
-  partnerMine: number;
+  /** What the wallet has given to every other project, GoodBuildIt included */
+  others: VoteEntry[];
   /** GoodBuildIt is an active project in the council (otherwise every point goes to GoodCash) */
   partnerActive: boolean;
   /** Points still free to give */
@@ -121,22 +126,17 @@ export async function readBallot(wallet: string, client: ReadClient = publicClie
   // show in the voter's list, but the council no longer counts them: they are free to give again. A removed project
   // reads as the zero address.
   const listed = voter.votes.filter((v) => v.amount > 0n);
-  const stillThere = await Promise.all(
-    listed.map(async (v) => {
-      const a = await read<unknown>(client, 'recipientById', [v.recipientId], blockNumber);
-      return !(typeof a === 'string' && /^0x0{40}$/i.test(a));
-    }),
-  );
-  const given = listed.filter((_, i) => stillThere[i]);
+  const addresses = await Promise.all(listed.map((v) => read<Address>(client, 'recipientById', [v.recipientId], blockNumber)));
+  const given = listed.map((v, i) => ({ ...v, recipient: addresses[i] })).filter((v) => !/^0x0{40}$/i.test(v.recipient));
   const allocated = given.reduce((n, v) => n + Number(v.amount), 0);
   const mine = recipientId === 0n ? 0 : Number(given.find((v) => v.recipientId === recipientId)?.amount ?? 0n);
-  const partnerMine = partnerId === 0n ? 0 : Number(given.find((v) => v.recipientId === partnerId)?.amount ?? 0n);
+  const others = given.filter((v) => v.recipientId !== recipientId).map((v) => ({ recipient: v.recipient, amount: Number(v.amount) }));
   return {
     registered: power > 0,
     power,
     allocated,
     mine,
-    partnerMine,
+    others,
     partnerActive: partnerId !== 0n,
     available: Math.max(0, power - allocated),
     active: recipientId !== 0n,
@@ -174,53 +174,47 @@ export async function readVerified(wallet: string, client: ReadClient = publicCl
 
 // --- working out the vote --------------------------------------------------------------------------------------
 
-/** The totals one vote sets. The contract SETS each project's total, it does not add, so these are totals, not shares. */
+/** One vote: the exact entries sent, and GoodCash's points after it. The contract SETS each project's total, it does not add. */
 export interface VoteTotals {
-  /** GoodCash's points after this vote */
   newTotal: number;
-  /** GoodBuildIt's points after this vote, or null when the vote leaves GoodBuildIt alone */
-  partnerTotal: number | null;
+  votes: VoteEntry[];
 }
 
 /**
- * Votes are shared 50/50 with GoodBuildIt (paused on 4 Dec 2026, turned back on the same day by the founder; turned off
- * again on 16 Dec 2026; turned back on 26 Dec 2026 by the founder, with no change to any screen).
- * Set to false to send every point to GoodCash; the split code and its tests are kept either way.
+ * Share votes 50/50 with GoodBuildIt? Off since 30 Dec 2026 (founder): GoodBuild moved all of its votes to GoodBuildIt.
+ * Change it only when the founder asks.
  */
-export const SHARE_WITH_GOODBUILDIT = true;
+export const SHARE_WITH_GOODBUILDIT = false;
 
-export type VotePlan =
-  | ({ ok: true; /** The same vote with every point to GoodCash, used if the shared vote would be refused */ alone: VoteTotals } & VoteTotals)
-  | { ok: false; reason: 'not_active' | 'not_registered' | 'no_points' | 'too_many' | 'too_many_projects' | 'bad_amount' };
+export type VotePlan = ({ ok: true } & VoteTotals) | { ok: false; reason: 'not_active' | 'not_registered' | 'done' };
 
 /**
- * Half the points (rounded down) to GoodBuildIt, the rest to GoodCash. Everything goes to GoodCash when GoodBuildIt is
- * not active, when only one point is given, or when the voter's project limit leaves room for one new project only.
- * While SHARE_WITH_GOODBUILDIT is false, every point goes to GoodCash.
+ * One tap moves the whole ballot, the same way GoodBuild's does (founder, 30 Dec 2026): every point goes to GoodCash and
+ * every other project is set to zero. The vote screen says so before the tap. Someone who already supports GoodCash and
+ * has no free points is left alone.
  */
-export function planVote(ballot: Ballot, points: number, shareWithGoodBuildIt: boolean = SHARE_WITH_GOODBUILDIT): VotePlan {
+export function planVote(ballot: Ballot, share: boolean = SHARE_WITH_GOODBUILDIT): VotePlan {
   if (!ballot.active) return { ok: false, reason: 'not_active' };
   if (!ballot.registered) return { ok: false, reason: 'not_registered' };
-  if (!Number.isInteger(points) || points < 1) return { ok: false, reason: 'bad_amount' };
-  if (ballot.available < 1) return { ok: false, reason: 'no_points' };
-  if (points > ballot.available) return { ok: false, reason: 'too_many' };
-  // A voter may be limited in how many projects they support; a first vote for a project adds one
-  const room = (added: number) => ballot.spread === 0 || ballot.projects + added <= ballot.spread;
-  const gcNew = ballot.mine === 0 ? 1 : 0;
-  const gbNew = ballot.partnerMine === 0 ? 1 : 0;
-  if (!room(gcNew)) return { ok: false, reason: 'too_many_projects' };
-  const alone: VoteTotals = { newTotal: ballot.mine + points, partnerTotal: null };
-  const share = shareWithGoodBuildIt && ballot.partnerActive && points >= 2 && room(gcNew + gbNew) ? Math.floor(points / 2) : 0;
-  // Other projects are never touched: only GoodCash's and GoodBuildIt's own totals are sent
-  if (share === 0) return { ok: true, ...alone, alone };
-  return { ok: true, newTotal: ballot.mine + points - share, partnerTotal: ballot.partnerMine + share, alone };
+  if (ballot.mine > 0 && ballot.available < 1) return { ok: false, reason: 'done' };
+  const partner = share && ballot.partnerActive && ballot.power >= 2 ? Math.floor(ballot.power / 2) : 0;
+  const isPartner = (a: string) => a.toLowerCase() === GOODBUILDIT_RECIPIENT;
+  const newTotal = ballot.power - partner;
+  const now = new Map<string, number>([[GOODCASH_RECIPIENT, ballot.mine], ...ballot.others.map((o): [string, number] => [o.recipient.toLowerCase(), o.amount])]);
+  const target: VoteEntry[] = [
+    ...ballot.others.filter((o) => !partner || !isPartner(o.recipient)).map((o) => ({ recipient: o.recipient, amount: 0 })),
+    ...(partner ? [{ recipient: GOODBUILDIT_RECIPIENT, amount: partner }] : []),
+    { recipient: GOODCASH_RECIPIENT, amount: newTotal },
+  ];
+  const before = (v: VoteEntry) => now.get(v.recipient.toLowerCase()) ?? 0;
+  // Decreases first, so the running total never goes over the points the wallet has
+  const votes = target.filter((v) => v.amount !== before(v)).sort((x, y) => Number(x.amount > before(x)) - Number(y.amount > before(y)));
+  return votes.length === 0 ? { ok: false, reason: 'done' } : { ok: true, newTotal, votes };
 }
 
-/** The exact transaction: set GoodCash's total, and GoodBuildIt's when it shares the vote. Nothing else is ever sent. */
+/** The exact transaction for this vote. Nothing else is ever sent. */
 export function voteData(t: VoteTotals): `0x${string}` {
-  const votes = [{ recipient: GOODCASH_RECIPIENT, amount: BigInt(t.newTotal) }];
-  if (t.partnerTotal !== null) votes.push({ recipient: GOODBUILDIT_RECIPIENT, amount: BigInt(t.partnerTotal) });
-  return encodeFunctionData({ abi: COUNCIL_ABI, functionName: 'vote', args: [votes] });
+  return encodeFunctionData({ abi: COUNCIL_ABI, functionName: 'vote', args: [t.votes.map((v) => ({ recipient: v.recipient, amount: BigInt(v.amount) }))] });
 }
 
 // --- the network fee -------------------------------------------------------------------------------------------
@@ -257,20 +251,6 @@ export async function estimateVoteFee(wallet: string, totals: VoteTotals, client
   const need = (gas * price * PRICE_NUM) / PRICE_DEN;
   const toCelo = (w: bigint) => Number(w) / 1e18;
   return { gas, feeCelo: toCelo(estimate * price), needCelo: toCelo(need), haveCelo: toCelo(balance), enough: balance >= need };
-}
-
-/**
- * The fee for the shared vote. If the council would refuse it, the same points all to GoodCash instead, so a problem
- * with sharing never stops someone voting. Returns the vote that was checked: send exactly that one.
- */
-export async function estimateBestVote(wallet: string, plan: VoteTotals & { alone: VoteTotals }, client: FeeClient = publicClient() as unknown as FeeClient): Promise<{ fee: VoteFee; totals: VoteTotals }> {
-  const shared: VoteTotals = { newTotal: plan.newTotal, partnerTotal: plan.partnerTotal };
-  if (shared.partnerTotal === null) return { fee: await estimateVoteFee(wallet, shared, client), totals: shared };
-  try {
-    return { fee: await estimateVoteFee(wallet, shared, client), totals: shared };
-  } catch {
-    return { fee: await estimateVoteFee(wallet, plan.alone, client), totals: plan.alone };
-  }
 }
 
 // --- turning voting on -----------------------------------------------------------------------------------------
@@ -376,7 +356,8 @@ async function assertSameAccount(provider: Eip1193, wallet: string): Promise<voi
 
 // --- casting the vote ------------------------------------------------------------------------------------------
 
-export interface PendingVote extends VoteTotals {
+export interface PendingVote {
+  newTotal: number;
   hash: `0x${string}`;
   at: number;
 }
@@ -385,11 +366,9 @@ const pendingKey = (wallet: string) => `goodcash_vote_pending_${wallet.toLowerCa
 
 export function loadPendingVote(wallet: string): PendingVote | null {
   try {
-    const v = JSON.parse(localStorage.getItem(pendingKey(wallet)) ?? 'null') as (Omit<PendingVote, 'partnerTotal'> & { partnerTotal?: unknown }) | null;
+    const v = JSON.parse(localStorage.getItem(pendingKey(wallet)) ?? 'null') as PendingVote | null;
     if (!v || !/^0x[0-9a-fA-F]{64}$/.test(v.hash) || !Number.isInteger(v.newTotal)) return null;
-    // A vote saved before sharing began has no partner total: it only set GoodCash's
-    const partnerTotal = Number.isInteger(v.partnerTotal) ? (v.partnerTotal as number) : null;
-    return { hash: v.hash, newTotal: v.newTotal, partnerTotal, at: v.at };
+    return { hash: v.hash, newTotal: v.newTotal, at: v.at };
   } catch {
     return null;
   }
@@ -406,8 +385,8 @@ export function savePendingVote(wallet: string, v: PendingVote | null): void {
 
 export type VoteOutcome = { status: 'done'; ballot: Ballot } | { status: 'failed' } | { status: 'unclear' };
 
-/** Wait for a sent vote, then confirm from the council itself that GoodCash (and GoodBuildIt, when shared) now have the points. */
-export async function confirmVote(hash: `0x${string}`, totals: VoteTotals, wallet: string, client = publicClient()): Promise<VoteOutcome> {
+/** Wait for a sent vote, then confirm from the council itself that GoodCash now has the points. */
+export async function confirmVote(hash: `0x${string}`, totals: Pick<VoteTotals, 'newTotal'>, wallet: string, client = publicClient()): Promise<VoteOutcome> {
   let receipt;
   try {
     receipt = await client.waitForTransactionReceipt({ hash, confirmations: 3, timeout: 150_000 });
@@ -416,8 +395,7 @@ export async function confirmVote(hash: `0x${string}`, totals: VoteTotals, walle
   }
   if (receipt.status !== 'success') return { status: 'failed' };
   const ballot = await readBallot(wallet, client as unknown as ReadClient, receipt.blockNumber);
-  const partnerOk = totals.partnerTotal === null || ballot.partnerMine === totals.partnerTotal;
-  return ballot.mine === totals.newTotal && partnerOk ? { status: 'done', ballot } : { status: 'unclear' };
+  return ballot.mine === totals.newTotal ? { status: 'done', ballot } : { status: 'unclear' };
 }
 
 /** Send the vote from the customer's own wallet. The wallet asks them to approve; nothing happens without that. */
@@ -427,7 +405,7 @@ export async function sendVote(wallet: string, totals: VoteTotals, gas: bigint, 
   await ensureCeloChain(provider);
   const walletClient = createWalletClient({ chain: celo, transport: custom(provider) });
   const hash = await walletClient.sendTransaction({ account: wallet as Address, chain: celo, to: VOTE_COUNCIL, data: voteData(totals), gas });
-  savePendingVote(wallet, { hash, newTotal: totals.newTotal, partnerTotal: totals.partnerTotal, at: Date.now() });
+  savePendingVote(wallet, { hash, newTotal: totals.newTotal, at: Date.now() });
   return hash;
 }
 

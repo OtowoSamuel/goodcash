@@ -5,7 +5,7 @@ import type { Ballot } from './vote';
 
 const W = '0xAbC0000000000000000000000000000000000001';
 const ballot = (o: Partial<Ballot> = {}): Ballot => ({
-  registered: true, power: 10, allocated: 0, mine: 0, partnerMine: 0, partnerActive: true, available: 10, active: true, spread: 0, projects: 0, ...o,
+  registered: true, power: 10, allocated: 0, mine: 0, others: [], partnerActive: true, available: 10, active: true, spread: 0, projects: 0, ...o,
 });
 
 // A plain in-memory storage (this test setup has none of its own)
@@ -33,11 +33,8 @@ describe('canOfferVote', () => {
   it('does not offer when voting for GoodCash is closed', () => {
     expect(canOfferVote(ballot({ active: false }))).toBe(false);
   });
-  it('does not offer when every point is already given elsewhere', () => {
-    expect(canOfferVote(ballot({ allocated: 10, available: 0, projects: 2 }))).toBe(false);
-  });
-  it('does not offer when the voter cannot support another project', () => {
-    expect(canOfferVote(ballot({ spread: 2, projects: 2, allocated: 5, available: 5 }))).toBe(false);
+  it('offers when every point is on other projects, because one tap moves them', () => {
+    expect(canOfferVote(ballot({ others: [{ recipient: '0x00000000000000000000000000000000000000d5', amount: 10 }], allocated: 10, available: 0, projects: 1 }))).toBe(true);
   });
   it('offers to a verified person whose points are not set up yet (the vote screen sets them up)', () => {
     expect(canOfferVote(ballot({ registered: false, power: 0, available: 0 }))).toBe(true);
@@ -142,8 +139,8 @@ describe('useVotePrompt', () => {
 
   it('after a claim, asks again for someone who has not voted (when not snoozed)', async () => {
     vi.useFakeTimers();
-    // On opening the app they had voted elsewhere with every point; by the claim they have free points again
-    const readBallot = vi.fn().mockResolvedValueOnce(ballot({ allocated: 10, available: 0, projects: 2 })).mockResolvedValue(ballot());
+    // Voting was closed when they opened the app; by the claim it is open
+    const readBallot = vi.fn().mockResolvedValueOnce(ballot({ active: false })).mockResolvedValue(ballot());
     const { result } = renderHook(() => useVotePrompt(W, 'verified', true, { readBallot }));
     await flush();
     expect(result.current.open).toBe(false);

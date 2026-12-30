@@ -6,7 +6,6 @@ import {
   askForVoteFee,
   checkCouncilCode,
   COUNCIL_CODE_HASH,
-  estimateBestVote,
   GOODBUILDIT_RECIPIENT,
   buildClaimMessage,
   buildFeeMessage,
@@ -15,7 +14,7 @@ import {
   friendlyVoteError,
   GOODCASH_RECIPIENT,
   loadPendingVote,
-  planVote as planVoteDefault,
+  planVote,
   readBallot,
   readVerified,
   registerVoter,
@@ -36,8 +35,12 @@ vi.mock('./router', () => ({
 }));
 
 const WALLET = '0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF';
-const base: Ballot = { registered: true, power: 10, allocated: 0, mine: 0, partnerMine: 0, partnerActive: true, available: 10, active: true, spread: 0, projects: 0 };
-const T = (newTotal: number, partnerTotal: number | null = null) => ({ newTotal, partnerTotal });
+const base: Ballot = { registered: true, power: 10, allocated: 0, mine: 0, others: [], partnerActive: true, available: 10, active: true, spread: 0, projects: 0 };
+const DROPS = '0x00000000000000000000000000000000000000d5' as const;
+const gc = (amount: number) => ({ recipient: GOODCASH_RECIPIENT, amount });
+const gb = (amount: number) => ({ recipient: GOODBUILDIT_RECIPIENT, amount });
+const drops = (amount: number) => ({ recipient: DROPS, amount });
+const T = (newTotal: number) => ({ newTotal, votes: [drops(0), gc(newTotal)] });
 
 beforeEach(() => {
   const data = new Map<string, string>();
@@ -49,53 +52,32 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe('planVote shares with GoodBuildIt by default', () => {
-  it('is on: the default plan is the shared plan', () => {
-    expect(SHARE_WITH_GOODBUILDIT).toBe(true);
-    expect(planVoteDefault(base, 10)).toEqual(planVoteDefault(base, 10, true));
-    expect(planVoteDefault(base, 10, false)).toEqual({ ok: true, newTotal: 10, partnerTotal: null, alone: T(10) });
+describe('planVote: one tap moves every point to GoodCash', () => {
+  it('does not share with GoodBuildIt', () => {
+    expect(SHARE_WITH_GOODBUILDIT).toBe(false);
   });
-});
-
-// The split (SHARE_WITH_GOODBUILDIT = true)
-describe('planVote (shared 50/50 with GoodBuildIt)', () => {
-  const planVote = (b: Ballot, p: number) => planVoteDefault(b, p, true);
-  const totals = (p: ReturnType<typeof planVote>) => (p.ok ? { newTotal: p.newTotal, partnerTotal: p.partnerTotal } : p);
-  it('10 points: 5 to GoodCash and 5 to GoodBuildIt', () => {
-    expect(planVote(base, 10)).toEqual({ ok: true, newTotal: 5, partnerTotal: 5, alone: T(10) });
+  it('free points all go to GoodCash', () => {
+    expect(planVote(base)).toEqual({ ok: true, newTotal: 10, votes: [gc(10)] });
+    expect(planVote({ ...base, power: 500, available: 500 })).toEqual({ ok: true, newTotal: 500, votes: [gc(500)] });
   });
-  it('7 points: the odd point goes to GoodCash (4 and 3)', () => {
-    expect(totals(planVote({ ...base, power: 7, available: 7 }, 7))).toEqual(T(4, 3));
+  it('points on other projects move too: they are set to zero first, then GoodCash gets everything', () => {
+    expect(planVote({ ...base, others: [gb(6), drops(4)], allocated: 10, available: 0, projects: 2 })).toEqual({ ok: true, newTotal: 10, votes: [gb(0), drops(0), gc(10)] });
   });
-  it('1 point: all to GoodCash, GoodBuildIt left alone', () => {
-    expect(totals(planVote(base, 1))).toEqual(T(1));
+  it('sends totals: points already with GoodCash are counted once', () => {
+    expect(planVote({ ...base, mine: 2, others: [drops(3)], allocated: 5, available: 5, projects: 2 })).toEqual({ ok: true, newTotal: 10, votes: [drops(0), gc(10)] });
   });
-  it('all to GoodCash when GoodBuildIt is not an active project', () => {
-    expect(totals(planVote({ ...base, partnerActive: false }, 10))).toEqual(T(10));
+  it('changes nothing for someone who already supports GoodCash and has no free points', () => {
+    expect(planVote({ ...base, mine: 10, allocated: 10, available: 0, projects: 1 })).toEqual({ ok: false, reason: 'done' });
+    expect(planVote({ ...base, mine: 5, others: [gb(5)], allocated: 10, available: 0, projects: 2 })).toEqual({ ok: false, reason: 'done' });
   });
-  it('sends TOTALS, not shares: existing support stays and grows (the contract sets the total, it does not add)', () => {
-    // 2 already with GoodCash, 1 with GoodBuildIt, 3 elsewhere, 4 free: GoodCash 2+2, GoodBuildIt 1+2
-    expect(totals(planVote({ ...base, mine: 2, partnerMine: 1, allocated: 6, available: 4, projects: 3 }, 4))).toEqual(T(4, 3));
+  it('refuses when voting is closed or the points are not set up', () => {
+    expect(planVote({ ...base, active: false })).toEqual({ ok: false, reason: 'not_active' });
+    expect(planVote({ ...base, registered: false, power: 0, available: 0 })).toEqual({ ok: false, reason: 'not_registered' });
   });
-  it('refuses what it cannot do, with a reason each', () => {
-    expect(planVote({ ...base, active: false }, 1)).toEqual({ ok: false, reason: 'not_active' });
-    expect(planVote({ ...base, registered: false, power: 0, available: 0 }, 1)).toEqual({ ok: false, reason: 'not_registered' });
-    expect(planVote({ ...base, allocated: 10, available: 0, projects: 1 }, 1)).toEqual({ ok: false, reason: 'no_points' });
-    expect(planVote(base, 11)).toEqual({ ok: false, reason: 'too_many' });
-    for (const bad of [0, -1, 1.5, NaN]) expect(planVote(base, bad)).toEqual({ ok: false, reason: 'bad_amount' });
-  });
-  it('respects a limit on how many projects one voter can support', () => {
-    // full: no room even for GoodCash
-    expect(planVote({ ...base, spread: 3, projects: 3, allocated: 5, available: 5 }, 2)).toEqual({ ok: false, reason: 'too_many_projects' });
-    // room for one new project only: all to GoodCash
-    expect(totals(planVote({ ...base, spread: 3, projects: 2, allocated: 5, available: 5 }, 2))).toEqual(T(2));
-    // room for two: shared
-    expect(totals(planVote({ ...base, spread: 4, projects: 2, allocated: 5, available: 5 }, 2))).toEqual(T(1, 1));
-    // already supporting both: nothing new is added, so it can share even at the limit
-    expect(totals(planVote({ ...base, spread: 2, projects: 2, mine: 2, partnerMine: 2, allocated: 4, available: 6 }, 6))).toEqual(T(5, 5));
-  });
-  it('works for a voter with more than ten points', () => {
-    expect(totals(planVote({ ...base, power: 500, available: 500 }, 500))).toEqual(T(250, 250));
+  it('if sharing is ever switched back on: half each, decreases before increases', () => {
+    expect(planVote({ ...base, power: 7, available: 7 }, true)).toEqual({ ok: true, newTotal: 4, votes: [gb(3), gc(4)] });
+    expect(planVote({ ...base, others: [gb(10)], allocated: 10, available: 0 }, true)).toEqual({ ok: true, newTotal: 5, votes: [gb(5), gc(5)] });
+    expect(planVote({ ...base, partnerActive: false }, true)).toEqual({ ok: true, newTotal: 10, votes: [gc(10)] });
   });
 });
 
@@ -108,11 +90,8 @@ describe('voteData', () => {
     expect(d.functionName).toBe('vote');
     return (d.args as unknown as [Array<{ recipient: string; amount: bigint }>])[0].map((v) => [v.recipient.toLowerCase(), v.amount]);
   };
-  it('a shared vote sets GoodCash first, then GoodBuildIt, and nothing else', () => {
-    expect(decode(voteData(T(5, 5)))).toEqual([[GOODCASH_RECIPIENT, 5n], [GOODBUILDIT_RECIPIENT, 5n]]);
-  });
-  it('a vote for GoodCash alone has only GoodCash in it', () => {
-    expect(decode(voteData(T(7)))).toEqual([[GOODCASH_RECIPIENT, 7n]]);
+  it('holds exactly the planned entries, in order', () => {
+    expect(decode(voteData({ newTotal: 10, votes: [gb(0), drops(0), gc(10)] }))).toEqual([[GOODBUILDIT_RECIPIENT, 0n], [DROPS, 0n], [GOODCASH_RECIPIENT, 10n]]);
   });
 });
 
@@ -134,13 +113,14 @@ describe('readBallot', () => {
     readContract: vi.fn(async (a: { functionName: string; args?: unknown[] }) => {
       if (a.functionName === 'recipientIdByAddress') return String(a.args?.[0]).toLowerCase() === GOODBUILDIT_RECIPIENT ? (ids.gb ?? 10n) : (ids.gc ?? 11n);
       if (a.functionName === 'maxVotingSpread') return spread;
+      if (a.functionName === 'recipientById') return a.args?.[0] === 10n ? GOODBUILDIT_RECIPIENT : DROPS;
       return voter;
     }),
   });
 
-  it('adds up what a voter has given and finds GoodCash\'s and GoodBuildIt\'s shares', async () => {
+  it('adds up what a voter has given and finds GoodCash\'s points and every other project\'s', async () => {
     const b = await readBallot(WALLET, client({ votingPower: 10n, votes: [{ recipientId: 11n, amount: 2n }, { recipientId: 10n, amount: 1n }, { recipientId: 3n, amount: 4n }] }) as never);
-    expect(b).toEqual({ registered: true, power: 10, allocated: 7, mine: 2, partnerMine: 1, partnerActive: true, available: 3, active: true, spread: 0, projects: 3 });
+    expect(b).toEqual({ registered: true, power: 10, allocated: 7, mine: 2, others: [gb(1), drops(4)], partnerActive: true, available: 3, active: true, spread: 0, projects: 3 });
   });
   it('does not count points left on a project the council removed (they are free to give again)', async () => {
     const c = client({ votingPower: 20n, votes: [{ recipientId: 11n, amount: 10n }, { recipientId: 10n, amount: 10n }] }, { gc: 13n });
@@ -150,7 +130,7 @@ describe('readBallot', () => {
         a.functionName === 'recipientById' ? (a.args?.[0] === 11n ? '0x0000000000000000000000000000000000000000' : GOODBUILDIT_RECIPIENT) : base(a),
     };
     const b = await readBallot(WALLET, council as never);
-    expect(b).toMatchObject({ power: 20, allocated: 10, mine: 0, partnerMine: 10, available: 10, projects: 1, active: true });
+    expect(b).toMatchObject({ power: 20, allocated: 10, mine: 0, others: [gb(10)], available: 10, projects: 1, active: true });
   });
   it('ignores projects given zero points', async () => {
     const b = await readBallot(WALLET, client({ votingPower: 10n, votes: [{ recipientId: 3n, amount: 0n }] }) as never);
@@ -159,7 +139,7 @@ describe('readBallot', () => {
   it('says not registered for a wallet with no points, and not active when a project is not in the council', async () => {
     expect((await readBallot(WALLET, client({ votingPower: 0n, votes: [] }) as never)).registered).toBe(false);
     expect((await readBallot(WALLET, client({ votingPower: 10n, votes: [] }, { gc: 0n }) as never)).active).toBe(false);
-    expect((await readBallot(WALLET, client({ votingPower: 10n, votes: [] }, { gb: 0n }) as never))).toMatchObject({ active: true, partnerActive: false, partnerMine: 0 });
+    expect((await readBallot(WALLET, client({ votingPower: 10n, votes: [] }, { gb: 0n }) as never))).toMatchObject({ active: true, partnerActive: false, others: [] });
   });
   it('reads at the block it is asked to', async () => {
     const c = client({ votingPower: 10n, votes: [] });
@@ -176,7 +156,7 @@ describe('estimateVoteFee', () => {
   });
 
   it('asks for 30% more gas and 50% more than today\'s price, and says whether the wallet has enough', async () => {
-    const fee = await estimateVoteFee(WALLET, T(5, 5), client(10n ** 18n));
+    const fee = await estimateVoteFee(WALLET, T(5), client(10n ** 18n));
     expect(fee.gas).toBe(520_000n);
     expect(fee.feeCelo).toBeCloseTo(0.01, 6); // 400,000 x 25 gwei
     expect(fee.needCelo).toBeCloseTo(0.0195, 6); // 520,000 x 25 gwei x 1.5
@@ -189,39 +169,12 @@ describe('estimateVoteFee', () => {
   });
   it('simulates the exact vote from the customer\'s wallet to the council', async () => {
     const c = client(10n ** 18n);
-    await estimateVoteFee(WALLET, T(2, 2), c);
-    expect(c.estimateGas).toHaveBeenCalledWith({ account: WALLET, to: VOTE_COUNCIL, data: voteData(T(2, 2)) });
+    await estimateVoteFee(WALLET, T(2), c);
+    expect(c.estimateGas).toHaveBeenCalledWith({ account: WALLET, to: VOTE_COUNCIL, data: voteData(T(2)) });
   });
   it('throws when the contract would refuse the vote, so it is never offered', async () => {
     const c = { ...client(10n ** 18n), estimateGas: vi.fn(async () => { throw new Error('execution reverted'); }) };
     await expect(estimateVoteFee(WALLET, T(4), c)).rejects.toThrow('reverted');
-  });
-});
-
-describe('estimateBestVote', () => {
-  const plan = { newTotal: 5, partnerTotal: 5, alone: T(10) };
-  const client = (refuseShared: boolean, refuseAlone = false) => ({
-    estimateGas: vi.fn(async (a: { data: `0x${string}` }) => {
-      const shared = a.data === voteData(T(5, 5));
-      if ((shared && refuseShared) || (!shared && refuseAlone)) throw new Error('execution reverted');
-      return 400_000n;
-    }),
-    getGasPrice: vi.fn(async () => 25_000_000_000n),
-    getBalance: vi.fn(async () => 10n ** 18n),
-  });
-  it('checks the shared vote and returns it when the council accepts it', async () => {
-    expect((await estimateBestVote(WALLET, plan, client(false))).totals).toEqual(T(5, 5));
-  });
-  it('falls back to all points for GoodCash when the shared vote would be refused, so a sharing problem never stops a vote', async () => {
-    expect((await estimateBestVote(WALLET, plan, client(true))).totals).toEqual(T(10));
-  });
-  it('still throws when even the GoodCash-only vote would be refused', async () => {
-    await expect(estimateBestVote(WALLET, plan, client(true, true))).rejects.toThrow('reverted');
-  });
-  it('checks once when the vote is not shared', async () => {
-    const c = client(false);
-    expect((await estimateBestVote(WALLET, { ...T(1), alone: T(1) }, c)).totals).toEqual(T(1));
-    expect(c.estimateGas).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -382,15 +335,15 @@ describe('sendVote', () => {
         throw new Error(`unexpected ${method}`);
       }),
     };
-    expect(await sendVote(WALLET, T(3, 3), 520_000n, provider)).toBe(HASH);
+    expect(await sendVote(WALLET, T(3), 520_000n, provider)).toBe(HASH);
     const tx = sent[0] as { from: string; to: string; data: string; value?: string };
     expect(tx.to.toLowerCase()).toBe(VOTE_COUNCIL);
-    expect(tx.data).toBe(voteData(T(3, 3)));
+    expect(tx.data).toBe(voteData(T(3)));
     expect(tx.value ?? '0x0').toMatch(/^0x0*$/);
-    expect(loadPendingVote(WALLET)).toMatchObject({ hash: HASH, newTotal: 3, partnerTotal: 3 });
+    expect(loadPendingVote(WALLET)).toMatchObject({ hash: HASH, newTotal: 3 });
 
     const wrong = { request: vi.fn(async () => ['0x0000000000000000000000000000000000000001']) };
-    await expect(sendVote(WALLET, T(3, 3), 520_000n, wrong)).rejects.toThrow('WRONG_ACCOUNT');
+    await expect(sendVote(WALLET, T(3), 520_000n, wrong)).rejects.toThrow('WRONG_ACCOUNT');
   });
 });
 
@@ -405,20 +358,14 @@ describe('confirmVote', () => {
       readContract: vi.fn(async (a: { functionName: string; args?: unknown[] }) => {
         if (a.functionName === 'recipientIdByAddress') return String(a.args?.[0]).toLowerCase() === GOODBUILDIT_RECIPIENT ? 10n : 11n;
         if (a.functionName === 'maxVotingSpread') return 0;
+        if (a.functionName === 'recipientById') return DROPS;
         return { votingPower: 10n, votes: [{ recipientId: 11n, amount: mine }, { recipientId: 10n, amount: partner }] };
       }),
     }) as never;
 
-  it('is done only when the council itself shows both projects with their points', async () => {
-    const r = await confirmVote(HASH, T(5, 5), WALLET, client({ status: 'success', blockNumber: 5n }, 5n, 5n));
-    expect(r).toMatchObject({ status: 'done', ballot: { mine: 5, partnerMine: 5 } });
-  });
-  it('a GoodCash-only vote does not look at GoodBuildIt', async () => {
-    expect(await confirmVote(HASH, T(10), WALLET, client({ status: 'success', blockNumber: 5n }, 10n, 3n))).toMatchObject({ status: 'done' });
-  });
-  it('is not done when the receipt says success but either project\'s points are not there', async () => {
-    expect(await confirmVote(HASH, T(5, 5), WALLET, client({ status: 'success', blockNumber: 5n }, 4n, 5n))).toEqual({ status: 'unclear' });
-    expect(await confirmVote(HASH, T(5, 5), WALLET, client({ status: 'success', blockNumber: 5n }, 5n, 0n))).toEqual({ status: 'unclear' });
+  it('is done only when the council itself shows GoodCash with the points', async () => {
+    expect(await confirmVote(HASH, T(10), WALLET, client({ status: 'success', blockNumber: 5n }, 10n))).toMatchObject({ status: 'done', ballot: { mine: 10 } });
+    expect(await confirmVote(HASH, T(10), WALLET, client({ status: 'success', blockNumber: 5n }, 4n, 6n))).toEqual({ status: 'unclear' });
   });
   it('says failed for a reverted transaction, and unclear when it cannot be seen yet (never "send again")', async () => {
     expect(await confirmVote(HASH, T(10), WALLET, client({ status: 'reverted', blockNumber: 5n }, 0n))).toEqual({ status: 'failed' });
@@ -429,16 +376,16 @@ describe('confirmVote', () => {
 describe('pending vote and plain words', () => {
   it('remembers a sent vote per wallet and forgets it when asked', () => {
     const HASH = `0x${'ef'.repeat(32)}` as `0x${string}`;
-    savePendingVote(WALLET, { hash: HASH, newTotal: 3, partnerTotal: 2, at: 1 });
-    expect(loadPendingVote(WALLET)).toEqual({ hash: HASH, newTotal: 3, partnerTotal: 2, at: 1 });
+    savePendingVote(WALLET, { hash: HASH, newTotal: 3, at: 1 });
+    expect(loadPendingVote(WALLET)).toEqual({ hash: HASH, newTotal: 3, at: 1 });
     expect(loadPendingVote('0x0000000000000000000000000000000000000001')).toBeNull();
     savePendingVote(WALLET, null);
     expect(loadPendingVote(WALLET)).toBeNull();
   });
-  it('reads a vote saved before sharing began as a GoodCash-only vote', () => {
+  it('still follows a vote saved before this change', () => {
     const HASH = `0x${'ef'.repeat(32)}`;
-    localStorage.setItem(`goodcash_vote_pending_${WALLET.toLowerCase()}`, JSON.stringify({ hash: HASH, newTotal: 4, at: 1 }));
-    expect(loadPendingVote(WALLET)).toEqual({ hash: HASH, newTotal: 4, partnerTotal: null, at: 1 });
+    localStorage.setItem(`goodcash_vote_pending_${WALLET.toLowerCase()}`, JSON.stringify({ hash: HASH, newTotal: 4, partnerTotal: 4, at: 1 }));
+    expect(loadPendingVote(WALLET)).toEqual({ hash: HASH, newTotal: 4, at: 1 });
   });
   it('ignores a damaged saved vote', () => {
     localStorage.setItem(`goodcash_vote_pending_${WALLET.toLowerCase()}`, '{"hash":"nope","newTotal":"x"}');
