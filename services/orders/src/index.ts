@@ -20,6 +20,7 @@ import { watchPayoutPrice, payoutHealth } from './payoutWatch';
 import { handleStats } from './stats';
 import { canCoverPartnerFee, giveCashOutFee, givePartnerCashOutFee, cashOutFeeStatus, type CashOutFeeEnv } from './cashOutFee';
 import { bonusFor, payFirstCashOutBonus, type BonusEnv } from './bonus';
+import { firstBonusFor, firstBonusStatus, giveFirstBonus, liveFirstBonusDeps, parseFirstBonusBody, type FirstBonusEnv } from './firstBonus';
 import { handleTelegramWebhook, runTelegramSchedule, WEBHOOK_PATH as TELEGRAM_WEBHOOK_PATH } from './telegram';
 import { countTopUpSafely } from './topupStats';
 import { handleVerified, verifiedGate } from './verified';
@@ -27,10 +28,13 @@ import { handleReferralStats } from './referralStats';
 import { z } from 'zod';
 import { handleV1, isV1Path, partnerOrderUpdated, runPartnerSchedule, type V1Deps } from './v1';
 import { processLiveApprovals } from './v1/liveKeys';
+import { minimumG } from './v1/pricing';
+import { getLiveQuote, gToWei, type EthCall } from '@goodcash/core';
+import { rootsOf } from './verified';
 import { clearWorkIfIdle, markWork, shouldList } from './v1/work';
 import { claimLock, type Claim } from './lock';
 import { askClaimGas } from './claimGas';
-import { checkWaitingFriends, inviterFrom, isWallet, joinReferral, liveChain, payRewards, referralSummary, rpcFor, type ReferralEnv } from './referral';
+import { checkWaitingFriends, G_TOKEN, inviterFrom, isWallet, joinReferral, liveChain, payRewards, referralSummary, rpcFor, type ReferralEnv } from './referral';
 import { recordClaim, type ClaimRecordEnv } from './claimRecord';
 import { parseRegisterBody, registerWithFlowState } from './vote';
 import { giveVoteFee, tankStatusInfo, tankStatus, personOf, type TankEnv, type TankDeps } from './voteTank';
@@ -3382,13 +3386,13 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   if (m === 'POST' && pathname === TELEGRAM_WEBHOOK_PATH) return handleTelegramWebhook(request, env, { readMoneyPeople: () => readMoneyPeople(env), readRate: () => fetchNgnRate(env) });
 
   // Read-only endpoints share a looser limit (many people sit behind one phone-network address)
-  if (m === 'GET' && (pathname === '/rates' || pathname === '/onramp/quote' || /^\/(institutions|orders|swaps\/0x)/i.test(pathname) || pathname === '/stats' || pathname === '/referral/me' || pathname === '/referral/stats' || pathname === '/vote/tank/status' || pathname === '/verified' || pathname === '/campaigns' || pathname === '/bonus/me' || pathname === '/profile')) {
+  if (m === 'GET' && (pathname === '/rates' || pathname === '/onramp/quote' || /^\/(institutions|orders|swaps\/0x)/i.test(pathname) || pathname === '/stats' || pathname === '/referral/me' || pathname === '/referral/stats' || pathname === '/vote/tank/status' || pathname === '/verified' || pathname === '/campaigns' || pathname === '/bonus/me' || pathname === '/first-bonus' || pathname === '/profile')) {
     const limited = await checkRateLimit(request, env, 'read', 'read');
     if (limited) return limited;
   }
 
   // Requests that carry free text can't be huge
-  if (m === 'POST' && (['/support', '/diag', '/notify', '/vote/register', '/vote/tank', '/cashout/fee', '/send/fee', '/profile'].includes(pathname) || /^\/onramp\/orders\/[^/]+\/(notify|arrived)$/i.test(pathname))) {
+  if (m === 'POST' && (['/support', '/diag', '/notify', '/vote/register', '/vote/tank', '/cashout/fee', '/send/fee', '/first-bonus', '/profile'].includes(pathname) || /^\/onramp\/orders\/[^/]+\/(notify|arrived)$/i.test(pathname))) {
     if (Number(request.headers.get('Content-Length') ?? '0') > 16_384) return err('Request too large', 413);
   }
 
@@ -3587,6 +3591,36 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   if (m === 'GET' && pathname === '/bonus/me') {
     const wallet = url.searchParams.get('wallet') ?? '';
     return json(await bonusFor(env as unknown as BonusEnv, wallet).catch(() => ({ state: 'none', naira: 300, endsAt: null })), 200, { 'Cache-Control': 'no-store' });
+  }
+
+  // First cash out bonus (firstBonus.ts): what the Home row shows, and asking for it. Off unless FIRST_BONUS_ENABLED
+  if (m === 'GET' && pathname === '/first-bonus') {
+    const fb = env as unknown as FirstBonusEnv;
+    const state = await firstBonusFor(fb, url.searchParams.get('wallet') ?? '', { now: Date.now, roots: (w) => rootsOf(fb, w) }).catch(() => ({ state: 'none' }));
+    return json(state, 200, { 'Cache-Control': 'no-store' });
+  }
+  if (m === 'POST' && pathname === '/first-bonus') {
+    const limited = await checkRateLimit(request, env, 'first-bonus', 'strict');
+    if (limited) return limited;
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return err('Invalid JSON body');
+    }
+    const input = parseFirstBonusBody(body);
+    if (!input) return err('Please try again.', 400);
+    const rpc = rpcFor(env);
+    const call: EthCall = async (to, data) => (await rpc('eth_call', [{ to, data }, 'latest'])) as `0x${string}`;
+    const result = await giveFirstBonus(env as unknown as FirstBonusEnv, input, liveFirstBonusDeps(env as unknown as FirstBonusEnv, {
+      gOf: async (w) => BigInt((await rpc('eth_call', [{ to: G_TOKEN, data: `0x70a08231${'0'.repeat(24)}${w.slice(2)}` }, 'latest'])) as string),
+      minimumG: async () => minimumG({ amountG: '10000', usdtOut: (await getLiveQuote(gToWei(10_000), call)).usdtOut, feePercent: goodcashFeePercent(env) }),
+      bankOk: async (institution, account) => {
+        const out = await verifyAccountName({ institution, accountIdentifier: account }, env);
+        return 'accountName' in out ? true : out.reason === 'not_found' ? false : null;
+      },
+    }));
+    return json(result, firstBonusStatus(result));
   }
 
   // The old Add G$ signature (USDC authorization to the swap service) is gone for good, 18 Dec 2026: the G$ now

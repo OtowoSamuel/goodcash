@@ -104,7 +104,7 @@ export function feeLines(p: Priced, partnerName: string) {
  * covers the 1% GoodCash fee), raised in step with any partner fee on top, then a 1% margin, rounded up to 10 G$.
  * The old $0.50 rule let about 4,700 G$ through, and the payout company refused those orders.
  */
-export function minimumG(p: Priced): number {
+export function minimumG(p: Pick<Priced, 'usdtOut' | 'amountG' | 'feePercent'>): number {
   const perG = Number(p.usdtOut) / 1e6 / Number(p.amountG);
   if (!(perG > 0)) return 0;
   const needUsdt = MIN_NET_USDT_REQUIRED * Math.max(1, (1 + p.feePercent / 100) / 1.01);
