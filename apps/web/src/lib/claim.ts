@@ -13,8 +13,8 @@ import { CELO_RPC_URL, ensureCeloChain, getWalletProvider } from './router';
  */
 export const UBI_SCHEME = '0x43d72Ff17701B2DA814620735C39C620Ce0ea4A1' as const;
 const DAY_MS = 24 * 3600 * 1000;
-/** GoodDollar's claim gas buffer on Celo */
-const CLAIM_GAS = 250_000n;
+/** What a claim really uses: 321,934 gas for a real customer on 30 Dec 2026 */
+const CLAIM_GAS = 325_000n;
 
 const UBI_ABI = parseAbi([
   'function claim() returns (bool)',
@@ -55,10 +55,19 @@ export async function readClaim(wallet: string, client: Client = claimClient(), 
   return { readyG: 0, nextAt: dayStart <= now ? dayStart + DAY_MS : dayStart };
 }
 
-/** True when the wallet cannot pay the claim's network fee (with a fifth on top for the price to move). */
+/**
+ * True when the wallet may refuse the claim for lack of CELO. Wallets hold back far more than the claim costs (extra gas
+ * and a higher price), so ask for the fee below twice the cost: with 0.099 CELO and a 0.065 cost, a wallet still refused.
+ */
 export async function needsClaimGas(wallet: string, client: Client = claimClient()): Promise<boolean> {
   const [balance, price] = await Promise.all([client.getBalance({ address: wallet as Address }), client.getGasPrice()]);
-  return balance < (CLAIM_GAS * price * 12n) / 10n;
+  return balance < CLAIM_GAS * price * 2n;
+}
+
+/** No fee came: true when the wallet still holds the plain cost of a claim, so it is worth letting the person try. */
+export async function canTryClaim(wallet: string, client: Client = claimClient()): Promise<boolean> {
+  const [balance, price] = await Promise.all([client.getBalance({ address: wallet as Address }), client.getGasPrice()]);
+  return balance >= CLAIM_GAS * price;
 }
 
 export type GasAnswer = 'sent' | 'enough' | 'refused';

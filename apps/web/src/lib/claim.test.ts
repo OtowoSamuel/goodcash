@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { encodeAbiParameters, keccak256, toHex } from 'viem';
-import { askClaimGas, confirmClaim, friendlyClaimError, needsClaimGas, readClaim, reportClaim, timeUntil, UBI_SCHEME } from './claim';
+import { askClaimGas, canTryClaim, confirmClaim, friendlyClaimError, needsClaimGas, readClaim, reportClaim, timeUntil, UBI_SCHEME } from './claim';
 
 const W = '0x2222222222222222222222222222222222222222';
 const DAY = 24 * 3600 * 1000;
@@ -31,9 +31,14 @@ describe('readClaim', () => {
 });
 
 describe('needsClaimGas', () => {
-  it('needs the fee below 250,000 gas at the current price plus a fifth', async () => {
+  it('asks for the fee below twice what a claim costs', async () => {
     expect(await needsClaimGas(W, client({ balance: 10n ** 16n }))).toBe(true); // 0.01 CELO
-    expect(await needsClaimGas(W, client({ balance: 10n ** 17n }))).toBe(false); // 0.1 CELO
+    expect(await needsClaimGas(W, client({ balance: 99n * 10n ** 15n }))).toBe(true); // 0.099 CELO: a real wallet refused
+    expect(await needsClaimGas(W, client({ balance: 14n * 10n ** 16n }))).toBe(false); // 0.14 CELO
+  });
+  it('lets a person try when no fee came but the plain cost is there', async () => {
+    expect(await canTryClaim(W, client({ balance: 8n * 10n ** 16n }))).toBe(true);
+    expect(await canTryClaim(W, client({ balance: 5n * 10n ** 16n }))).toBe(false);
   });
 });
 

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { VerifiedStatus } from '../lib/verified';
 import {
   askClaimGas,
+  canTryClaim,
   confirmClaim,
   friendlyClaimError,
   needsClaimGas,
@@ -20,12 +21,13 @@ export interface ClaimDeps {
   needsClaimGas: typeof needsClaimGas;
   askClaimGas: typeof askClaimGas;
   waitForClaimGas: typeof waitForClaimGas;
+  canTryClaim?: typeof canTryClaim;
   sendClaim: typeof sendClaim;
   confirmClaim: typeof confirmClaim;
   /** Tells GoodCash the claim happened here (referrals, stats). Optional so tests can leave it out. */
   reportClaim?: (wallet: string, hash: string) => Promise<boolean>;
 }
-const live: ClaimDeps = { readClaim, needsClaimGas, askClaimGas, waitForClaimGas, sendClaim, confirmClaim, reportClaim: (w, h) => reportClaim(w, h) };
+const live: ClaimDeps = { readClaim, needsClaimGas, askClaimGas, waitForClaimGas, canTryClaim, sendClaim, confirmClaim, reportClaim: (w, h) => reportClaim(w, h) };
 
 const fmt = (g: number) => g.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -106,7 +108,8 @@ export const ClaimCard: React.FC<{
       if (await deps.needsClaimGas(wallet)) {
         setStep('gas');
         const answer = await deps.askClaimGas(wallet);
-        if (answer === 'refused' || !(await deps.waitForClaimGas(wallet))) {
+        const arrived = answer !== 'refused' && (await deps.waitForClaimGas(wallet));
+        if (!arrived && !(await deps.canTryClaim?.(wallet))) {
           setNoGas(true);
           throw new Error('NO_GAS');
         }

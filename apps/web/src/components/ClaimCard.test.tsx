@@ -55,6 +55,13 @@ describe('ClaimCard', () => {
     expect(d.sendClaim).toHaveBeenCalled();
   });
 
+  it('still opens the wallet when GoodDollar refuses but the claim cost is there', async () => {
+    const d = deps({ needsClaimGas: vi.fn(async () => true), askClaimGas: vi.fn(async () => 'refused' as const), canTryClaim: vi.fn(async () => true) });
+    render(<ClaimCard wallet={W} verified="verified" onVerify={() => undefined} deps={d} />);
+    fireEvent.click(await screen.findByRole('button', { name: /claim/i }));
+    await waitFor(() => expect(d.sendClaim).toHaveBeenCalled());
+  });
+
   it('when the fee cannot be had, says so plainly and offers to add CELO, without asking the wallet', async () => {
     const onAddCelo = vi.fn();
     const d = deps({ needsClaimGas: vi.fn(async () => true), askClaimGas: vi.fn(async () => 'refused' as const) });

@@ -43,8 +43,13 @@ describe('askClaimGas', () => {
     expect(calls.some((u) => u === `${GOODDOLLAR_SERVER}/verify/topWallet`)).toBe(true);
   });
 
+  it('asks for a wallet with 0.099 CELO, which wallets refuse to claim with (a real customer, 30 Dec 2026)', async () => {
+    const { d } = deps({ balanceWei: 99n * 10n ** 15n });
+    expect(await askClaimGas({}, W, d)).toEqual({ ok: true, status: 'sent' });
+  });
+
   it('does not ask when the wallet already has enough', async () => {
-    const { d, calls } = deps({ balanceWei: 10n ** 17n });
+    const { d, calls } = deps({ balanceWei: 2n * 10n ** 17n });
     expect(await askClaimGas({}, W, d)).toEqual({ ok: true, status: 'enough' });
     expect(calls.some((u) => u.startsWith(GOODDOLLAR_SERVER))).toBe(false);
   });

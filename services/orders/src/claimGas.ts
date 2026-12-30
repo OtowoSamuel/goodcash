@@ -13,8 +13,8 @@ import { isVerified, type VerifiedEnv } from './verified';
 export const GOODDOLLAR_SERVER = 'https://goodserver.gooddollar.org';
 const RPC_FALLBACK = 'https://forno.celo.org';
 const WALLET = /^0x[0-9a-fA-F]{40}$/;
-/** A claim uses about 250,000 gas (GoodDollar's own buffer). At 200 gwei that is 0.05 CELO, so ask below 0.06. */
-const ENOUGH_WEI = 6n * 10n ** 16n;
+/** A claim costs 0.065 CELO, but wallets want nearly twice that before they send it. The app asks below 0.13; this sits just above. */
+const ENOUGH_WEI = 15n * 10n ** 16n;
 
 export interface ClaimGasEnv extends VerifiedEnv {
   CLAIM_GAS_ENABLED?: string; // "false" switches this off at once
