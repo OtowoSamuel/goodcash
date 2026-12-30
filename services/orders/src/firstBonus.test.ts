@@ -16,7 +16,7 @@ const HASH = '0x' + 'ab'.repeat(32);
 
 function setup(o: { days?: number; have?: bigint; money?: string[] | null; roots?: Record<string, string>; bankOk?: boolean | null; env?: Partial<FirstBonusEnv>; walletG?: bigint; fail?: boolean } = {}) {
   const m = new Map<string, string>([['stats:logscan', JSON.stringify({ block: 1, v1: [], v2: [] })]]);
-  if (o.days !== 0) m.set(`claimw:${ME}`, JSON.stringify({ n: o.days ?? 5, first: 1, last: 2 }));
+  if (o.days !== 0) m.set(`claimw:${ME}`, JSON.stringify({ n: o.days ?? 3, first: 1, last: 2 }));
   const ns = {
     get: async (k: string) => m.get(k) ?? null,
     put: async (k: string, v: string) => void m.set(k, v),
@@ -46,14 +46,20 @@ function setup(o: { days?: number; have?: bigint; money?: string[] | null; roots
   const env = { ORDER_STORE: ns, KEY_LOCK: fakeLockNamespace(), FIRST_BONUS_ENABLED: 'true', FIRST_BONUS_UNTIL: '2027-01-31T22:59:59Z', ...o.env } as unknown as FirstBonusEnv;
   return { m, deps, env, sends };
 }
-const ask = async (issuedAt = NOW, account = '0123456789') => ({ address: person.address, issuedAt, signature: await person.signMessage({ message: buildFirstBonusMessage(person.address, issuedAt) }), institution: 'GTBINGLA', account });
+const ask = async (issuedAt = NOW, account = '0123456789') => ({ address: person.address, issuedAt, signature: await person.signMessage({ message: buildFirstBonusMessage(person.address, issuedAt) }), institution: 'GTBINGLA', account, x: 'ada_example', group: 'whatsapp' as const });
 
 describe('first cash out bonus: paying', () => {
+  it('signs exactly this text (pinned in apps/web/src/components/FirstBonus.test.tsx too)', () => {
+    expect(buildFirstBonusMessage('0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF', Date.UTC(2027, 0, 5, 12, 0, 0, 500))).toBe(
+      'Ask GoodCash for the first cash out bonus.\n\nChain: 42220\nWallet: 0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef\nIssued at: 2027-01-05T12:00:00Z',
+    );
+  });
+
   it('pays only the missing G$, with 1% over the minimum, and keeps no bank number', async () => {
     const s = setup();
     expect(await giveFirstBonus(s.env, await ask(), s.deps)).toEqual({ ok: true, g: 4471, hash: HASH });
     expect(s.sends).toEqual([{ to: ME, wei: 4471n * E18 }]);
-    expect(JSON.parse(s.m.get(`${PAID_PREFIX}${ROOT}`)!)).toMatchObject({ status: 'paid', g: 4471, wallet: ME });
+    expect(JSON.parse(s.m.get(`${PAID_PREFIX}${ROOT}`)!)).toMatchObject({ status: 'paid', g: 4471, wallet: ME, x: 'ada_example', group: 'whatsapp' });
     expect([...s.m.values()].join()).not.toContain('0123456789');
   });
 
@@ -85,7 +91,7 @@ describe('first cash out bonus: paying', () => {
     ['switched off', { env: { FIRST_BONUS_ENABLED: 'false' } }, 'off'],
     ['after the end date', { env: { FIRST_BONUS_UNTIL: '2027-01-01T00:00:00Z' } }, 'off'],
     ['no end date set', { env: { FIRST_BONUS_UNTIL: undefined } }, 'off'],
-    ['4 claims', { days: 4 }, 'days'],
+    ['2 claims', { days: 2 }, 'days'],
     ['not verified', { roots: { [ME]: ZERO } }, 'not_verified'],
     ['cashed out before', { money: [ME] }, 'used_before'],
     ['cashed out before from another wallet', { money: [OTHER], roots: { [OTHER]: ROOT } }, 'used_before'],
@@ -119,6 +125,8 @@ describe('first cash out bonus: paying', () => {
     const good = await ask();
     expect(parseFirstBonusBody(good)).toEqual(good);
     expect(parseFirstBonusBody({ ...good, account: '12345' })).toBeNull();
+    for (const x of ['', '@ada', 'a b', 'x'.repeat(16)]) expect(parseFirstBonusBody({ ...good, x })).toBeNull();
+    expect(parseFirstBonusBody({ ...good, group: 'none' })).toBeNull();
     expect(parseFirstBonusBody(null)).toBeNull();
   });
 });
@@ -126,9 +134,9 @@ describe('first cash out bonus: paying', () => {
 describe('first cash out bonus: what Home shows', () => {
   const see = (s: ReturnType<typeof setup>) => firstBonusFor(s.env, person.address, s.deps);
   it('counts days, then ready, then paid', async () => {
-    expect(await see(setup({ days: 0 }))).toEqual({ state: 'claiming', days: 0, need: 5 });
-    expect(await see(setup({ days: 3 }))).toEqual({ state: 'claiming', days: 3, need: 5 });
-    expect(await see(setup({ days: 8 }))).toEqual({ state: 'ready', days: 5, need: 5 });
+    expect(await see(setup({ days: 0 }))).toEqual({ state: 'claiming', days: 0, need: 3 });
+    expect(await see(setup({ days: 2 }))).toEqual({ state: 'claiming', days: 2, need: 3 });
+    expect(await see(setup({ days: 8 }))).toEqual({ state: 'ready', days: 3, need: 3 });
     const s = setup();
     await giveFirstBonus(s.env, await ask(), s.deps);
     expect(await see(s)).toEqual({ state: 'paid', g: 4471 });

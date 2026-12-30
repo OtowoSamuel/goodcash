@@ -2999,3 +2999,25 @@ body:has([role="dialog"]) .gc-banner { display: none; }
    the reading order does not matter for keyboard users. */
 .gc .gc-col > .gc-free--done, .gc .gc-dhome__left > .gc-free--done { order: 1; }
 .gc .gc-col > .gc-more-row, .gc .gc-dhome__left > .gc-dlearn { order: 2; }
+
+/* First cash out bonus (board "First cash out bonus", 30 Dec 2026) */
+.gc .gc-fb__days { display: flex; gap: 5px; margin-top: 5px; }
+.gc .gc-fb__days i { width: 26px; height: 6px; border-radius: 9px; background: #ebe8fe; }
+.gc .gc-fb__days i.on { background: #7145d2; }
+.gc .gc-fb__list { list-style: none; margin: 0; padding: 0; }
+.gc .gc-fb__list li { display: flex; gap: 12px; padding: 10px 0; }
+.gc .gc-fb__list li > span:last-child, .gc .gc-fb__vote > span:nth-child(2) { display: flex; flex-direction: column; min-width: 0; font-size: 14px; color: #5c5670; }
+.gc .gc-fb__list b, .gc .gc-fb__line b { font-size: 15px; font-weight: 800; color: var(--gc-ink, #1c1434); }
+.gc .gc-fb__dot { flex: none; width: 30px; height: 30px; border-radius: 999px; background: #ebe8fe; color: #5b39a9; font-weight: 800; font-size: 14px; display: grid; place-items: center; }
+.gc .gc-fb__dot.is-done { background: #d9f9e8; color: #0b6b3f; }
+.gc .gc-fb__fine { font-size: 13px; color: #5c5670; margin: 8px 0 0; }
+.gc .gc-fb__join { display: grid; gap: 20px; padding-top: 4px; }
+.gc .gc-fb__join label { display: block; font-size: 14px; color: #5c5670; margin: 10px 0 6px; }
+.gc .gc-fb__join .gc-field { font-size: 16px; }
+.gc .gc-fb__line { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.gc .gc-fb__line > b, .gc .gc-fb__vote > span:nth-child(2) { flex: 1; }
+.gc .gc-fb__pair { display: flex; gap: 10px; margin-top: 8px; }
+.gc .gc-fb__pair .gc-fb__small { flex: 1 1 0; }
+.gc .gc-modal .gc-fb__small { flex: none; width: auto; height: 44px; font-size: 15px; padding: 0 18px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.gc .gc-modal .gc-fb__pair .gc-fb__small { flex: 1 1 0; }
+.gc .gc-modal .gc-fb__small.is-picked { border-color: #7145d2; background: #ebe8fe; }

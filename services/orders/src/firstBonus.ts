@@ -1,12 +1,14 @@
 // First cash out bonus (board "First cash out bonus", founder 30 Dec 2026).
 //
-// Most people who claim their free G$ in GoodCash hold far less than the cash out minimum. Someone who claims on 5 days
-// and adds their bank gets the G$ they are missing, once, so they can cash out for the first time.
+// Most people who claim their free G$ in GoodCash hold far less than the cash out minimum. Someone who claims on 3 days,
+// joins the community and adds their bank gets the G$ they are missing, once, so they can cash out for the first time.
 //
 // Rules, all decided here and never by the app:
 //  - the person signs a plain message in their own wallet, so nobody can use up someone else's bonus;
 //  - verified with GoodDollar, once per PERSON (their verified main wallet) and once per bank account;
-//  - 5 claims made in GoodCash (claimRecord.ts; GoodDollar allows one a day, so 5 claims are 5 different days);
+//  - 3 claims made in GoodCash (claimRecord.ts; GoodDollar allows one a day, so 3 claims are 3 different days);
+//  - they give their X username and say which group they joined. Nobody can check a follow or a join without X's paid
+//    API, so both are kept with the payment for the founder to look up. Voting is never part of it;
 //  - none of the person's wallets has cashed out or added G$ with naira;
 //  - G$ missing up to the minimum plus 1%, at most FIRST_BONUS_CAP_G, for FIRST_BONUS_MAX people, until FIRST_BONUS_UNTIL.
 // Paid from the referral wallet (secret REFERRAL_KEY), under the same lock as referral rewards, so two sends never use the
@@ -26,13 +28,15 @@ export interface FirstBonusEnv extends ReferralEnv, StatsEnv, VerifiedEnv {
   FIRST_BONUS_ENABLED?: string;
   /** Most people paid in all (default 50) */
   FIRST_BONUS_MAX?: string;
-  /** Claims needed (default 5) */
+  /** Claims needed (default 3) */
   FIRST_BONUS_DAYS?: string;
   /** Most G$ one person gets (default 5000) */
   FIRST_BONUS_CAP_G?: string;
   /** Last moment to ask (ISO date) */
   FIRST_BONUS_UNTIL?: string;
 }
+
+export type Group = 'telegram' | 'whatsapp';
 
 export const PAID_PREFIX = 'fbonus:paid:';
 export const BANK_PREFIX = 'fbonus:bank:';
@@ -51,11 +55,11 @@ const positive = (raw: string | undefined, fallback: number) => {
 export function firstBonusRules(env: FirstBonusEnv, now: number): FirstBonusRules | null {
   const until = Date.parse(env.FIRST_BONUS_UNTIL ?? '');
   if (env.FIRST_BONUS_ENABLED !== 'true' || !Number.isFinite(until) || now > until) return null;
-  return { days: positive(env.FIRST_BONUS_DAYS, 5), max: positive(env.FIRST_BONUS_MAX, 50), capG: positive(env.FIRST_BONUS_CAP_G, 5000), until };
+  return { days: positive(env.FIRST_BONUS_DAYS, 3), max: positive(env.FIRST_BONUS_MAX, 50), capG: positive(env.FIRST_BONUS_CAP_G, 5000), until };
 }
 
 /** Kept per person. 'sending' or 'check' means the G$ may have gone out: a person must look before anything is resent. */
-export interface FirstBonusPaid { wallet: string; g: number; at: number; status: 'sending' | 'paid' | 'check'; hash?: string }
+export interface FirstBonusPaid { wallet: string; g: number; at: number; status: 'sending' | 'paid' | 'check'; hash?: string; x?: string; group?: Group }
 
 const parsePaid = (raw: string | null): FirstBonusPaid | null => {
   if (!raw) return null;
@@ -141,7 +145,7 @@ export async function firstBonusFor(env: FirstBonusEnv, wallet: string, deps: Pi
   return { state: days >= rules.days ? 'ready' : 'claiming', days: Math.min(days, rules.days), need: rules.days };
 }
 
-export interface FirstBonusInput { address: string; issuedAt: number; signature: string; institution: string; account: string }
+export interface FirstBonusInput { address: string; issuedAt: number; signature: string; institution: string; account: string; x: string; group: Group }
 
 export type FirstBonusResult =
   | { ok: true; g: number; hash: string }
@@ -154,7 +158,9 @@ export function parseFirstBonusBody(body: unknown): FirstBonusInput | null {
   if (typeof b.signature !== 'string' || !/^0x[0-9a-fA-F]{130}$/.test(b.signature)) return null;
   if (typeof b.institution !== 'string' || !/^[A-Za-z0-9]{2,20}$/.test(b.institution)) return null;
   if (typeof b.account !== 'string' || !/^\d{10}$/.test(b.account)) return null;
-  return { address: b.address, issuedAt: b.issuedAt, signature: b.signature, institution: b.institution, account: b.account };
+  if (typeof b.x !== 'string' || !/^[A-Za-z0-9_]{1,15}$/.test(b.x)) return null;
+  if (b.group !== 'telegram' && b.group !== 'whatsapp') return null;
+  return { address: b.address, issuedAt: b.issuedAt, signature: b.signature, institution: b.institution, account: b.account, x: b.x, group: b.group };
 }
 
 const no = (reason: Extract<FirstBonusResult, { ok: false }>['reason']): FirstBonusResult => ({ ok: false, reason });
@@ -225,7 +231,7 @@ export async function giveFirstBonus(env: FirstBonusEnv, input: FirstBonusInput,
       }
 
       const nonce = await payer.nonce();
-      const record: FirstBonusPaid = { wallet, g, at: now, status: 'sending' };
+      const record: FirstBonusPaid = { wallet, g, at: now, status: 'sending', x: input.x, group: input.group };
       // Marked before sending and never undone: if a send fails halfway, a person looks before anyone is paid again
       keep = true;
       await store.put(paidKey, JSON.stringify(record));

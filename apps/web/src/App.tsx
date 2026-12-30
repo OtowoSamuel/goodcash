@@ -10,6 +10,8 @@ import { VerifyReturn } from './components/VerifyReturn';
 import { VoteModal } from './components/VoteModal';
 import { SupportPrompt } from './components/SupportPrompt';
 import { useVotePrompt } from './lib/votePrompt';
+import { FirstBonusFlow, FirstBonusRow, useFirstBonus } from './components/FirstBonus';
+import type { FirstBonus } from './lib/firstBonus';
 import { takeVerifyReturn, type PendingVerify, type VerifyIntent } from './lib/goodid';
 import { getWalletLink, openWalletApp } from './lib/walletLink';
 import React, { useState, useEffect, useRef } from 'react';
@@ -677,6 +679,10 @@ export function App({
   const celoShort = import.meta.env.DEV && devPreview.celo ? { needCelo: 0.2, haveCelo: 0, celoUsd: 0.13 } : networkFee && !networkFee.enough ? { needCelo: networkFee.needCelo, haveCelo: networkFee.haveCelo, celoUsd: networkFee.celoUsd } : null;
   const freeFeeOn = !!walletAddress && !isDemoMode && cashOutWeekLive();
   const bonusState = useBonus(walletAddress && !isDemoMode ? walletAddress : null, feeTick);
+  const [firstBonusTick, setFirstBonusTick] = useState(0);
+  /** The bonus as it was when they opened it, so a refresh never swaps the pop-up under them */
+  const [firstBonusOpen, setFirstBonusOpen] = useState<FirstBonus | null>(null);
+  const firstBonus = useFirstBonus(walletAddress && !isDemoMode ? walletAddress : null, firstBonusTick);
   const cashOutReady = getCashoutRate(balanceG, 123.48, liveNgnRate).minimumReached;
   // Only once the real balance and the G$ price are both known: a placeholder balance of 0 must not count as "below"
   const standingKnown = !!walletAddress && !isDemoMode && balanceReadFor === walletAddress.toLowerCase() && getMinimumCashOutG() > 0;
@@ -740,6 +746,8 @@ export function App({
         // Right after a claim, someone who has not voted for GoodCash yet may be asked to support it
         afterClaimRef.current?.();
         setProfileMoment(true);
+        // The claim is counted once the server has seen it on the chain
+        [3000, 10_000, 20_000].forEach((ms) => setTimeout(() => setFirstBonusTick((n) => n + 1), ms));
       }}
       onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined}
       onShownChange={setClaimShown}
@@ -1709,6 +1717,10 @@ export function App({
   ]);
   // The strip stays out of the way while a pop-up is open
   const strip = addOpen || resendOpen ? null : <StatusStrip notice={statusNotice} />;
+  const openCashOut = () => { setCurrentTab('cashout'); setMobileView('cashout'); };
+  // Offered only below the cash out minimum; "added" shows only while it is enough to cash out
+  const firstBonusShown = firstBonus.state === 'paid' ? cashOutReady : firstBonus.state !== 'none' && standingKnown && !cashOutReady;
+  const firstBonusRow = firstBonusShown ? <FirstBonusRow bonus={firstBonus} onOpen={() => setFirstBonusOpen(firstBonus)} onCashOut={openCashOut} /> : null;
   const goalCard =
     walletAddress && !isDemoMode ? (
       <GoalCard
@@ -1756,14 +1768,14 @@ export function App({
   const votePrompt = useVotePrompt(
     walletAddress && !isDemoMode ? walletAddress : null,
     verified.status,
-    onHome && !showWelcome && !appVoteOpen && !verifyGateOpen && !verifyReturn && !addOpen && !walletSheetOpen && !magicOpen && !pendingQuote && !trackerData,
+    onHome && !showWelcome && !appVoteOpen && !verifyGateOpen && !verifyReturn && !addOpen && !walletSheetOpen && !magicOpen && !pendingQuote && !trackerData && !firstBonusOpen,
   );
   afterClaimRef.current = votePrompt.afterClaim;
 
   // "This is you", once: after a first win (a claim, a top-up, or a paid cash out) or on the second visit, and only on
   // Home with nothing else open, so it never gets in the way of money moving
   const profileGate =
-    onHome && !showWelcome && !appVoteOpen && !verifyGateOpen && !verifyReturn && !addOpen && !walletSheetOpen && !magicOpen && !pendingQuote && !trackerData && !votePrompt.open && !sendOpen && !profileOpen;
+    onHome && !showWelcome && !appVoteOpen && !verifyGateOpen && !verifyReturn && !addOpen && !walletSheetOpen && !magicOpen && !pendingQuote && !trackerData && !votePrompt.open && !sendOpen && !profileOpen && !firstBonusOpen;
   const hadWin = profileMoment || history.some((h) => h.steps?.paidInNaira === 'completed');
   useEffect(() => {
     if (!walletAddress || !profile || introOpen || !profileGate || introSeen(walletAddress)) return;
@@ -1810,6 +1822,22 @@ export function App({
         <SupportPrompt
           onNotNow={votePrompt.dismiss}
           onVote={() => { votePrompt.accept(); afterVote.current = 'vote'; setAppVoteOpen(true); }}
+        />
+      )}
+      {walletAddress && (firstBonusOpen?.state === 'claiming' || firstBonusOpen?.state === 'ready') && (
+        <FirstBonusFlow
+          wallet={walletAddress}
+          bonus={firstBonusOpen}
+          voteOpen={appVoteOpen}
+          onVote={() => { afterVote.current = 'vote'; setAppVoteOpen(true); }}
+          onBank={(b) => setSavedBankDetails(b)}
+          onAdded={() => {
+            const refresh = () => void fetchGBalance(walletAddress).then((b) => setBalanceG(Math.floor(b * 100) / 100)).catch(() => undefined);
+            refresh();
+            setTimeout(refresh, 4000);
+          }}
+          onCashOut={() => { setFirstBonusOpen(null); setFirstBonusTick((n) => n + 1); openCashOut(); }}
+          onClose={() => { setFirstBonusOpen(null); setFirstBonusTick((n) => n + 1); }}
         />
       )}
       {appVoteOpen && walletAddress && (
@@ -2129,6 +2157,7 @@ export function App({
               <BonusRow state={bonusState} onCashOut={() => { setCurrentTab('cashout'); setMobileView('cashout'); }} />
               {wrappedCard}
               {claimCard}
+              {firstBonusRow}
               {goalCard}
               {showFaster && <GetFasterCard onOpen={() => setFasterOpen(true)} />}
               <HomeLinks part="deskLearn" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} />
@@ -2616,6 +2645,7 @@ export function App({
               {inviteCard}
               {wrappedCard}
               {claimCard}
+              {firstBonusRow}
               {goalCard}
               {showFaster && <GetFasterCard onOpen={() => setFasterOpen(true)} />}
               <RecentActivity history={shownHistory} ngnPerUsdt={liveNgnRate} limit={3} title="Recent" onSeeAll={() => setMobileView('history')} />
