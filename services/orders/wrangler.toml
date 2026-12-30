@@ -102,7 +102,7 @@ BONUS_END = "2026-12-15T22:59:59Z"
 BONUS_MAX = "200"
 # First cash out bonus (src/firstBonus.ts): 5 claims in GoodCash and a bank, then the missing G$ to reach the cash out
 # minimum, once per person and once per bank account. Paid from the referral wallet. "false" until the founder says go.
-FIRST_BONUS_ENABLED = "false"
+FIRST_BONUS_ENABLED = "true"
 FIRST_BONUS_MAX = "50"
 FIRST_BONUS_DAYS = "3"
 FIRST_BONUS_CAP_G = "5000"
