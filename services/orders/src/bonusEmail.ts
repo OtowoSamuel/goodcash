@@ -27,7 +27,7 @@ const PERSON_PREFIX = 'bemail:person:';
 const PER_RUN = 12;
 
 type Kind = 'ready' | 'claiming';
-export interface BonusEmailState { next: number; day: string; today: number; ready: number; claiming: number; noEmail: number; notNow: number; twice: number; failed: number; stopped?: string; doneAt?: number; /** Magic's answer to one look-up outside sending hours: 200 or 404 means the key works */ keyCheck?: number }
+export interface BonusEmailState { next: number; day: string; today: number; ready: number; claiming: number; noEmail: number; notNow: number; twice: number; failed: number; stopped?: string; doneAt?: number; /** Magic's answer to one look-up outside sending hours: 200 or 404 means the key works */ keyCheck?: number; /** Magic failed for these: tried once more at the end */ again?: string[] }
 const FRESH: BonusEmailState = { next: 0, day: '', today: 0, ready: 0, claiming: 0, noEmail: 0, notNow: 0, twice: 0, failed: 0 };
 
 const EMAILS: Record<Kind, { subject: string; title: string; lines: string[] }> = {
@@ -100,6 +100,7 @@ export async function runBonusEmails(env: BonusEmailEnv, deps: BonusEmailDeps = 
   const queue = parse<string[]>(await store.get(QUEUE_KEY));
   if (!Array.isArray(queue) || queue.length === 0) return { sent: 0, state: null };
   const s: BonusEmailState = { ...FRESH, ...(parse<BonusEmailState>(await store.get(STATE_KEY)) ?? {}) };
+  const again = (s.again ??= []);
   if (s.doneAt) return { sent: 0, state: s };
   const day = new Date(deps.now()).toISOString().slice(0, 10);
   if (s.day !== day) { s.day = day; s.today = 0; }
@@ -121,17 +122,25 @@ export async function runBonusEmails(env: BonusEmailEnv, deps: BonusEmailDeps = 
 
   delete s.stopped;
   let sent = 0;
-  const end = Math.min(queue.length, s.next + PER_RUN);
-  while (s.next < end && s.today < cap) {
-    const w = String(queue[s.next]).toLowerCase();
+  const total = () => queue.length + again.length;
+  const end = s.next + PER_RUN;
+  while (s.next < Math.min(end, total()) && s.today < cap) {
+    const second = s.next >= queue.length;
+    const w = String(second ? again[s.next - queue.length] : queue[s.next]).toLowerCase();
     if (!/^0x[0-9a-f]{40}$/.test(w)) { s.next++; continue; }
     const st = await deps.stateOf(w);
     const kind: Kind | null = st.state === 'ready' ? 'ready' : st.state === 'claiming' && st.need - st.days === 1 ? 'claiming' : null;
     if (!kind) { s.notNow++; s.next++; continue; }
 
     const u = await askMagic(env, deps, w);
-    // Key refused, too many requests or down: stop here and try the same person next time
-    if (!u || u.status === 401 || u.status === 403 || u.status === 429 || u.status >= 500) { s.stopped = `magic ${u?.status ?? 'no answer'}`; break; }
+    // Magic answers 500 for a few wallets every time: leave them for one more try at the end, so they never hold up the rest
+    if (!u || u.status >= 500) {
+      if (second) s.failed++; else again.push(w);
+      s.next++;
+      continue;
+    }
+    // Key refused or too many requests: stop here and try the same person next time
+    if (u.status === 401 || u.status === 403 || u.status === 429) { s.stopped = `magic ${u.status}`; break; }
     const email = u.ok ? ((await u.json().catch(() => null)) as { email?: unknown } | null)?.email : null;
     if (typeof email !== 'string' || !email.includes('@')) { s.noEmail++; s.next++; continue; }
 
@@ -154,7 +163,7 @@ export async function runBonusEmails(env: BonusEmailEnv, deps: BonusEmailDeps = 
     await store.put(STATE_KEY, JSON.stringify(s));
     await new Promise((res) => setTimeout(res, 550)); // Resend takes 2 a second
   }
-  if (s.next >= queue.length) s.doneAt = deps.now();
+  if (s.next >= total()) s.doneAt = deps.now();
   await store.put(STATE_KEY, JSON.stringify(s));
   if (s.stopped) console.error(`[bonus-emails] stopped: ${s.stopped}`);
   return { sent, state: s };

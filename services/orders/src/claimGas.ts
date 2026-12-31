@@ -33,7 +33,10 @@ export interface ClaimGasDeps {
   verified: (wallet: string) => Promise<boolean | null>;
 }
 
-export async function askClaimGas(env: ClaimGasEnv, walletRaw: unknown, deps: ClaimGasDeps = { fetch, verified: (w) => isVerified(env, w) }): Promise<ClaimGasResult> {
+/** fetch is wrapped: on the live server, calling it as deps.fetch() directly throws "Illegal invocation" */
+export const liveClaimGasDeps = (env: ClaimGasEnv): ClaimGasDeps => ({ fetch: (...a) => fetch(...a), verified: (w) => isVerified(env, w) });
+
+export async function askClaimGas(env: ClaimGasEnv, walletRaw: unknown, deps: ClaimGasDeps = liveClaimGasDeps(env)): Promise<ClaimGasResult> {
   if (env.CLAIM_GAS_ENABLED === 'false') return { ok: false, reason: 'off' };
   if (typeof walletRaw !== 'string' || !WALLET.test(walletRaw)) return { ok: false, reason: 'bad_wallet' };
   const wallet = walletRaw.toLowerCase();

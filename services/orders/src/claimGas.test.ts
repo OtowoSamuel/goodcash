@@ -71,4 +71,18 @@ describe('askClaimGas', () => {
     expect(await askClaimGas({ CLAIM_GAS_ENABLED: 'false' }, W, d)).toEqual({ ok: false, reason: 'off' });
     expect(await askClaimGas({}, W, { ...d, verified: async () => null })).toEqual({ ok: false, reason: 'error' });
   });
+
+  it('works with the live fetch, which refuses to be called as a method (this broke every live request)', async () => {
+    const strict = function (this: unknown, ...a: Parameters<typeof fetch>) {
+      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+      return Promise.resolve(Response.json({ ok: 1, to: String(a[0]) }));
+    };
+    vi.stubGlobal('fetch', strict);
+    try {
+      const { liveClaimGasDeps } = await import('./claimGas');
+      await expect(liveClaimGasDeps({}).fetch('https://goodserver.gooddollar.org/verify/topWallet', { method: 'POST', body: '{}' })).resolves.toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
