@@ -30,7 +30,7 @@ export interface FirstBonusEnv extends ReferralEnv, StatsEnv, VerifiedEnv {
   FIRST_BONUS_MAX?: string;
   /** Claims needed (default 3) */
   FIRST_BONUS_DAYS?: string;
-  /** Most G$ one person gets (default 5000) */
+  /** Most G$ one person gets (default 5100) */
   FIRST_BONUS_CAP_G?: string;
   /** Last moment to ask (ISO date) */
   FIRST_BONUS_UNTIL?: string;
@@ -55,7 +55,7 @@ const positive = (raw: string | undefined, fallback: number) => {
 export function firstBonusRules(env: FirstBonusEnv, now: number): FirstBonusRules | null {
   const until = Date.parse(env.FIRST_BONUS_UNTIL ?? '');
   if (env.FIRST_BONUS_ENABLED !== 'true' || !Number.isFinite(until) || now > until) return null;
-  return { days: positive(env.FIRST_BONUS_DAYS, 3), max: positive(env.FIRST_BONUS_MAX, 50), capG: positive(env.FIRST_BONUS_CAP_G, 5000), until };
+  return { days: positive(env.FIRST_BONUS_DAYS, 3), max: positive(env.FIRST_BONUS_MAX, 50), capG: positive(env.FIRST_BONUS_CAP_G, 5100), until };
 }
 
 /** Kept per person. 'sending' or 'check' means the G$ may have gone out: a person must look before anything is resent. */

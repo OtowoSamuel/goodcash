@@ -63,6 +63,14 @@ describe('first cash out bonus: paying', () => {
     expect([...s.m.values()].join()).not.toContain('0123456789');
   });
 
+  it('covers someone who only holds their 3 claims, but not an empty wallet (prices of 31 Dec 2026)', async () => {
+    const s = setup({ have: 279n * E18 });
+    expect(await giveFirstBonus(s.env, await ask(), { ...s.deps, minimumG: async () => 5260 })).toEqual({ ok: true, g: 5034, hash: HASH });
+    const t = setup({ have: 0n });
+    expect(await giveFirstBonus(t.env, await ask(), { ...t.deps, minimumG: async () => 5260 })).toEqual({ ok: false, reason: 'low_balance' });
+    expect(t.sends).toHaveLength(0);
+  });
+
   it('pays once when the same person asks twice at the same moment', async () => {
     const s = setup();
     const input = await ask();

@@ -108,7 +108,7 @@ BONUS_EMAILS_DAILY_CAP = "80"
 FIRST_BONUS_ENABLED = "true"
 FIRST_BONUS_MAX = "50"
 FIRST_BONUS_DAYS = "3"
-FIRST_BONUS_CAP_G = "5000"
+FIRST_BONUS_CAP_G = "5100"
 FIRST_BONUS_UNTIL = "2027-01-31T22:59:59Z"
 TELEGRAM_OWNER_ID = "8036138488"
 # Referral rewards (src/referral.ts): every 2 friends who are GoodDollar-verified and claim after accepting earn the
