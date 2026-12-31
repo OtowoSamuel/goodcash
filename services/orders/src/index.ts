@@ -21,6 +21,7 @@ import { watchPayoutPrice, payoutHealth } from './payoutWatch';
 import { handleStats } from './stats';
 import { canCoverPartnerFee, giveCashOutFee, givePartnerCashOutFee, cashOutFeeStatus, type CashOutFeeEnv } from './cashOutFee';
 import { bonusFor, payFirstCashOutBonus, type BonusEnv } from './bonus';
+import { recordBonusAnswer, recordBonusStep } from './bonusSteps';
 import { firstBonusFor, firstBonusStatus, giveFirstBonus, liveFirstBonusDeps, parseFirstBonusBody, type FirstBonusEnv } from './firstBonus';
 import { handleTelegramWebhook, runTelegramSchedule, WEBHOOK_PATH as TELEGRAM_WEBHOOK_PATH } from './telegram';
 import { countTopUpSafely } from './topupStats';
@@ -3393,7 +3394,7 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   }
 
   // Requests that carry free text can't be huge
-  if (m === 'POST' && (['/support', '/diag', '/notify', '/vote/register', '/vote/tank', '/cashout/fee', '/send/fee', '/first-bonus', '/profile'].includes(pathname) || /^\/onramp\/orders\/[^/]+\/(notify|arrived)$/i.test(pathname))) {
+  if (m === 'POST' && (['/support', '/diag', '/notify', '/vote/register', '/vote/tank', '/cashout/fee', '/send/fee', '/first-bonus', '/first-bonus/step', '/profile'].includes(pathname) || /^\/onramp\/orders\/[^/]+\/(notify|arrived)$/i.test(pathname))) {
     if (Number(request.headers.get('Content-Length') ?? '0') > 16_384) return err('Request too large', 413);
   }
 
@@ -3621,7 +3622,15 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
         return 'accountName' in out ? true : out.reason === 'not_found' ? false : null;
       },
     }));
+    await recordBonusAnswer(env as unknown as FirstBonusEnv, input.address, result);
     return json(result, firstBonusStatus(result));
+  }
+  // Which step of the bonus someone reached (bonusSteps.ts). For counting only; the answer never matters to the app
+  if (m === 'POST' && pathname === '/first-bonus/step') {
+    const limited = await checkRateLimit(request, env, 'first-bonus-step');
+    if (limited) return limited;
+    const saved = await recordBonusStep(env as unknown as FirstBonusEnv, await request.json().catch(() => null)).catch(() => false);
+    return json({ ok: saved });
   }
 
   // The old Add G$ signature (USDC authorization to the swap service) is gone for good, 18 Dec 2026: the G$ now

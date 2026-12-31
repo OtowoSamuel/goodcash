@@ -4,7 +4,7 @@ import { Icon } from './Icon';
 import { BankDetailsModal, type SavedBank } from './BankDetailsModal';
 import { reportIssue } from '../lib/diag';
 import { readBallot } from '../lib/vote';
-import { askFirstBonus, cleanX, fetchFirstBonus, GROUPS, loadJoined, saveJoined, X_URL, type FirstBonus, type FirstBonusAnswer, type FirstBonusReason, type Group, type Joined } from '../lib/firstBonus';
+import { askFirstBonus, cleanX, fetchFirstBonus, GROUPS, loadJoined, reportBonusStep, saveJoined, X_URL, type FirstBonus, type FirstBonusAnswer, type FirstBonusReason, type Group, type Joined } from '../lib/firstBonus';
 import { signedInWithEmail } from '../lib/router';
 
 const fmt = (g: number) => g.toLocaleString('en-NG');
@@ -100,10 +100,11 @@ interface Props {
   onClose: () => void;
   ask?: (wallet: string, input: { institution: string; account: string; x: string; group: Group }) => Promise<FirstBonusAnswer>;
   ballotOf?: typeof readBallot;
+  report?: typeof reportBonusStep;
 }
 
 /** Everything behind the row: how it works while claiming; then Join us, the bank, and the bonus. */
-export const FirstBonusFlow: React.FC<Props> = ({ wallet, bonus, voteOpen, onVote, onBank, onAdded, onCashOut, onClose, ask = askFirstBonus, ballotOf = readBallot }) => {
+export const FirstBonusFlow: React.FC<Props> = ({ wallet, bonus, voteOpen, onVote, onBank, onAdded, onCashOut, onClose, ask = askFirstBonus, ballotOf = readBallot, report = reportBonusStep }) => {
   const [step, setStep] = useState<Step>('join');
   const [joined, setJoined] = useState<Joined>(() => loadJoined(wallet));
   const [bank, setBank] = useState<SavedBank | null>(null);
@@ -118,6 +119,10 @@ export const FirstBonusFlow: React.FC<Props> = ({ wallet, bonus, voteOpen, onVot
     ballotOf(wallet).then((b) => alive && setVote(b.mine > 0 ? 'done' : b.active ? 'ask' : 'hide')).catch(() => undefined);
     return () => { alive = false; };
   }, [wallet, bonus.state, voteOpen, ballotOf]);
+
+  useEffect(() => {
+    if (bonus.state === 'ready') report(wallet, 'open');
+  }, [wallet, bonus.state, report]);
 
   // Once it has started, a slow answer or a balance change must not swap the pop-up under them
   if (bonus.state === 'claiming' && step === 'join') {
@@ -168,7 +173,7 @@ export const FirstBonusFlow: React.FC<Props> = ({ wallet, bonus, voteOpen, onVot
   if (step === 'bank') {
     // Saving also closes that pop-up, which would send them back to Join us: only a real close does
     let saved = false;
-    return <BankDetailsModal isOpen onSave={(b) => { saved = true; setBank(b); onBank(b); void get(b); }} onClose={() => { if (!saved) setStep('join'); }} />;
+    return <BankDetailsModal isOpen onSave={(b) => { saved = true; report(wallet, 'bank'); setBank(b); onBank(b); void get(b); }} onClose={() => { if (!saved) setStep('join'); }} />;
   }
   if (step === 'getting') {
     return (
@@ -198,7 +203,7 @@ export const FirstBonusFlow: React.FC<Props> = ({ wallet, bonus, voteOpen, onVot
   const ready = followed && !!joined.group;
   return (
     <Modal label="Join us" title="Join us" onClose={onClose} footer={
-      <button type="button" className={`gc-btn gc-hit${ready ? '' : ' gc-btn--dis'}`} style={{ width: '100%' }} disabled={!ready} onClick={() => setStep('bank')}>Next: add your bank</button>
+      <button type="button" className={`gc-btn gc-hit${ready ? '' : ' gc-btn--dis'}`} style={{ width: '100%' }} disabled={!ready} onClick={() => { report(wallet, 'join'); setStep('bank'); }}>Next: add your bank</button>
     }>
       <div className="gc-fb__join">
         <div>

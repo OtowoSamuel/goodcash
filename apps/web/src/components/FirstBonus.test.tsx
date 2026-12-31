@@ -12,7 +12,7 @@ vi.mock('./BankDetailsModal', () => ({
 }));
 vi.mock('../lib/router', async () => ({ ...(await vi.importActual<object>('../lib/router')), ensureCeloChain: async () => undefined }));
 import { FirstBonusFlow, FirstBonusRow } from './FirstBonus';
-import { askFirstBonus, buildFirstBonusMessage, cleanX, fetchFirstBonus, type FirstBonusAnswer } from '../lib/firstBonus';
+import { askFirstBonus, buildFirstBonusMessage, cleanX, fetchFirstBonus, reportBonusStep, type FirstBonusAnswer } from '../lib/firstBonus';
 
 const W = '0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF';
 const ballot = (o: Partial<Ballot> = {}): Ballot => ({ registered: true, power: 10, allocated: 0, mine: 0, others: [], partnerActive: true, available: 10, active: true, spread: 0, projects: 0, ...o });
@@ -48,7 +48,7 @@ describe('FirstBonusRow', () => {
 
 describe('FirstBonusFlow', () => {
   const flow = (answer: FirstBonusAnswer | Error = { ok: true, g: 4420 }, o: { ballot?: Ballot; days?: number } = {}) => {
-    const p = { ask: vi.fn(async () => { if (answer instanceof Error) throw answer; return answer; }), onVote: vi.fn(), onBank: vi.fn(), onAdded: vi.fn(), onCashOut: vi.fn(), onClose: vi.fn() };
+    const p = { ask: vi.fn(async () => { if (answer instanceof Error) throw answer; return answer; }), onVote: vi.fn(), onBank: vi.fn(), onAdded: vi.fn(), onCashOut: vi.fn(), onClose: vi.fn(), report: vi.fn() };
     const r = render(<FirstBonusFlow wallet={W} bonus={{ state: o.days === undefined ? 'ready' : 'claiming', days: o.days ?? 3, need: 3 }} voteOpen={false} ballotOf={async () => o.ballot ?? ballot()} {...p} />);
     return { ...p, ...r };
   };
@@ -96,6 +96,26 @@ describe('FirstBonusFlow', () => {
     expect(f.onAdded).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Cash out now' }));
     expect(f.onCashOut).toHaveBeenCalled();
+  });
+
+  it('reports each step once as it is reached, and nothing while still claiming', async () => {
+    const f = flow();
+    expect(f.report.mock.calls).toEqual([[W, 'open']]);
+    join();
+    fireEvent.click(next());
+    fireEvent.click(screen.getByText('Save bank'));
+    expect(await screen.findByText('4,420 G$ added')).toBeInTheDocument();
+    expect(f.report.mock.calls).toEqual([[W, 'open'], [W, 'join'], [W, 'bank']]);
+    f.unmount();
+    expect(flow(undefined, { days: 1 }).report).not.toHaveBeenCalled();
+  });
+
+  it('a step that cannot be reported never breaks the bonus', async () => {
+    const sent: string[] = [];
+    reportBonusStep(W, 'join', (async (u: string, i: RequestInit) => { sent.push(`${u.replace(/^.*?(?=\/first)/, '')} ${i.body}`); throw new Error('down'); }) as unknown as typeof fetch);
+    expect(() => reportBonusStep(W, 'join', (() => { throw new Error('blocked'); }) as unknown as typeof fetch)).not.toThrow();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(sent).toEqual([`/first-bonus/step {"wallet":"${W}","step":"join"}`]);
   });
 
   it('remembers what was done when the phone reloads GoodCash', () => {

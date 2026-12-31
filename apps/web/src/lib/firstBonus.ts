@@ -54,6 +54,15 @@ export function loadJoined(wallet: string): Joined {
 
 export const saveJoined = (wallet: string, j: Joined): void => safeStorage.setItem(key(wallet), JSON.stringify(j));
 
+/** Tells our server how far someone got, so we can see where people stop. Never shown and never blocks anything. */
+export function reportBonusStep(wallet: string, step: 'open' | 'join' | 'bank', fetchImpl: typeof fetch = fetch): void {
+  try {
+    void fetchImpl(`${ORDERS_API_BASE}/first-bonus/step`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wallet, step }), keepalive: true }).catch(() => undefined);
+  } catch {
+    // counting must never break the bonus
+  }
+}
+
 // --- asking ---------------------------------------------------------------------------------------------------
 
 type Eip1193 = { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> };
