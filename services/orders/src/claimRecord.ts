@@ -106,13 +106,26 @@ export async function readClaimTotals(store: Pick<Store, 'get'>): Promise<ClaimT
   }
 }
 
+/** This wallet's newest claim in the last 15 minutes or so (Celo makes a block a second), or null */
+async function findRecentClaim(wallet: string, deps: ClaimRecordDeps): Promise<string | null> {
+  const head = Number(BigInt((await deps.rpc('eth_blockNumber', [])) as string));
+  const from = Math.max(0, head - RECORD_WINDOW_MS / 1000);
+  const logs = (await deps.rpc('eth_getLogs', [{ address: GOODDOLLAR_UBI, fromBlock: `0x${from.toString(16)}`, toBlock: 'latest', topics: [UBI_CLAIMED, `0x${'0'.repeat(24)}${wallet.slice(2)}`] }])) as Array<{ transactionHash?: string }> | null;
+  const tx = Array.isArray(logs) ? logs[logs.length - 1]?.transactionHash : undefined;
+  return typeof tx === 'string' && TX.test(tx) ? tx.toLowerCase() : null;
+}
+
 /** The app reports a claim it just made. Checks it on the chain and records it once. */
 export async function recordClaim(env: ClaimRecordEnv, input: { wallet?: unknown; tx?: unknown }, deps: ClaimRecordDeps): Promise<RecordResult> {
-  if (typeof input.wallet !== 'string' || !WALLET.test(input.wallet) || typeof input.tx !== 'string' || !TX.test(input.tx)) return { ok: false, reason: 'bad_input' };
+  const noTx = input.tx === undefined || input.tx === null;
+  if (typeof input.wallet !== 'string' || !WALLET.test(input.wallet) || (!noTx && (typeof input.tx !== 'string' || !TX.test(input.tx)))) return { ok: false, reason: 'bad_input' };
   const wallet = input.wallet.toLowerCase();
-  const tx = input.tx.toLowerCase();
   const store = env.ORDER_STORE;
   try {
+    // Some wallets never hand the transaction back to the app (a real customer lost a day this way, 31 Dec 2026): the app
+    // then reports the wallet alone and the claim is looked up here. Every check below still applies.
+    const tx = noTx ? await findRecentClaim(wallet, deps) : (input.tx as string).toLowerCase();
+    if (!tx) return { ok: false, reason: 'pending' };
     const seen = await store.get(`${CLAIM_TX_PREFIX}${tx}`);
     if (seen !== null) {
       const s = JSON.parse(seen) as { wallet: string; g: number };

@@ -3,8 +3,11 @@ import type { VerifiedStatus } from '../lib/verified';
 import {
   askClaimGas,
   canTryClaim,
+  claimStartedRecently,
+  clearClaimStarted,
   confirmClaim,
   friendlyClaimError,
+  markClaimStarted,
   needsClaimGas,
   readClaim,
   reportClaim,
@@ -13,6 +16,9 @@ import {
   waitForClaimGas,
   type ClaimInfo,
 } from '../lib/claim';
+
+/** One report at a time per wallet, across every copy of the card on the page, so a claim is never counted twice */
+const reporting = new Set<string>();
 
 type Step = 'idle' | 'gas' | 'wallet' | 'confirming';
 
@@ -25,7 +31,7 @@ export interface ClaimDeps {
   sendClaim: typeof sendClaim;
   confirmClaim: typeof confirmClaim;
   /** Tells GoodCash the claim happened here (referrals, stats). Optional so tests can leave it out. */
-  reportClaim?: (wallet: string, hash: string) => Promise<boolean>;
+  reportClaim?: (wallet: string, hash: string | null) => Promise<boolean>;
 }
 const live: ClaimDeps = { readClaim, needsClaimGas, askClaimGas, waitForClaimGas, canTryClaim, sendClaim, confirmClaim, reportClaim: (w, h) => reportClaim(w, h) };
 
@@ -72,14 +78,30 @@ export const ClaimCard: React.FC<{
   const [now, setNow] = useState(() => Date.now());
   const alive = useRef(true);
 
+  /** Counts a claim with GoodCash. No transaction: the server finds it. */
+  const report = useCallback(
+    async (hash: string | null) => {
+      if (reporting.has(wallet)) return;
+      reporting.add(wallet);
+      try {
+        if (await deps.reportClaim?.(wallet, hash).catch(() => false)) clearClaimStarted();
+      } finally {
+        reporting.delete(wallet);
+      }
+    },
+    [wallet, deps],
+  );
+
   const load = useCallback(async () => {
     try {
       const next = await deps.readClaim(wallet);
       if (alive.current) setInfo(next);
+      // Claimed here a moment ago, but the page closed before it was counted
+      if (next.readyG === 0 && claimStartedRecently(wallet)) void report(null);
     } catch {
       // The card waits quietly; the next refresh tries again
     }
-  }, [wallet, deps]);
+  }, [wallet, deps, report]);
 
   useEffect(() => {
     alive.current = true;
@@ -115,6 +137,7 @@ export const ClaimCard: React.FC<{
         }
       }
       setStep('wallet');
+      markClaimStarted(wallet);
       // Some wallets take a long time to hand back the transaction, or its confirmation, after the claim has already
       // landed. So while waiting, also ask the chain whether today's G$ is still there to claim: once it is gone, the
       // claim went through and the card says so at once (no reload needed).
@@ -122,24 +145,30 @@ export const ClaimCard: React.FC<{
       try {
         const sent = await Promise.race([deps.sendClaim(wallet).then((hash) => ({ hash })), watch.done]);
         let got = 0;
+        let hash: string | null = null;
         if ('hash' in sent) {
+          hash = sent.hash;
           if (alive.current) setStep('confirming');
           const confirmed = await Promise.race([deps.confirmClaim(sent.hash).then((g) => ({ g })), watch.done]);
           if ('g' in confirmed) got = confirmed.g;
-          void deps.reportClaim?.(wallet, sent.hash).catch(() => false);
         }
+        void report(hash);
         finish(got);
       } catch (e) {
         // A late error (a slow node, a timeout) after the claim had landed is not a failure: check once more
         const landed = await deps.readClaim(wallet).then((r) => r.readyG === 0).catch(() => false);
         if (!landed) throw e;
+        void report(null);
         finish(0);
       } finally {
         watch.stop();
       }
     } catch (e) {
       if (!alive.current) return;
-      setProblem(friendlyClaimError(e));
+      const message = friendlyClaimError(e);
+      // Only a cancel is certain. After any other error the claim may still land, so keep the note
+      if (message.startsWith('You cancelled')) clearClaimStarted();
+      setProblem(message);
       setStep('idle');
     }
   };

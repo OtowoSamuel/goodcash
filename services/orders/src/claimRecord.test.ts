@@ -65,6 +65,19 @@ describe('recording a claim made in GoodCash', () => {
     expect((await readClaimTotals(kv as unknown as Store)).claims).toBe(1);
   });
 
+  it('finds the claim itself when the wallet never gave the app the transaction, and counts it once', async () => {
+    const kv = new MockKV();
+    const base = chain({ [TX]: ok() });
+    let logs: unknown[] = [];
+    const deps: ClaimRecordDeps = { now: base.now, rpc: async (m, p) => (m === 'eth_blockNumber' ? '0x5000' : m === 'eth_getLogs' ? logs : base.rpc(m, p)) };
+    expect(await recordClaim(envOf(kv), { wallet: W }, deps)).toEqual({ ok: false, reason: 'pending' });
+    logs = [{ transactionHash: TX }];
+    expect(await recordClaim(envOf(kv), { wallet: W }, deps)).toEqual({ ok: true, status: 'recorded', g: 119.25 });
+    expect(await recordClaim(envOf(kv), { wallet: W, tx: TX }, deps)).toMatchObject({ status: 'already' });
+    expect(await recordClaim(envOf(kv), { wallet: OTHER }, deps)).toEqual({ ok: false, reason: 'not_claim' });
+    expect((await readClaimTotals(kv as unknown as Store)).claims).toBe(1);
+  });
+
   it('counts a second day as a second claim but not a second wallet', async () => {
     const kv = new MockKV();
     await recordClaim(envOf(kv), { wallet: W, tx: TX }, chain({ [TX]: ok() }));

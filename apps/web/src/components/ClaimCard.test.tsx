@@ -3,6 +3,10 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { ClaimCard, type ClaimDeps } from './ClaimCard';
 
+// The test page has no localStorage of its own
+const saved = new Map<string, string>();
+vi.stubGlobal('localStorage', { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => void saved.set(k, v), removeItem: (k: string) => void saved.delete(k), clear: () => saved.clear() });
+
 const W = '0x2222222222222222222222222222222222222222';
 
 function deps(over: Partial<ClaimDeps> = {}): ClaimDeps {
@@ -114,6 +118,27 @@ describe('ClaimCard tells Home whether it is on screen', () => {
     expect(await screen.findByText('+120.87 G$')).toBeInTheDocument();
     await waitFor(async () => expect((await screen.findByTestId('claim-card')).textContent).toMatch(/claimed · next in/i));
     expect(onClaimed).toHaveBeenCalledWith(120.87);
+    expect(d.reportClaim).toHaveBeenCalledTimes(1);
+    expect(d.reportClaim).toHaveBeenCalledWith(W, null); // still counted: the server finds it
+  });
+
+  it('counts a claim that landed while the page was closed, once, even with two cards on the page', async () => {
+    localStorage.setItem('gc_claim_pending', JSON.stringify({ w: W, at: Date.now() - 60_000 }));
+    const d = deps({ readClaim: vi.fn(async () => ({ readyG: 0, nextAt: Date.now() + 5 * 3600_000 })) });
+    render(<><ClaimCard wallet={W} verified="verified" onVerify={() => undefined} deps={d} /><ClaimCard wallet={W} verified="verified" onVerify={() => undefined} deps={d} /></>);
+    await waitFor(() => expect(d.reportClaim).toHaveBeenCalledWith(W, null));
+    await waitFor(() => expect(localStorage.getItem('gc_claim_pending')).toBeNull());
+    expect(d.reportClaim).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not report an old claim or one made elsewhere', async () => {
+    const d = deps({ readClaim: vi.fn(async () => ({ readyG: 0, nextAt: Date.now() + 5 * 3600_000 })) });
+    localStorage.setItem('gc_claim_pending', JSON.stringify({ w: W, at: Date.now() - 20 * 60_000 }));
+    render(<ClaimCard wallet={W} verified="verified" onVerify={() => undefined} deps={d} />);
+    await waitFor(() => expect(d.readClaim).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 30));
+    expect(d.reportClaim).not.toHaveBeenCalled();
+    localStorage.clear();
   });
 
   it('a slow confirmation that times out after the claim landed still shows claimed, not an error', async () => {
