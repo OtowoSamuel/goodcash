@@ -17,7 +17,7 @@ const m = vi.hoisted(() => ({
   savePendingVote: vi.fn(),
 }));
 
-vi.mock('../lib/router', () => ({ celoText: (v: number) => (Math.ceil(v * 100) / 100).toFixed(2), hasInjectedWallet: () => true, activeProviderKind: () => 'injected' }));
+vi.mock('../lib/router', () => ({ signedInWithEmail: () => false, celoText: (v: number) => (Math.ceil(v * 100) / 100).toFixed(2), hasInjectedWallet: () => true, activeProviderKind: () => 'injected' }));
 const startVerify = vi.fn(async (..._a: unknown[]) => undefined);
 vi.mock('../lib/goodid', async () => ({ ...(await vi.importActual<typeof import('../lib/goodid')>('../lib/goodid')), startGoodDollarVerification: (...a: unknown[]) => startVerify(...a) }));
 vi.mock('../lib/vote', async () => {

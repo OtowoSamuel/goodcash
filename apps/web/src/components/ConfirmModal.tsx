@@ -1,4 +1,4 @@
-import { activeProviderKind, networkFeeMessage, type NetworkFeeInfo } from '../lib/router';
+import { signedInWithEmail, activeProviderKind, networkFeeMessage, type NetworkFeeInfo } from '../lib/router';
 import { Modal } from './Modal';
 import { GOODCASH_FEE_PERCENT } from '../lib/units';
 import React, { useEffect, useState } from 'react';
@@ -169,7 +169,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
         </div>
 
         {freeFee && (
-          <div className="gc-note gc-note--week">We pay your network fee this week. Sign once in your wallet, free.</div>
+          <div className="gc-note gc-note--week">We pay your network fee this week.{signedInWithEmail() ? '' : ' Sign once in your wallet, free.'}</div>
         )}
         {feeShort && !freeFee && !hasConfirmedSwap && (
           <div className="gc-note" style={{ background: '#fff1bf' }} role="alert">

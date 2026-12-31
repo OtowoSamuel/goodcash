@@ -16,6 +16,7 @@ import {
   waitForClaimGas,
   type ClaimInfo,
 } from '../lib/claim';
+import { signedInWithEmail } from '../lib/router';
 
 /** One report at a time per wallet, across every copy of the card on the page, so a claim is never counted twice */
 const reporting = new Set<string>();
@@ -239,7 +240,7 @@ export const ClaimCard: React.FC<{
         <div className="gc-free__amount">+{fmt(info.readyG)} G$</div>
         {(busy || problem) && (
           <div className="gc-free__sub" aria-live="polite">
-            {busy ? STEP_TEXT[step as Exclude<Step, 'idle'>] : problem}
+            {busy ? STEP_TEXT[step === 'wallet' && signedInWithEmail() ? 'confirming' : (step as Exclude<Step, 'idle'>)] : problem}
             {!busy && noGas && onAddCelo && (
               <>
                 {' '}

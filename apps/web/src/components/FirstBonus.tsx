@@ -5,6 +5,7 @@ import { BankDetailsModal, type SavedBank } from './BankDetailsModal';
 import { reportIssue } from '../lib/diag';
 import { readBallot } from '../lib/vote';
 import { askFirstBonus, cleanX, fetchFirstBonus, GROUPS, loadJoined, saveJoined, X_URL, type FirstBonus, type FirstBonusAnswer, type FirstBonusReason, type Group, type Joined } from '../lib/firstBonus';
+import { signedInWithEmail } from '../lib/router';
 
 const fmt = (g: number) => g.toLocaleString('en-NG');
 
@@ -14,8 +15,13 @@ export function useFirstBonus(wallet: string | null, tick: number, load: (wallet
   useEffect(() => {
     if (!wallet) return;
     let alive = true;
-    void load(wallet).then((value) => alive && setBonus({ wallet, value }));
-    return () => { alive = false; };
+    // A failed read answers "none": keep the row that is already there instead of making it blink away
+    const read = () => void load(wallet).then((value) => alive && setBonus((b) => (value.state === 'none' && b.wallet === wallet && (b.value.state === 'claiming' || b.value.state === 'ready') ? b : { wallet, value })));
+    read();
+    // Back from the wallet app, X or WhatsApp: read again, so nobody has to reload
+    const back = () => { if (document.visibilityState === 'visible') read(); };
+    document.addEventListener('visibilitychange', back);
+    return () => { alive = false; document.removeEventListener('visibilitychange', back); };
   }, [wallet, tick, load]);
   return bonus.wallet === wallet ? bonus.value : { state: 'none' };
 }
@@ -167,7 +173,7 @@ export const FirstBonusFlow: React.FC<Props> = ({ wallet, bonus, voteOpen, onVot
   if (step === 'getting') {
     return (
       <Modal label="Getting your bonus" title="Getting your bonus" size="sm" onClose={() => undefined} icon={<Icon name="gift" size={26} />}>
-        <p className="gc-week__p" role="status">Approve the free message in your wallet if it asks. This can take a minute.</p>
+        <p className="gc-week__p" role="status">{signedInWithEmail() ? 'This can take a minute. You don\'t need to do anything.' : 'Approve the free message in your wallet if it asks. This can take a minute.'}</p>
       </Modal>
     );
   }

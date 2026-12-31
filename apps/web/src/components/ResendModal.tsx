@@ -11,7 +11,7 @@ import {
   type ResendOrder,
   type ResendReason,
 } from '../lib/useOffRamp';
-import { DepositPendingError, friendlyPayError, sendUsdtDeposit } from '../lib/router';
+import { signedInWithEmail, DepositPendingError, friendlyPayError, sendUsdtDeposit } from '../lib/router';
 import { formatNaira } from '../lib/rate';
 import { GOODCASH_FEE_PERCENT } from '../lib/units';
 
@@ -259,11 +259,11 @@ export const ResendModal: React.FC<Props> = ({ orderId, wallet, onClose, onPaid 
       </>
     );
   } else if (step === 'confirm') {
-    title = 'Confirm in your wallet';
+    title = signedInWithEmail() ? 'Sending your cash out' : 'Confirm in your wallet';
     body = (
       <div className="gc-note" role="status">
-        <b>Confirm once and your naira is on its way.</b>
-        <div className="gc-sm">Your wallet asks you to send ${Number(order?.amountToSend ?? 0).toFixed(2)}. This page carries on by itself.</div>
+        <b>{signedInWithEmail() ? 'Your naira will be on its way soon.' : 'Confirm once and your naira is on its way.'}</b>
+        <div className="gc-sm">{signedInWithEmail() ? '' : `Your wallet asks you to send $${Number(order?.amountToSend ?? 0).toFixed(2)}. `}This page carries on by itself.</div>
       </div>
     );
     footer = secondary('Close', onClose);

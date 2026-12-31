@@ -1,7 +1,7 @@
 import { isPaidOutStatus } from '../lib/useOffRamp';
 import { startPolling } from '../lib/polling';
 import { GOODCASH_FEE_PERCENT, nairaFromUsdt } from '../lib/units';
-import { friendlyPayError, hasInjectedWallet, PLACEHOLDER_DEPOSIT_ADDRESS } from '../lib/router';
+import { signedInWithEmail, friendlyPayError, hasInjectedWallet, PLACEHOLDER_DEPOSIT_ADDRESS } from '../lib/router';
 import { getWalletLink, openWalletApp } from '../lib/walletLink';
 import { reportIssue } from '../lib/diag';
 import { maskEmail } from '../lib/magicWallet';
@@ -747,13 +747,13 @@ export const CashOutTracker: React.FC<CashOutTrackerProps> = ({
           )}
           {onSendDeposit && (
             <div className="gc-trk__note">
-              Confirm the payment in your wallet and your naira is on its way to your bank.
+              {signedInWithEmail() ? 'Tap Pay now and your naira is on its way to your bank.' : 'Confirm the payment in your wallet and your naira is on its way to your bank.'}
             </div>
           )}
           {onSendDeposit && (
             <>
               <button type="button" onClick={handleSendNow} disabled={sending || !addressReady} className={`gc-btn gc-hit ${sending || !addressReady ? 'gc-btn--dis' : ''}`}>
-                {sending ? 'Confirm in your wallet…' : addressReady ? 'Pay now' : 'Getting your payment ready…'}
+                {sending ? (signedInWithEmail() ? 'Sending your payment…' : 'Confirm in your wallet…') : addressReady ? 'Pay now' : 'Getting your payment ready…'}
               </button>
               {sending && !hasInjectedWallet() && getWalletLink() && (
                 <button type="button" className="gc-btn gc-btn--white gc-hit" onClick={openWalletApp}>

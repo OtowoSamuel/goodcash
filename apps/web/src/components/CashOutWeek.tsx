@@ -3,6 +3,7 @@ import { Modal } from './Modal';
 import { Icon } from './Icon';
 import { askCashOutFee, fetchBonus, type BonusState, type CashOutFeeOutcome } from '../lib/cashOutWeek';
 import { reportIssue } from '../lib/diag';
+import { signedInWithEmail } from '../lib/router';
 
 type Phase = 'ask' | 'signing' | 'sending' | 'done' | 'problem';
 
@@ -96,7 +97,7 @@ export const FreeFeeModal: React.FC<{ wallet: string; deps: FreeFeeDeps; onCashO
       footer={
         <div className="gc-week__foot">
           <button type="button" className="gc-btn gc-hit w-full" onClick={() => void go()} disabled={busy} aria-busy={busy}>
-            {phase === 'signing' ? 'Confirm in your wallet' : phase === 'sending' ? 'Sending the network fee…' : 'Get the network fee'}
+            {phase === 'signing' ? (signedInWithEmail() ? 'Getting the network fee…' : 'Confirm in your wallet') : phase === 'sending' ? 'Sending the network fee…' : 'Get the network fee'}
           </button>
           {onAddCelo && !busy && (
             <button type="button" className="gc-btn gc-week__ghost gc-hit w-full" onClick={onAddCelo}>Add CELO myself</button>
@@ -106,8 +107,8 @@ export const FreeFeeModal: React.FC<{ wallet: string; deps: FreeFeeDeps; onCashO
       <p className="gc-week__p">You need a little CELO for the network fee. We send it free.</p>
       <div className="gc-week__rows">
         <div><span>Network fee</span><b>Free</b></div>
-        <div><span>What you do</span><b>Sign once in your wallet</b></div>
-        <div><span>Signing costs</span><b>Nothing</b></div>
+        <div><span>What you do</span><b>{signedInWithEmail() ? 'Tap once' : 'Sign once in your wallet'}</b></div>
+        {!signedInWithEmail() && <div><span>Signing costs</span><b>Nothing</b></div>}
       </div>
       {problem && <div className="gc-week__problem" role="alert">{problem}</div>}
       <p className="gc-week__fine">Verified people only, once each.</p>

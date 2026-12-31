@@ -345,7 +345,9 @@ export function App({
       : `Step ${walletStep.n} of ${walletStep.total}`
     : null;
   const walletStepBody = walletStep
-    ? walletStep.kind === 'approve'
+    ? walletStep.kind !== 'order' && activeProviderKind() === 'magic'
+      ? 'This only takes a moment.'
+      : walletStep.kind === 'approve'
       ? 'Allow GoodCash to use your G$ for this cash out.'
       : walletStep.kind === 'swap' && walletStep.total === 1
       ? 'Confirm once and your naira is on its way.'
@@ -746,8 +748,9 @@ export function App({
         // Right after a claim, someone who has not voted for GoodCash yet may be asked to support it
         afterClaimRef.current?.();
         setProfileMoment(true);
-        // The claim is counted once the server has seen it on the chain
-        [3000, 10_000, 20_000].forEach((ms) => setTimeout(() => setFirstBonusTick((n) => n + 1), ms));
+        // The claim is counted once the server has seen it on the chain, which can take a minute. Keep looking for 2, so
+        // the bonus row moves by itself and nobody has to reload
+        [3, 8, 15, 25, 40, 55, 70, 90, 120].map((sec) => sec * 1000).forEach((ms) => setTimeout(() => setFirstBonusTick((n) => n + 1), ms));
       }}
       onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined}
       onShownChange={setClaimShown}
@@ -2018,7 +2021,7 @@ export function App({
           {walletStep.kind !== 'order' && (
             <p className="gc-sm" style={{ margin: 0 }}>
               {activeProviderKind() === 'magic'
-                ? 'Your email wallet confirms this for you. This page carries on by itself.'
+                ? 'You don\'t need to do anything. This page carries on by itself.'
                 : phoneWallet
                 ? `Tap the button, confirm in ${walletName}, then come back here.`
                 : `Confirm in your wallet. This page carries on by itself.`}

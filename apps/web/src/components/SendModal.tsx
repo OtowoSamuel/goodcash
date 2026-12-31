@@ -23,6 +23,7 @@ import {
   shortAddress,
   type SendFee,
 } from '../lib/send';
+import { signedInWithEmail } from '../lib/router';
 
 /**
  * Send G$ to another wallet (approved board docs/design/send-to-wallet.html, 14 Dec 2026). For every wallet (founder, 16 Dec 2026): the person's own wallet signs the transfer.
@@ -288,7 +289,7 @@ export const SendModal: React.FC<Props> = ({ wallet, balanceG, ngnPerUsd, celoUs
         footer={
           <div className="gc-send__actions">
             <button type="button" className="gc-btn gc-hit" disabled={busy} onClick={() => void send()}>
-              {busy ? (gettingFee ? 'Getting the network fee…' : hash ? 'Sending…' : 'Confirm in your wallet…') : `Send ${fmtG(amountG)} G$`}
+              {busy ? (gettingFee ? 'Getting the network fee…' : hash ? 'Sending…' : signedInWithEmail() ? 'Sending…' : 'Confirm in your wallet…') : `Send ${fmtG(amountG)} G$`}
             </button>
             <button type="button" className="gc-btn gc-btn--white gc-hit" disabled={busy} onClick={() => setStep('form')}>Back</button>
           </div>

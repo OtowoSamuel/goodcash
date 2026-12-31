@@ -1,4 +1,4 @@
-import { ONE_TAP_ENABLED, activeProviderKind, celoText, networkFeeMessage, type NetworkFeeInfo } from '../lib/router';
+import { signedInWithEmail, ONE_TAP_ENABLED, activeProviderKind, celoText, networkFeeMessage, type NetworkFeeInfo } from '../lib/router';
 import React, { useState } from 'react';
 import type { BankDetailsState } from '../lib/useBankDetails';
 import { BankDetailsModal, type SavedBank } from '../components/BankDetailsModal';
@@ -154,7 +154,7 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
         </div>
 
         {freeFee && (
-          <div className="gc-note gc-note--week">We pay your network fee this week. Sign once in your wallet, free.</div>
+          <div className="gc-note gc-note--week">We pay your network fee this week.{signedInWithEmail() ? '' : ' Sign once in your wallet, free.'}</div>
         )}
         {feeShort && !freeFee && (
           <div className="gc-note" style={{ background: '#fff1bf' }} role="alert">

@@ -701,6 +701,12 @@ export function setActiveProvider(provider: Eip1193 | null, kind: 'wallet' | 'ma
 }
 
 /** 'magic' for an email or passkey wallet (one network, fixed at sign-in), otherwise a wallet the customer brought. */
+/**
+ * True for someone who signed in with email. They have no wallet app and nothing to approve, so the screens never tell
+ * them to look in "your wallet" (founder, 31 Dec 2026: people who don't know Web3 waited for something that never came).
+ */
+export const signedInWithEmail = (): boolean => activeKind === 'magic';
+
 export function activeProviderKind(): 'wallet' | 'magic' {
   return activeKind;
 }

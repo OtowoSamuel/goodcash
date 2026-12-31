@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal } from './Modal';
 import { startGoodDollarVerification, verifyStartError } from '../lib/goodid';
-import { celoText, hasInjectedWallet } from '../lib/router';
+import { signedInWithEmail, celoText, hasInjectedWallet } from '../lib/router';
 import { getWalletLink, openWalletApp } from '../lib/walletLink';
 import {
   askForVoteFee,
@@ -295,7 +295,7 @@ export const VoteModal: React.FC<{ wallet: string; onClose: () => void; onAddCel
       {busy ? (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <span className="w-4 h-4 rounded-full border border-current border-t-transparent animate-spin" aria-hidden="true" />
-          {gettingFee ? 'Sending you the network fee…' : phase === 'sending' ? 'Approve in your wallet…' : phase === 'registering' ? 'Setting up your vote…' : 'Confirming…'}
+          {gettingFee ? 'Sending you the network fee…' : phase === 'sending' ? (signedInWithEmail() ? 'Sending your vote…' : 'Approve in your wallet…') : phase === 'registering' ? 'Setting up your vote…' : 'Confirming…'}
         </span>
       ) : (
         label
