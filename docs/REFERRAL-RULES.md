@@ -58,3 +58,14 @@ Written 24 November 2026 and changed on 29 November 2026 (a friend now counts on
 4. Each week, send that wallet the G$ you want to spend that week from the GoodCash voting wallet. The referral wallet can only spend what is in it, and pauses by itself when it runs low.
 
 A held reward shows as `status: "review"`; set it to `"pending"` once the friends look real and it is paid on the next run. A failed payment shows as `status: "check"` in the reward record (`refpay:<inviter person>:<n>`, or `refpay:welcome:<person>` for a welcome gift, in ORDER_STORE). Look up the inviter's wallet on the chain before paying it by hand, then set the record's status to `"paid"`.
+
+## Invite friends with the first cash out bonus (built 1 January 2027, switched off)
+
+A new round with its own records (`services/orders/src/invite.ts`). It runs only while `INVITE_ENABLED` is "true"; until then the rules above describe the code that answers.
+
+1. The inviter gets G$ 2,000 for each new friend who claims on 3 days in GoodCash, joins us, adds a bank and gets the first cash out bonus. No limit on friends, while rewards last.
+2. The friend accepts with a free signature. They must be new: no cash out or top-up before, and no claim in GoodCash more than a day before accepting.
+3. Each person counts once, for one inviter, and never for themselves. The bonus is also once per bank account.
+4. The reward is set aside when the friend accepts. It is freed if they do not finish within 30 days, or do not verify within 7.
+5. When rewards run out nobody new can join, but friends who already joined still count and their inviter is still paid.
+6. Invites also close when the first cash out bonus ends or has no places left, because a friend could no longer finish.

@@ -117,6 +117,9 @@ TELEGRAM_OWNER_ID = "8036138488"
 REFERRAL_PAY_ENABLED = "true"
 # Most G$ of rewards and welcome gifts paid in one day (about 23 counted friends)
 REFERRAL_DAILY_G = "320000"
+# Invite friends (src/invite.ts): G$ for the inviter when a new friend gets the first cash out bonus. "false" until the
+# founder says go. The pot and the stop switch are set in the founder's private chat with the bot, not here.
+INVITE_ENABLED = "false"
 # Each top-up fills the wallet to this much CELO. The shared vote (GoodCash + GoodBuildIt) needs about 0.2 CELO in the
 # wallet at today's fee (about 0.1 CELO is spent, the rest stays with the voter). 0.1 was too little.
 VOTE_TANK_CELO = "0.25"

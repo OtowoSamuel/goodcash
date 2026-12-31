@@ -27,7 +27,9 @@ export const InviteAcceptCard: React.FC<{
     try {
       const provider = getWalletProvider();
       const out = accept ? await accept(wallet) : provider ? await acceptInvite(wallet, provider) : 'failed';
-      if (out === 'joined' || out === 'already') {
+      if (out === 'joined_bonus') {
+        setNote('Invite accepted. Claim your free G$ on 3 days to get your bonus.');
+      } else if (out === 'joined' || out === 'already') {
         setNote(
           WELCOME_G > 0
             ? `Invite accepted. Verify and claim free G$ to get ${WELCOME_G.toLocaleString('en-US')} G$. Your friend gets a reward too.`

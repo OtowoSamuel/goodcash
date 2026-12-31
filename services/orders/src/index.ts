@@ -23,10 +23,11 @@ import { canCoverPartnerFee, giveCashOutFee, givePartnerCashOutFee, cashOutFeeSt
 import { bonusFor, payFirstCashOutBonus, type BonusEnv } from './bonus';
 import { recordBonusAnswer, recordBonusStep } from './bonusSteps';
 import { firstBonusFor, firstBonusStatus, giveFirstBonus, liveFirstBonusDeps, parseFirstBonusBody, type FirstBonusEnv } from './firstBonus';
-import { handleTelegramWebhook, runTelegramSchedule, WEBHOOK_PATH as TELEGRAM_WEBHOOK_PATH } from './telegram';
+import { handleTelegramWebhook, runTelegramSchedule, tellOwner, WEBHOOK_PATH as TELEGRAM_WEBHOOK_PATH } from './telegram';
 import { countTopUpSafely } from './topupStats';
 import { handleVerified, verifiedGate } from './verified';
 import { handleReferralStats } from './referralStats';
+import { alertInvites, checkInvites, inviteCommand, inviteView, joinInvite, payInvites, type InviteEnv } from './invite';
 import { z } from 'zod';
 import { handleV1, isV1Path, partnerOrderUpdated, runPartnerSchedule, type V1Deps } from './v1';
 import { processLiveApprovals } from './v1/liveKeys';
@@ -36,13 +37,13 @@ import { rootsOf } from './verified';
 import { clearWorkIfIdle, markWork, shouldList } from './v1/work';
 import { claimLock, type Claim } from './lock';
 import { askClaimGas } from './claimGas';
-import { checkWaitingFriends, G_TOKEN, inviterFrom, isWallet, joinReferral, liveChain, payRewards, referralSummary, rpcFor, type ReferralEnv } from './referral';
+import { checkWaitingFriends, G_TOKEN, inviterFrom, isWallet, joinReferral, liveChain, livePayer, payRewards, referralSummary, rpcFor, type ReferralEnv } from './referral';
 import { recordClaim, type ClaimRecordEnv } from './claimRecord';
 import { parseRegisterBody, registerWithFlowState } from './vote';
 import { giveVoteFee, tankStatusInfo, tankStatus, personOf, type TankEnv, type TankDeps } from './voteTank';
 import { buildMilestones, buildWrapped, type WrappedSwap } from './wrapped';
 import { indexedCashOuts, runCashOutIndex, type IndexDeps, type IndexTarget } from './cashOutIndex';
-import { canHaveProfile, ensureProfile, findByName, findByWallet, liveProfileDeps, profileStatus, updateProfile } from './profile';
+import { avatarFor, canHaveProfile, ensureProfile, findByName, findByWallet, liveProfileDeps, profileStatus, updateProfile } from './profile';
 
 // The lock service (a Durable Object class) must be exported from the worker's entry file
 export { KeyLock } from './lock';
@@ -103,6 +104,7 @@ export interface Env {
   VOTE_TANK_RESERVE_CELO?: string; // The tank never goes below this (default 0.3)
   CLAIM_GAS_ENABLED?: string; // "false" stops asking GoodDollar's faucet for claim fees (src/claimGas.ts)
   REFERRAL_PAY_ENABLED?: string; // "true": referral rewards are paid automatically (src/referral.ts)
+  INVITE_ENABLED?: string; // "true": Invite friends rewards are on (src/invite.ts)
   REFERRAL_KEY?: string; // Secret: the referral wallet's private key
   REFERRAL_DAILY_G?: string; // Most G$ of referral rewards paid per day (default 100,000)
   RATE_LIMITER_PARTNER?: { limit: (opts: { key: string }) => Promise<{ success: boolean }> }; // per partner, mode and key kind
@@ -3385,10 +3387,10 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   }
 
   // Telegram bot updates (checked with a secret header; before the rate limits, Telegram sends from few addresses)
-  if (m === 'POST' && pathname === TELEGRAM_WEBHOOK_PATH) return handleTelegramWebhook(request, env, { readMoneyPeople: () => readMoneyPeople(env), readRate: () => fetchNgnRate(env) });
+  if (m === 'POST' && pathname === TELEGRAM_WEBHOOK_PATH) return handleTelegramWebhook(request, env, { readMoneyPeople: () => readMoneyPeople(env), readRate: () => fetchNgnRate(env), invites: (arg) => inviteCommand(env as unknown as InviteEnv, livePayer(env as ReferralEnv), arg) });
 
   // Read-only endpoints share a looser limit (many people sit behind one phone-network address)
-  if (m === 'GET' && (pathname === '/rates' || pathname === '/onramp/quote' || /^\/(institutions|orders|swaps\/0x)/i.test(pathname) || pathname === '/stats' || pathname === '/referral/me' || pathname === '/referral/stats' || pathname === '/vote/tank/status' || pathname === '/verified' || pathname === '/campaigns' || pathname === '/bonus/me' || pathname === '/first-bonus' || pathname === '/profile')) {
+  if (m === 'GET' && (pathname === '/rates' || pathname === '/onramp/quote' || /^\/(institutions|orders|swaps\/0x)/i.test(pathname) || pathname === '/stats' || pathname === '/referral/me' || pathname === '/invite/me' || pathname === '/referral/stats' || pathname === '/vote/tank/status' || pathname === '/verified' || pathname === '/campaigns' || pathname === '/bonus/me' || pathname === '/first-bonus' || pathname === '/profile')) {
     const limited = await checkRateLimit(request, env, 'read', 'read');
     if (limited) return limited;
   }
@@ -3473,6 +3475,15 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
     return json(await referralSummary(env.ORDER_STORE, liveChain(env), wallet));
   }
 
+  // GET /invite/me?wallet=0x... - the Invite friends screen: is it running, what they earned, and their friends (invite.ts)
+  if (m === 'GET' && pathname === '/invite/me') {
+    const wallet = url.searchParams.get('wallet') ?? '';
+    if (!isWallet(wallet)) return err('Invalid wallet address', 400);
+    const profiles = liveProfileDeps(env, (w) => personOf({ rpc: rpcFor(env) } as unknown as TankDeps, w));
+    const view = await inviteView(env as unknown as InviteEnv, liveChain(env), wallet, async (w) => (await findByWallet(profiles, w)) ?? { name: null, avatar: avatarFor(w) });
+    return json(view, 200, { 'Cache-Control': 'no-store' });
+  }
+
   // GET /referral/stats - the referral campaign at a glance for the team's dashboard (totals, shortened wallets)
   if (m === 'GET' && pathname === '/referral/stats') return handleReferralStats(env as ReferralEnv, liveChain(env));
 
@@ -3518,7 +3529,9 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
     } catch {
       return err('Invalid JSON body');
     }
-    const result = await joinReferral(env.ORDER_STORE, liveChain(env), { wallet: body?.wallet, ref: body?.ref, signature: body?.signature, issuedAt: body?.issuedAt });
+    const input = { wallet: body?.wallet, ref: body?.ref, signature: body?.signature, issuedAt: body?.issuedAt };
+    // While the round in invite.ts is on, accepting joins that one
+    const result = env.INVITE_ENABLED === 'true' ? await joinInvite(env as unknown as InviteEnv, liveChain(env), input) : await joinReferral(env.ORDER_STORE, liveChain(env), input);
     return json(result, !result.ok && result.reason === 'bad_wallet' ? 400 : result.ok || result.reason !== 'error' ? 200 : 502);
   }
 
@@ -3901,6 +3914,16 @@ export default {
       if (out.paid > 0 || out.check > 0) console.log(`[referral] paid ${out.paid}, to check ${out.check}`);
     } catch (e) {
       console.error('[referral] schedule failed:', e);
+    }
+    try {
+      const inv = env as unknown as InviteEnv;
+      const payer = livePayer(env as ReferralEnv);
+      const checked = await checkInvites(inv, liveChain(env), payer);
+      const out = await payInvites(inv, payer);
+      if (checked.counted || out.paid || out.check) console.log(`[invite] counted ${checked.counted}, paid ${out.paid}, to check ${out.check}`);
+      await alertInvites(inv, (text) => tellOwner(env, text));
+    } catch (e) {
+      console.error('[invite] schedule failed:', e instanceof Error ? e.name : 'unknown');
     }
     try {
       const out = await payFirstCashOutBonus(env as unknown as BonusEnv);

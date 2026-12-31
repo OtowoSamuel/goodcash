@@ -101,7 +101,7 @@ function markHandled(wallet: string): void {
 /** How long Accept waits for the wallet to sign before saying it did not answer */
 export const SIGN_WAIT_MS = 120_000;
 
-export type AcceptResult = 'joined' | 'not_new' | 'already' | 'ended' | 'blocked' | 'failed';
+export type AcceptResult = 'joined' | 'joined_bonus' | 'not_new' | 'already' | 'ended' | 'blocked' | 'failed';
 
 type Eip1193 = { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> };
 
@@ -125,8 +125,8 @@ export async function acceptInvite(wallet: string, provider: Eip1193, fetchFn: t
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ wallet: me, ref, signature, issuedAt: now }),
   });
-  const body = (await res.json().catch(() => ({}))) as { ok?: boolean; reason?: string };
-  const out: AcceptResult = body.ok ? 'joined' : body.reason === 'already_used' || body.reason === 'already_verified' ? 'not_new' : body.reason === 'already' ? 'already' : body.reason === 'ended' ? 'ended' : body.reason === 'blocked' ? 'blocked' : 'failed';
+  const body = (await res.json().catch(() => ({}))) as { ok?: boolean; reason?: string; days?: number };
+  const out: AcceptResult = body.ok ? (body.days ? 'joined_bonus' : 'joined') : body.reason === 'already_used' || body.reason === 'already_verified' ? 'not_new' : body.reason === 'already' ? 'already' : body.reason === 'ended' ? 'ended' : body.reason === 'blocked' ? 'blocked' : 'failed';
   if (out !== 'failed') markHandled(me);
   return out;
 }

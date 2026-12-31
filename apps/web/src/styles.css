@@ -3021,3 +3021,45 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-modal .gc-fb__small { flex: none; width: auto; height: 44px; font-size: 15px; padding: 0 18px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .gc .gc-modal .gc-fb__pair .gc-fb__small { flex: 1 1 0; }
 .gc .gc-modal .gc-fb__small.is-picked { border-color: #7145d2; background: #ebe8fe; }
+
+/* ── Invite friends while rewards run (board draft 6, 31 Dec 2026) ── */
+.gc .gc-modal:has(.gc-inv__hero){background:#fff}
+.gc .gc-modal:has(.gc-inv__hero) .gc-modal__head,.gc .gc-modal:has(.gc-inv__hero) .gc-modal__grab{background:#5b39a9}
+.gc .gc-modal:has(.gc-inv__hero) .gc-modal__title{color:#fff}
+.gc .gc-modal:has(.gc-inv__hero) .gc-modal__close{background:rgba(255,255,255,.16);color:#fff}
+.gc .gc-modal:has(.gc-inv__hero) .gc-modal__grab::before{background:#9d82f0}
+.gc .gc-modal__body:has(.gc-inv__hero){padding:0 0 14px;gap:0}
+.gc .gc-inv__hero{position:relative;flex:none;background:#5b39a9;color:#fff;text-align:center;overflow:hidden;padding:2px 20px 22px}
+.gc .gc-inv__hero h3{margin:0;font-size:32px;line-height:1.08;font-weight:800;letter-spacing:-.03em}
+.gc .gc-inv__scene{position:relative;z-index:1;display:block;width:calc(100% + 40px);margin:8px -20px 0;height:158px}
+.gc .gc-inv__dunes{position:absolute;left:0;bottom:-1px;width:100%;height:64px}
+.gc .gc-inv__hero--earn{display:flex;align-items:center;justify-content:space-between;text-align:left;padding:0 16px 14px 20px}
+.gc .gc-inv__hero--earn>div{position:relative;z-index:1;display:flex;flex-direction:column;font-size:14px;font-weight:600;padding-bottom:12px}
+.gc .gc-inv__hero--earn strong{font-size:38px;font-weight:800;letter-spacing:-.03em;line-height:1.15}
+.gc .gc-inv__hero--earn>svg:not(.gc-inv__dunes){position:relative;z-index:1;flex:none}
+.gc .gc-inv__hero--earn .gc-inv__dunes{height:34px}
+.gc .gc-inv__in{padding:16px 20px 0}
+.gc .gc-inv__split{display:grid;grid-template-columns:1.35fr 1fr;border-radius:16px;background:#ebe8fe;overflow:hidden}
+.gc .gc-inv__split>div{padding:12px 14px;display:flex;flex-direction:column;gap:1px}
+.gc .gc-inv__split>div+div{border-left:2px dashed #bcaef9}
+.gc .gc-inv__split span{font-size:13px;color:#5c5670}.gc .gc-inv__split b{font-size:15px;font-weight:800;line-height:1.3}
+.gc .gc-inv__path{list-style:none;margin:10px 0 0;padding:0}
+.gc .gc-inv__path li{position:relative;display:flex;align-items:center;gap:12px;min-height:42px;font-size:15px;font-weight:600;line-height:1.3}
+.gc .gc-inv__path i{position:relative;z-index:1;flex:none;width:34px;height:34px;border-radius:50%;background:#ebe8fe;color:#5b39a9;display:grid;place-items:center}
+.gc .gc-inv__path li:not(:last-child)::after{content:'';position:absolute;left:16px;top:50%;height:100%;border-left:2px dashed #cfc3ee}
+.gc .gc-inv__path .is-end{font-weight:800}.gc .gc-inv__path .is-end i{background:#d9f9e8;color:#0b6b3f}
+.gc .gc-inv__list{list-style:none;margin:0;padding:0}
+.gc .gc-inv__list li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #ebe8fe}
+.gc .gc-inv__list li:last-child{border:0}
+.gc .gc-inv__ring{position:relative;flex:none;width:52px;height:52px}.gc .gc-inv__ring svg{display:block}
+.gc .gc-inv__who{display:flex;flex-direction:column;min-width:0;flex:1}.gc .gc-inv__who b{font-size:15px;font-weight:700}.gc .gc-inv__who span{font-size:13px;color:#5c5670}
+.gc .gc-inv__remind{flex:none;height:44px;padding:0 16px;border:0;border-radius:999px;background:#ebe8fe;color:#5b39a9;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.gc .gc-inv__foot{display:flex;flex-direction:column;gap:10px}
+.gc .gc-inv__foot .gc-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px}
+@media (min-width:768px){.gc .gc-modal:has(.gc-inv__hero){max-height:min(94vh,790px)}}
+.gc .gc-inv__over{display:flex;flex-direction:column;gap:2px;padding:14px 16px;border-radius:16px;background:#ebe8fe;margin-bottom:6px}.gc .gc-inv__over b{font-size:16px;font-weight:800}.gc .gc-inv__over span{font-size:14px;color:#5c5670;line-height:1.4}
+.gc .gc-inv__ring .gc-avatar{position:absolute;left:6px;top:6px;width:40px;height:40px;max-width:none}
+.gc .gc-inv__ring>b{position:absolute;border-radius:50%;display:grid;place-items:center;right:-3px;bottom:-2px;width:22px;height:22px;border:2px solid #fff;background:#0b6b3f;color:#fff}
+
+.gc .gc-inv__link{font-size:13px;color:#5c5670;text-align:center;word-break:break-all;user-select:all}
+.gc .gc-inv__who b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

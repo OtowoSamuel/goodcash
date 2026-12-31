@@ -3,13 +3,15 @@ import { Modal } from './Modal';
 import { fetchReferralSummary, inviteLink, type ReferralSummary } from '../lib/referral';
 import { fetchPaycrestRate, getCashoutRate } from '../lib/rate';
 import { VoteNudge } from './VoteNudge';
+import { InviteRewards } from './InviteRewards';
+import { fetchInvite, type Invite } from '../lib/invite';
 
 const g = (n: number) => `G$ ${Math.round(n).toLocaleString('en-US')}`;
 /** Rounded to the nearest ₦100 so it reads as the estimate it is */
 const aboutNaira = (n: number) => `₦${(Math.round(n / 100) * 100).toLocaleString('en-US')}`;
 
 /** Share GoodCash: the customer's own link and, while friend rewards run, what they earn and how their friends are doing. Never promises a reward before the server says rewards are open. */
-export const InviteModal: React.FC<{ wallet: string; onClose: () => void; onVote?: () => void }> = ({ wallet, onClose, onVote }) => {
+const ShareLink: React.FC<{ wallet: string; onClose: () => void; onVote?: () => void }> = ({ wallet, onClose, onVote }) => {
   const [info, setInfo] = useState<ReferralSummary | null>(null);
   const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -143,4 +145,25 @@ export const InviteModal: React.FC<{ wallet: string; onClose: () => void; onVote
       )}
     </Modal>
   );
+};
+
+/** The last answer for each wallet, so opening it again shows the right screen at once */
+const known = new Map<string, Invite | null>();
+
+/** Invite friends: the rewards screen while that round runs (or has run out), otherwise just the person's own link. */
+export const InviteModal: React.FC<{ wallet: string; onClose: () => void; onVote?: () => void }> = (props) => {
+  const { wallet } = props;
+  const [invite, setInvite] = useState<Invite | null>(() => known.get(wallet) ?? null);
+  useEffect(() => {
+    let alive = true;
+    void fetchInvite(wallet).then((v) => {
+      if (!alive) return;
+      known.set(wallet, v);
+      setInvite(v);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [wallet]);
+  return invite ? <InviteRewards wallet={wallet} invite={invite} onClose={props.onClose} /> : <ShareLink {...props} />;
 };

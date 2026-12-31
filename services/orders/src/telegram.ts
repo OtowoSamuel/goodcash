@@ -322,6 +322,7 @@ export interface TgUpdate { update_id: number; message?: TgMessage }
 export type Action =
   | { kind: 'send'; chatId: number; text: string; replyTo?: number; html?: boolean }
   | { kind: 'count'; chatId: number }
+  | { kind: 'invites'; chatId: number; arg: string }
   | { kind: 'rate'; chatId: number; replyTo?: number }
   | { kind: 'remind'; chatId: number; wallet: string }
   | { kind: 'stop'; chatId: number };
@@ -409,6 +410,10 @@ export async function decide(update: TgUpdate, env: Pick<TelegramEnv, 'TELEGRAM_
       const owner = env.TELEGRAM_OWNER_ID && msg.from && String(msg.from.id) === env.TELEGRAM_OWNER_ID;
       return isPrivate && owner ? [{ kind: 'count', chatId }] : [];
     }
+    if (cmd === 'invites') {
+      const owner = env.TELEGRAM_OWNER_ID && msg.from && String(msg.from.id) === env.TELEGRAM_OWNER_ID;
+      return isPrivate && owner ? [{ kind: 'invites', chatId, arg: text.split(/\s+/).slice(1).join(' ') }] : [];
+    }
     const t = COMMANDS[cmd];
     if (!t) return isPrivate ? [{ kind: 'send', chatId, text: TEXT.help }] : [];
     if (t === 'help') return [{ kind: 'send', chatId, text: TEXT.help, replyTo: isPrivate ? undefined : msg.message_id }];
@@ -467,6 +472,12 @@ export function sendMessage(token: string, chatId: number, text: string, replyTo
   }, fetchFn);
 }
 
+/** A private message to the founder. False when the bot is off or Telegram refused it. */
+export async function tellOwner(env: TelegramEnv, text: string, fetchFn: FetchFn = fetch): Promise<boolean> {
+  const owner = Number(env.TELEGRAM_OWNER_ID);
+  return telegramOn(env) && owner ? sendMessage(env.TELEGRAM_BOT_TOKEN as string, owner, text, undefined, fetchFn) : false;
+}
+
 export function kvCooldowns(store: KVNamespace): Cooldowns {
   return {
     take: async (key, ttl) => {
@@ -493,6 +504,8 @@ export interface BotDeps {
   chain?: RemindDeps['chain'];
   /** People who moved money so far (from the stats) */
   readMoneyPeople: () => Promise<number | null>;
+  /** The founder's private "/invites" (invite.ts) */
+  invites?: (arg: string) => Promise<string>;
   /** Naira per dollar right now, for /rate (null when unavailable) */
   readRate?: () => Promise<number | null>;
   now?: () => number;
@@ -528,6 +541,9 @@ export async function handleTelegramWebhook(request: Request, env: TelegramEnv, 
       } else if (a.kind === 'stop') {
         await stopReminder(env.ORDER_STORE, a.chatId);
         await sendMessage(token, a.chatId, REMIND_TEXT.stop, undefined, deps.fetchFn);
+      } else if (a.kind === 'invites') {
+        const reply = deps.invites ? await deps.invites(a.arg).catch(() => null) : null;
+        await sendMessage(token, a.chatId, reply ?? 'That did not work. Try again in a minute.', undefined, deps.fetchFn);
       } else {
         const n = await deps.readMoneyPeople();
         await sendMessage(token, a.chatId, n === null ? 'The count is not available right now. Try again in a minute.' : countText(n, await lastReport(env.ORDER_STORE)), undefined, deps.fetchFn);
