@@ -27,7 +27,7 @@ import { ClaimCard } from './components/ClaimCard';
 import { BonusRow, FreeFeeModal, useBonus } from './components/CashOutWeek';
 import { askCashOutFee, cashOutWeekLive } from './lib/cashOutWeek';
 import { waitForFee } from './lib/vote';
-import { InviteAcceptCard } from './components/InviteAcceptCard';
+import { endedSeen, InviteAcceptRow, InviteAcceptScreen, useFriendInvite } from './components/InviteAccept';
 const AddGsModal = React.lazy(() => import('./components/AddGsModal'));
 const ResendModal = React.lazy(() => import('./components/ResendModal'));
 /** Naira -> G$ is parked (it needs the customer's BVN/NIN). Only builds that set VITE_ADDG_ENABLED=true show it. */
@@ -728,6 +728,19 @@ export function App({
   const realVerified = useVerified(walletAddress && !isDemoMode ? walletAddress : null);
   const verified = import.meta.env.DEV && devPreview.verify ? ({ ...realVerified, status: devPreview.verify } as typeof realVerified) : realVerified;
   const [verifyGateOpen, setVerifyGateOpen] = useState(false);
+  /** A friend's invite waiting to be accepted. Accepting comes before verifying or claiming, or the claim may not count for it */
+  const friendInvite = useFriendInvite(walletAddress && !isDemoMode ? walletAddress : null);
+  const [inviteAsk, setInviteAsk] = useState<{ from: NonNullable<typeof friendInvite>; intent: VerifyIntent; then?: () => void } | null>(null);
+  const [inviteShownFor, setInviteShownFor] = useState<string | null>(null);
+  const inviteGated = useRef<string | null>(null);
+  useEffect(() => setInviteAsk(null), [walletAddress]);
+  /** True when the invite is shown first. Once per visit, and closing it carries on with `then`, so it never blocks anyone */
+  const inviteFirst = (then: () => void, intent: VerifyIntent) => {
+    if (!friendInvite?.open || history.length > 0 || inviteGated.current === walletAddress) return false;
+    inviteGated.current = walletAddress;
+    setInviteAsk({ from: friendInvite, intent, then });
+    return true;
+  };
   /** Only GoodDollar-verified people can add G$ with naira or cash out. True when we stopped them and showed why. */
   const verifiedStatus = useRef(verified.status);
   verifiedStatus.current = verified.status;
@@ -739,22 +752,29 @@ export function App({
   const [verifyIntent, setVerifyIntent] = useState<VerifyIntent>('cashout');
   const needsVerifying = (then: () => void, intent: VerifyIntent) => {
     if (!walletAddress || isDemoMode || verifiedStatus.current !== 'not_verified') return false;
-    afterVerify.current = then;
-    setVerifyIntent(intent);
-    setVerifyGateOpen(true);
+    const openGate = () => {
+      afterVerify.current = then;
+      setVerifyIntent(intent);
+      setVerifyGateOpen(true);
+    };
+    if (!inviteFirst(openGate, intent)) openGate();
     return true;
   };
   /** The daily free G$ card on Home (real wallets only). Claiming refreshes the balance at once. */
-  const inviteCard = walletAddress && !isDemoMode ? <InviteAcceptCard wallet={walletAddress} /> : null;
+  const inviteCard = friendInvite?.open && history.length === 0 ? <InviteAcceptRow from={friendInvite.from} onOpen={() => setInviteAsk({ from: friendInvite, intent: 'claim' })} /> : null;
   const claimCard = walletAddress && !isDemoMode ? (
     <ClaimCard
       wallet={walletAddress}
       verified={verified.status}
       onVerify={() => {
-        afterVerify.current = null;
-        setVerifyIntent('claim');
-        setVerifyGateOpen(true);
+        const openGate = () => {
+          afterVerify.current = null;
+          setVerifyIntent('claim');
+          setVerifyGateOpen(true);
+        };
+        if (!inviteFirst(openGate, 'claim')) openGate();
       }}
+      onBeforeClaim={(go) => inviteFirst(go, 'claim')}
       onClaimed={() => {
         // Read the balance now, and again shortly after in case the first read came before the claim reached the node
         const refresh = () => void fetchGBalance(walletAddress).then((b) => setBalanceG(Math.floor(b * 100) / 100)).catch(() => undefined);
@@ -771,6 +791,8 @@ export function App({
       onShownChange={setClaimShown}
     />
   ) : null;
+  /** The Claim button on screen now (phone and laptop each have one), when there is something to claim */
+  const claimButton = () => [...document.querySelectorAll<HTMLButtonElement>('[data-testid="claim-card"] button.gc-free__btn')].find((b) => b.offsetParent !== null && !b.disabled);
   const continueAfterVerify = () => {
     setVerifyGateOpen(false);
     const go = afterVerify.current;
@@ -1783,17 +1805,26 @@ export function App({
   // The small Support GoodCash pop-up: on opening GoodCash and after a claim, only for a verified person who has not
   // voted for GoodCash. It waits until they are on Home with nothing else open.
   const onHome = typeof window !== 'undefined' && window.matchMedia?.('(min-width: 768px)').matches ? currentTab === 'home' : mobileView === 'home';
+  // Someone who came with a friend's link sees it as soon as Home is ready, before any other pop-up
+  const inviteDue = !!friendInvite && !inviteAsk && inviteShownFor !== walletAddress && history.length === 0 && (friendInvite.open || !endedSeen());
+  const inviteGate = onHome && !showWelcome && !appVoteOpen && !verifyGateOpen && !verifyReturn && !addOpen && !walletSheetOpen && !magicOpen && !pendingQuote && !trackerData && !sendOpen && !profileOpen && !firstBonusOpen;
+  useEffect(() => {
+    if (!inviteDue || !inviteGate || !friendInvite) return;
+    const t = setTimeout(() => { setInviteShownFor(walletAddress); setInviteAsk({ from: friendInvite, intent: 'claim' }); }, 500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inviteDue, inviteGate, walletAddress]);
   const votePrompt = useVotePrompt(
     walletAddress && !isDemoMode ? walletAddress : null,
     verified.status,
-    onHome && !showWelcome && !appVoteOpen && !verifyGateOpen && !verifyReturn && !addOpen && !walletSheetOpen && !magicOpen && !pendingQuote && !trackerData && !firstBonusOpen,
+    onHome && !showWelcome && !appVoteOpen && !verifyGateOpen && !verifyReturn && !addOpen && !walletSheetOpen && !magicOpen && !pendingQuote && !trackerData && !firstBonusOpen && !inviteAsk && !inviteDue,
   );
   afterClaimRef.current = votePrompt.afterClaim;
 
   // "This is you", once: after a first win (a claim, a top-up, or a paid cash out) or on the second visit, and only on
   // Home with nothing else open, so it never gets in the way of money moving
   const profileGate =
-    onHome && !showWelcome && !appVoteOpen && !verifyGateOpen && !verifyReturn && !addOpen && !walletSheetOpen && !magicOpen && !pendingQuote && !trackerData && !votePrompt.open && !sendOpen && !profileOpen && !firstBonusOpen;
+    onHome && !showWelcome && !appVoteOpen && !verifyGateOpen && !verifyReturn && !addOpen && !walletSheetOpen && !magicOpen && !pendingQuote && !trackerData && !votePrompt.open && !sendOpen && !profileOpen && !firstBonusOpen && !inviteAsk && !inviteDue;
   const hadWin = profileMoment || history.some((h) => h.steps?.paidInNaira === 'completed');
   useEffect(() => {
     if (!walletAddress || !profile || introOpen || !profileGate || introSeen(walletAddress)) return;
@@ -1825,6 +1856,22 @@ export function App({
         </React.Suspense>
       )}
 
+      {inviteAsk && walletAddress && (
+        <InviteAcceptScreen
+          wallet={walletAddress}
+          from={inviteAsk.from.from}
+          open={inviteAsk.from.open}
+          need={inviteAsk.from.need}
+          myAvatar={profile?.avatar ?? 7}
+          verified={verified.status === 'verified'}
+          intent={inviteAsk.intent}
+          voteOpen={appVoteOpen}
+          onVote={() => { afterVote.current = 'vote'; setAppVoteOpen(true); }}
+          onAccepted={() => { inviteAsk.from.done(); setFirstBonusTick((n) => n + 1); }}
+          onClose={() => { const { then } = inviteAsk; setInviteAsk(null); then?.(); }}
+          onClaim={claimButton() ? () => { const { then } = inviteAsk; setInviteAsk(null); if (then) then(); else claimButton()?.click(); } : null}
+        />
+      )}
       {verifyGateOpen && walletAddress && <VerifyGate wallet={walletAddress} intent={verifyIntent} onClose={() => { afterVerify.current = null; setVerifyGateOpen(false); }} onVerified={continueAfterVerify} onRecheck={verified.recheck} again={verified.again} />}
       {verifyReturn && walletAddress && (
         <VerifyReturn

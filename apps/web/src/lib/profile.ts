@@ -63,6 +63,18 @@ export async function fetchProfile(wallet: string, fetchImpl: typeof fetch = fet
   }
 }
 
+/** Someone else's name and picture, such as the friend who sent an invite. Null when they have none or there is no answer. */
+export async function fetchPublicProfile(wallet: string, fetchImpl: typeof fetch = fetch): Promise<{ name: string; avatar: number } | null> {
+  try {
+    const res = await fetchImpl(`${ORDERS_API_BASE}/profile/find?wallet=${encodeURIComponent(wallet)}`);
+    if (!res.ok) return null;
+    const p = (await res.json()) as { name?: unknown; avatar?: unknown };
+    return typeof p?.name === 'string' && Number.isInteger(p.avatar) ? { name: p.name, avatar: p.avatar as number } : null;
+  } catch {
+    return null;
+  }
+}
+
 export type SaveError = 'name_invalid' | 'name_reserved' | 'name_taken' | 'name_wait' | 'declined' | 'error';
 
 export function saveErrorText(e: SaveError, nextAt?: number | null): string {

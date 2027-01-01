@@ -53,6 +53,8 @@ export const ClaimCard: React.FC<{
   wallet: string;
   verified: VerifiedStatus;
   onVerify: () => void;
+  /** Asked before a claim starts. True when something else comes first; it runs `go` afterwards */
+  onBeforeClaim?: (go: () => void) => boolean;
   onClaimed?: (g: number) => void;
   onAddCelo?: () => void;
   deps?: ClaimDeps;
@@ -62,7 +64,7 @@ export const ClaimCard: React.FC<{
   onNextClaimChange?: (nextAt: number | null) => void;
   /** How often to check the chain for the claim while the wallet is still answering (ms) */
   watchEveryMs?: number;
-}> = ({ wallet, verified, onVerify, onClaimed, onAddCelo, deps = live, onShownChange, onNextClaimChange, watchEveryMs = 2000 }) => {
+}> = ({ wallet, verified, onVerify, onBeforeClaim, onClaimed, onAddCelo, deps = live, onShownChange, onNextClaimChange, watchEveryMs = 2000 }) => {
   const [info, setInfo] = useState<ClaimInfo | null>(null);
   const shown = verified === 'not_verified' || (verified === 'verified' && info !== null);
   useEffect(() => {
@@ -254,7 +256,7 @@ export const ClaimCard: React.FC<{
           </div>
         )}
       </div>
-      <button type="button" className="gc-free__btn gc-hit" onClick={() => void claim()} disabled={busy} aria-busy={busy}>
+      <button type="button" className="gc-free__btn gc-hit" onClick={() => { if (!onBeforeClaim?.(() => void claim())) void claim(); }} disabled={busy} aria-busy={busy}>
         {busy ? <span className="gc-claim__spin" aria-label="Working" /> : 'Claim'}
       </button>
     </div>
