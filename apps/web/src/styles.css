@@ -3110,7 +3110,15 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-modal .gc-review__get { text-align: center; }
 /* The top row keeps the height it had, so Invite friends still fills the corner */
 @media (min-width: 900px) { .gc .gc-dhome .gc-dbal, .gc .gc-dhome .gc-dinvite { min-height: 251px; } }
-.gc .gc-dhome .gc-dbal:has(.gc-dbal__need) .gc-sand__devil { display: none; }
+/* The dust devil always roams the balance card. On wide screens it is short enough to pass under the words, and goes
+   behind the buttons and the status pill: their colours are solid, so it never shows through a label */
+@media (min-width: 768px) {
+  .gc .gc-dhome .gc-dbal .gc-sand__devil { transform: scale(0.5); }
+  .gc .gc-dhome .gc-dbal .gc-dbal__status { background: #7559b7; }
+  .gc .gc-dhome .gc-dbal:has(.gc-dbal__main--pu) .gc-btn--white.gc-dbal__main { background: #7255b5; }
+  .gc .gc-dhome .gc-dbal:has(.gc-dbal__main--pu) .gc-btn--white.gc-dbal__main:hover:not(:disabled) { background: #8268be; }
+  .gc .gc-dhome .gc-dbal .gc-btn.gc-dbal__main.gc-btn--dis { background: #5b39a9; }
+}
 /* Support GoodCash by voting, listed with the steps (Invite friends, first cash out bonus) */
 .gc .gc-inv__vote { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .gc .gc-inv__vote b { font-weight: 800; }
@@ -3123,4 +3131,3 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc--mobile-shell .gc-bonusrow, .gc .gc--mobile-shell .gc-free { padding-right: 16px; }
 .gc .gc--mobile-shell .gc-bonusrow { padding-left: 16px; }
 .gc .gc--mobile-shell .gc-wrhome__open { padding-left: 17px; padding-right: 17px; }
-.gc .gc-phero:has(.gc-phero__need) .gc-sand__devil { display: none; }
