@@ -5,6 +5,7 @@ import type { Language } from '../lib/i18n';
 import { getTranslations } from '../lib/i18n';
 import { getNetQuote, type QuoteResult, MAX_PRICE_IMPACT_BPS } from '../lib/quote';
 import { LIVE_QUOTES, getLiveNetQuote } from '../lib/liveQuote';
+import { useLivePrice } from '../lib/livePrice';
 import { fetchPaycrestRate, getCashoutRate, formatNaira, getMinimumCashOutG, MIN_NET_USDT_REQUIRED, gForNaira } from '../lib/rate';
 import { IS_DEMO_MODE } from '../lib/router';
 import type { BankDetailsState } from '../lib/useBankDetails';
@@ -167,12 +168,13 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
 
   // Naira mode: the G$ comes from the same price formula that shows "You receive", so the two cards agree
   const targetNaira = parseInt(inputNaira.replace(/[^0-9]/g, ''), 10) || 0;
+  const priceReady = useLivePrice() !== null;
   const byNaira = mode === 'naira' ? gForNaira(targetNaira, ngnPerUsdt, balanceG) : null;
   useEffect(() => {
     if (mode !== 'naira') return;
     setInputAmountG(byNaira ? byNaira.g.toLocaleString('en-US') : '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, targetNaira, ngnPerUsdt, balanceG]);
+  }, [mode, targetNaira, ngnPerUsdt, balanceG, priceReady]);
   const switchMode = () => {
     if (mode === 'g') {
       const n = Number.isFinite(getCashoutRate(parseFloat(inputAmountG.replace(/,/g, '')) || 0, 123.48, ngnPerUsdt).netNaira)

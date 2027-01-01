@@ -5,6 +5,7 @@ import { Avatar } from './Profile';
 import { rememberSentName } from '../lib/sentNames';
 import { NAME_RULE, NOTE_MAX, askLink, cleanAskAmount, cleanNote, findProfile, nameFromInput, nearName, type FoundProfile } from '../lib/profile';
 import { getCashoutRate } from '../lib/rate';
+import { LIVE_QUOTES, useLivePrice } from '../lib/livePrice';
 import { fetchVerified } from '../lib/verified';
 import { reportIssue } from '../lib/diag';
 import {
@@ -113,7 +114,8 @@ export const SendModal: React.FC<Props> = ({ wallet, balanceG, ngnPerUsd, celoUs
   const amountWei = parseAmountG(amount);
   const amountG = amountWei ? Number(amountWei / 10n ** 14n) / 1e4 : 0;
   const tooMuch = amountG > balanceG + 1e-9;
-  const naira = amountG > 0 && ngnPerUsd ? Math.floor(getCashoutRate(amountG, 123.48, ngnPerUsd).grossUsd * ngnPerUsd) : null;
+  const priceReady = useLivePrice() !== null || !LIVE_QUOTES;
+  const naira = amountG > 0 && ngnPerUsd && priceReady ? Math.floor(getCashoutRate(amountG, 123.48, ngnPerUsd).grossUsd * ngnPerUsd) : null;
   const feeNaira = fee && celoUsd && ngnPerUsd ? Math.max(1, Math.ceil(fee.needCelo * celoUsd * ngnPerUsd)) : null;
   const firstTime = !!recipient && !sentBefore(wallet, recipient);
 
@@ -462,7 +464,8 @@ const AskForMoney: React.FC<{ me: { name: string; avatar: number } | null; ngnPe
   const linkRef = useRef<HTMLSpanElement>(null);
   const amt = cleanAskAmount(amount);
   const badAmount = amount.trim() !== '' && amt === null;
-  const naira = amt && ngnPerUsd ? Math.floor(getCashoutRate(amt, 123.48, ngnPerUsd).grossUsd * ngnPerUsd) : null;
+  const priceReady = useLivePrice() !== null || !LIVE_QUOTES;
+  const naira = amt && ngnPerUsd && priceReady ? Math.floor(getCashoutRate(amt, 123.48, ngnPerUsd).grossUsd * ngnPerUsd) : null;
   const link = me ? askLink(me.name, amt, note) : '';
 
   const copy = async () => {

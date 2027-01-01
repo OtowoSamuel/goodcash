@@ -6,6 +6,7 @@ import { IS_DEMO_MODE } from '../lib/router';
 import { StepBar, CASH_OUT_STEPS } from './StepBar';
 import React, { useEffect, useState } from 'react';
 import { LIVE_QUOTES, getLiveNetQuote } from '../lib/liveQuote';
+import { useLivePrice } from '../lib/livePrice';
 
 export interface MobileCashOutProps {
   balanceG: number;
@@ -45,6 +46,7 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
 
   const maxG = Math.max(0, Math.floor(balanceG * 10) / 10);
   const targetNaira = parseFloat(rawNaira || '0') || 0;
+  const priceReady = useLivePrice() !== null || !LIVE_QUOTES;
   const byNaira = mode === 'naira' ? gForNaira(targetNaira, ngnPerUsdt, maxG) : null;
   useEffect(() => {
     setNudgeG(null);
@@ -201,7 +203,7 @@ export const MobileCashOut: React.FC<MobileCashOutProps> = ({
         </span>
         <div className="gc-cash__get" role="status">
           {payoutPaused ? null : mode === 'naira' ? (
-            targetNaira > 0 ? <>You cash out <b><span aria-label="G$ you give">{!ngnPerUsdt ? '…' : amountG.toLocaleString('en-US', { maximumFractionDigits: 4 })}</span> G$</b></> : 'Type how much naira you want'
+            targetNaira > 0 ? <>You cash out <b><span aria-label="G$ you give">{!ngnPerUsdt || !priceReady ? '…' : amountG.toLocaleString('en-US', { maximumFractionDigits: 4 })}</span> G$</b></> : 'Type how much naira you want'
           ) : amountG <= 0 ? (
             `You have ${maxG.toLocaleString('en-US', { maximumFractionDigits: 1 })} G$`
           ) : pricing ? (

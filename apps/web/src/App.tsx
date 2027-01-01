@@ -54,7 +54,8 @@ import type { Language } from './lib/i18n';
 import { getTranslations } from './lib/i18n';
 import { fetchPaycrestRate, MIN_NET_USDT_REQUIRED, ORDERS_API_BASE, getMinimumCashOutG, formatNaira, getCashoutRate } from './lib/rate';
 import { getNetQuote, type QuoteResult } from './lib/quote';
-import { LIVE_QUOTES, getLiveNetQuote } from './lib/liveQuote';
+import { LIVE_QUOTES, getLiveNetQuote, refreshLivePrice } from './lib/liveQuote';
+import { useLivePrice } from './lib/livePrice';
 import { decodeCashOutEvent, emitAnalyticsEvent } from './lib/analytics';
 import { executeRouterSwap, IS_DEMO_MODE, fetchGBalance, friendlySwapError, friendlyConnectError, disconnectInjectedWallet, hasInjectedWallet, fetchSwapForRecovery, sendUsdtDeposit, DepositPendingError, SwapPendingError, fetchUsdtBalance, subscribeWalletEvents, ONE_TAP_ENABLED, activeProviderKind, computeOneTapMinOut, executeOneTapCashOut, isOneTapRouterPaused, chooseCashOutFlow, getNetworkFeeInfo, SwapUncertainError, type NetworkFeeInfo } from './lib/router';
 import { recordSendOnServer, findOneTapPayment, findRecentCashOut, fetchWalletHistoryFull, createPaycrestOrder, createOneTapOrder, linkOneTapSwap, fetchOrderDetails, fetchOrderStatus, fetchUnfinishedSwaps, fetchWalletHistory, paycrestOrderAmount, type OffRampOrder, type OneTapOrder } from './lib/useOffRamp';
@@ -652,6 +653,20 @@ export function App({
     return () => { alive = false; clearInterval(iv); };
   }, [isDemoMode, walletAddress]);
 
+  // Today's G$ and naira prices, read for their own balance and again every minute while the app is open, so Home
+  // always shows the same naira as Cash out and Review
+  const livePrice = useLivePrice();
+  useEffect(() => {
+    if (!LIVE_QUOTES) return;
+    void refreshLivePrice(balanceG);
+    const iv = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      void refreshLivePrice(balanceG);
+      setNgnRateTick((n) => n + 1);
+    }, 60_000);
+    return () => clearInterval(iv);
+  }, [balanceG]);
+
   // The network fee is paid in CELO. Check it while a cash out is being reviewed, so the customer is told
   // before they press Confirm, not by a failed swap.
   const [networkFee, setNetworkFee] = useState<NetworkFeeInfo | null>(null);
@@ -687,7 +702,7 @@ export function App({
   const firstBonus = useFirstBonus(walletAddress && !isDemoMode ? walletAddress : null, firstBonusTick);
   const cashOutReady = getCashoutRate(balanceG, 123.48, liveNgnRate).minimumReached;
   // Only once the real balance and the G$ price are both known: a placeholder balance of 0 must not count as "below"
-  const standingKnown = !!walletAddress && !isDemoMode && balanceReadFor === walletAddress.toLowerCase() && getMinimumCashOutG() > 0;
+  const standingKnown = !!walletAddress && !isDemoMode && balanceReadFor === walletAddress.toLowerCase() && (!!livePrice || !LIVE_QUOTES) && getMinimumCashOutG() > 0;
   // Founder, 8 Dec 2026: partner campaigns show for everyone with a wallet, whatever the balance
   const showFaster = !!walletAddress && !isDemoMode && campaigns.length > 0;
 
@@ -2427,8 +2442,8 @@ export function App({
             payoutPaused={!IS_DEMO_MODE && liveNgnRate === null && ngnRateFailed}
             onRetryPrice={() => setNgnRateTick((n) => n + 1)}
             onClose={() => setMobileView('home')}
-            onReview={async function review(amountG: number, nairaEstimate: number | null, usdtEstimate: number): Promise<void> {
-              if (needsVerifying(() => void review(amountG, nairaEstimate, usdtEstimate), 'cashout')) return;
+            onReview={async function review(amountG: number, nairaEstimate: number | null): Promise<void> {
+              if (needsVerifying(() => void review(amountG, nairaEstimate), 'cashout')) return;
               // Create quote (live on-chain prices in production) and go to the review view
               let quote: QuoteResult;
               try {
@@ -2446,7 +2461,8 @@ export function App({
                 quote,
                 amountG,
                 slippageBps: 100, // 1% default slippage
-                ngnPerUsdt: nairaEstimate && usdtEstimate > 0 ? nairaEstimate / usdtEstimate : null,
+                // The plain price per dollar: the fees come off once, in nairaFromUsdt
+                ngnPerUsdt: nairaEstimate ? liveNgnRate ?? (IS_DEMO_MODE ? 1452.6 : null) : null,
               });
               setMobileView('review');
             }}

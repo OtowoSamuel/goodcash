@@ -4,6 +4,8 @@ import { Icon } from './Icon';
 import { findProfile, type FoundProfile } from '../lib/profile';
 import { fetchVerified } from '../lib/verified';
 import { fetchPaycrestRate, getCashoutRate } from '../lib/rate';
+import { LIVE_QUOTES, refreshLivePrice } from '../lib/liveQuote';
+import { useLivePrice } from '../lib/livePrice';
 
 /**
  * goodcash.xyz/@name[/amount][?note=…]: someone asks for money (board "Send to @name", 21 Dec 2026).
@@ -28,6 +30,7 @@ export const PayPage: React.FC<{
       setWho(r === null ? 'error' : r);
       if (r && r !== 'none') void isVerified(r.wallet).then((v) => live && setVerified(v), () => undefined);
     });
+    if (ask.amount) void refreshLivePrice(ask.amount);
     if (ask.amount) void readRate().then((n) => live && Number.isFinite(n) && n > 0 && setRate(n), () => undefined);
     return () => {
       live = false;
@@ -35,7 +38,8 @@ export const PayPage: React.FC<{
   }, [ask.name, ask.amount, find, isVerified, readRate]);
 
   const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
-  const naira = ask.amount && rate ? Math.floor(getCashoutRate(ask.amount, 123.48, rate).grossUsd * rate) : null;
+  const priceReady = useLivePrice() !== null || !LIVE_QUOTES;
+  const naira = ask.amount && rate && priceReady ? Math.floor(getCashoutRate(ask.amount, 123.48, rate).grossUsd * rate) : null;
   const payHref = `/?pay=${encodeURIComponent(ask.name)}${ask.amount ? `&amount=${ask.amount}` : ''}`;
 
   return (

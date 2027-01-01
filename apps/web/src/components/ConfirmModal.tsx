@@ -1,7 +1,7 @@
 import { signedInWithEmail, activeProviderKind, networkFeeMessage, type NetworkFeeInfo } from '../lib/router';
 import { Modal } from './Modal';
 import { Icon } from './Icon';
-import { GOODCASH_FEE_PERCENT } from '../lib/units';
+import { GOODCASH_FEE_PERCENT, nairaFromUsdt } from '../lib/units';
 import React, { useEffect, useState } from 'react';
 import type { QuoteResult } from '../lib/quote';
 import type { Language } from '../lib/i18n';
@@ -73,8 +73,9 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
 
   if (!isOpen) return null;
 
-  const cashoutRate = getCashoutRate(amountG, 123.48, ngnPerUsdt ?? null);
-  const exitContributionG = cashoutRate.exitContributionG;
+  const exitContributionG = getCashoutRate(amountG).exitContributionG;
+  // From the quote they are confirming, never worked out again from another price
+  const netNaira = ngnPerUsdt ? nairaFromUsdt(Number(quote.usdtOut) / 1e6, ngnPerUsdt) : Number.NaN;
   const isExpired = secondsLeft === 0;
 
   const handleExecute = async () => {
@@ -132,7 +133,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
         {/* What they get, and where it goes */}
         <div className="gc-card gc-review__get">
           <div className="gc-lab">{t.youReceiveAbout}</div>
-          <div className="gc-review__amt">{Number.isFinite(cashoutRate.netNaira) ? formatNaira(cashoutRate.netNaira) : t.nairaUnavailable}</div>
+          <div className="gc-review__amt">{Number.isFinite(netNaira) ? formatNaira(netNaira) : t.nairaUnavailable}</div>
         </div>
         {/* The whole bank account, as on the phone. It is typed on the page behind, so Change bank goes back there */}
         <div className="gc-card gc-payto">
@@ -152,10 +153,10 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             <span>GoodDollar (10%)</span>
             <span>{Math.floor(exitContributionG).toLocaleString('en-US')} G$</span>
           </div>
-          {GOODCASH_FEE_PERCENT > 0 && Number.isFinite(cashoutRate.netNaira) && (
+          {GOODCASH_FEE_PERCENT > 0 && Number.isFinite(netNaira) && (
             <div className="gc-row">
               <span>GoodCash fee ({GOODCASH_FEE_PERCENT}%)</span>
-              <span>{formatNaira(Math.max(1, (cashoutRate.netNaira * GOODCASH_FEE_PERCENT) / 100))}</span>
+              <span>{formatNaira(Math.max(1, (netNaira * GOODCASH_FEE_PERCENT) / 100))}</span>
             </div>
           )}
           {networkFee && (
@@ -172,7 +173,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           )}
           <div className="gc-row gc-cash__total">
             <span>You'll receive</span>
-            <span>{Number.isFinite(cashoutRate.netNaira) ? formatNaira(cashoutRate.netNaira) : t.nairaUnavailable}</span>
+            <span>{Number.isFinite(netNaira) ? formatNaira(netNaira) : t.nairaUnavailable}</span>
           </div>
         </div>
 

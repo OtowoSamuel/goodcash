@@ -1,5 +1,6 @@
 import { gToWei, nairaFromUsdt } from './units';
 import { getNetQuote } from './quote';
+import { getLivePrice, LIVE_QUOTES } from './livePrice';
 
 export const PAYCREST_RATE_URL = 'https://api.paycrest.io/v2/rates/celo/USDT/1/NGN?side=sell';
 export const ORDERS_API_BASE =
@@ -98,9 +99,11 @@ export async function fetchPaycrestRate(): Promise<number> {
 export function getCashoutRate(gAmount: number, dailyClaimG = 123.48, ngnPerUsdt?: number | null): CashoutRate {
   const safeGAmount = Number.isFinite(gAmount) && gAmount > 0 ? gAmount : 0;
   const amountInRaw = gToWei(safeGAmount);
-  const effectiveNgnRate = Number.isFinite(ngnPerUsdt) ? (ngnPerUsdt as number) : null;
+  // The same live price Cash out and Review use. Until it has been read, no naira is shown rather than an old price.
+  const live = getLivePrice();
+  const effectiveNgnRate = Number.isFinite(ngnPerUsdt) && (live || !LIVE_QUOTES) ? (ngnPerUsdt as number) : null;
   // The payout floor must depend only on USDT out and the G$ price, never on NGN.
-  const quote = getNetQuote({ amountIn: amountInRaw });
+  const quote = live ? getNetQuote({ amountIn: amountInRaw, route: 'reserve', chainState: live }) : getNetQuote({ amountIn: amountInRaw });
 
   const grossUsd = Number(quote.grossUsdm) / 1e18;
   const netUsdt = Number(quote.usdtOut) / 1e6;
