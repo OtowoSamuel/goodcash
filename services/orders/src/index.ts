@@ -38,7 +38,7 @@ import { clearWorkIfIdle, markWork, shouldList } from './v1/work';
 import { claimLock, type Claim } from './lock';
 import { askClaimGas } from './claimGas';
 import { checkWaitingFriends, G_TOKEN, inviterFrom, isWallet, joinReferral, liveChain, livePayer, payRewards, referralSummary, rpcFor, type ReferralEnv } from './referral';
-import { founderData, invitesReply, isFounder } from './inviteFounder';
+import { founderData, hasFounderLink, invitesReply, isFounder } from './inviteFounder';
 import { checkVerified, recordInviteStep, recordJoinRefusal } from './inviteSteps';
 import { recordClaim, type ClaimRecordEnv } from './claimRecord';
 import { parseRegisterBody, registerWithFlowState } from './vote';
@@ -3546,11 +3546,12 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
     return json({ ok: saved });
   }
 
-  // POST /invite/founder - the founder's view of invites, only when opened by the founder from Telegram (inviteFounder.ts)
+  // POST /invite/founder - the founder's view of invites, only when opened by the founder from Telegram or with their private link (inviteFounder.ts)
   if (m === 'POST' && pathname === '/invite/founder') {
     const limited = await checkRateLimit(request, env, 'invite-founder');
     if (limited) return limited;
-    if (!(await isFounder(request.headers.get('Authorization'), env))) return err('Not found', 404);
+    const auth = request.headers.get('Authorization');
+    if (!(await isFounder(auth, env)) && !(await hasFounderLink(auth, env.ORDER_STORE))) return err('Not found', 404);
     const profiles = liveProfileDeps(env, (w) => personOf({ rpc: rpcFor(env) } as unknown as TankDeps, w));
     const data = await founderData(env as unknown as InviteEnv, livePayer(env as ReferralEnv), await request.json().catch(() => null), async (w) => (await findByWallet(profiles, w)) ?? { name: null, avatar: avatarFor(w) });
     return data ? json(data, 200, { 'Cache-Control': 'no-store' }) : err('Not found', 404);

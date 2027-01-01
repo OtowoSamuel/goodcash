@@ -320,7 +320,7 @@ export async function inviteCommand(env: InviteEnv, arg: string, now = Date.now(
     await store.put(`inv:${word}`, String(num));
     return word === 'pot' ? `The pot is now ${n(num)} G$ in all, enough for ${n(Math.floor(num / INVITE_G))} friends. It is only a limit: keep the G$ in the wallet too.` : `You get a message here when ${n(num)} friends are done.`;
   }
-  return 'Try: /invites, /invites off, /invites on, /invites pot 100,000, /invites alert 50';
+  return 'Try: /invites, /invites off, /invites on, /invites pot 100,000, /invites alert 50, /invites link';
 }
 
 export interface InviteMoney { earned: number; sent: number; toSend: number; aside: number; pot: number; left: number; /** Rewards a person should look at */ look: number }

@@ -3,14 +3,18 @@
 //  - "/invites" in a private chat with the Telegram bot (telegram.ts checks the sender)
 //  - goodcash.xyz/invites, opened from the button under that message. The page itself holds nothing. Every request carries
 //    the sign-in data Telegram gives the page, and the server answers only when it is genuine, recent and the founder's.
+//  - goodcash.xyz/referrals, the same data per inviter (board "goodcash.xyz/referrals", 1 Jan 2027), opened from the second
+//    button, or on a laptop with a private link the bot makes for the founder ("/invites link"). Only the newest link
+//    works, for LINK_DAYS, and only its fingerprint is stored.
 //
 // "Stopped" means STOP_DAYS without reaching a next step. Before that they are still going.
 
 import { CLAIM_WALLET_PREFIX, parseClaimWallet, type ClaimWallet } from './claimRecord';
 import { firstBonusRules } from './firstBonus';
-import { fastInviters, HOLD_DAYS, inviteCommand, inviteMoney, inviteState, type InviteEnv, type InviteMoney, type InviteState, type Pay } from './invite';
+import { fastInviters, HOLD_DAYS, INVITE_G, inviteCommand, inviteMoney, inviteState, type InviteEnv, type InviteMoney, type InviteState, type Pay } from './invite';
 import { INVS, listMeta, type StepError } from './inviteSteps';
 import type { Payer } from './referral';
+import { REFERRALS_PAGE } from './telegram';
 
 const DAY = 86_400_000;
 export const STOP_DAYS = 2;
@@ -43,6 +47,32 @@ export async function isFounder(header: string | null, env: { TELEGRAM_BOT_TOKEN
     const at = Number(data.get('auth_date')) * 1000;
     if (!Number.isFinite(at) || at > now + 5 * 60_000 || now - at > SIGNED_FOR_MS) return false;
     return String((JSON.parse(data.get('user') ?? '{}') as { id?: unknown }).id) === owner;
+  } catch {
+    return false;
+  }
+}
+
+// --- The private link for a laptop ------------------------------------------------------------------------------
+
+export const LINK_DAYS = 7;
+const LINK_KEY = 'inv:link';
+const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+const fingerprint = async (code: string) => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes(code))));
+
+/** A new link. The one before it stops working. The code sits after "#", so it is never sent when the page is opened. */
+export async function makeFounderLink(store: InviteEnv['ORDER_STORE'], now = Date.now()): Promise<string> {
+  const code = hex(crypto.getRandomValues(new Uint8Array(32)));
+  await store.put(LINK_KEY, JSON.stringify({ f: await fingerprint(code), until: now + LINK_DAYS * DAY }), { expirationTtl: LINK_DAYS * 86_400 });
+  return `${REFERRALS_PAGE}#k=${code}`;
+}
+
+/** Checks the code of the private link, sent by the page as "Authorization: link <code>" */
+export async function hasFounderLink(header: string | null, store: InviteEnv['ORDER_STORE'], now = Date.now()): Promise<boolean> {
+  const code = /^link ([0-9a-f]{64})$/.exec(header ?? '')?.[1];
+  if (!code) return false;
+  try {
+    const saved = JSON.parse((await store.get(LINK_KEY)) ?? 'null') as { f?: string; until?: number } | null;
+    return !!saved?.f && typeof saved.until === 'number' && now < saved.until && saved.f === (await fingerprint(code));
   } catch {
     return false;
   }
@@ -97,7 +127,7 @@ const PLACE: Record<string, string> = { join: 'Accepting the invite', claim: 'Cl
 interface Reason { text: string; detail: string; where: string; at: number; tries: number; kind: string }
 export interface Person {
   w: string; inviter: string; startAt: number; /** index in stepsFor */ stage: number; lastAt: number; stopped: boolean; done: boolean;
-  days: number; reason: Reason | null; tapped: boolean;
+  days: number; reason: Reason | null; tapped: boolean; /** Their place went back to the pot */ lost: boolean;
   at: { link?: number; in?: number; acc?: number; ver?: number; claim?: number; join?: number; bank?: number; bonus?: number };
 }
 export interface People { need: number; people: Person[]; /** Times of links opened by phones that never signed in */ links: number[]; pays: Array<[string, Pay]> }
@@ -167,7 +197,8 @@ export async function readPeople(env: InviteEnv, now: number): Promise<People> {
       else if (end?.r) reason = say('end', end.r, end.at);
       else if (at.acc && now - at.acc > HOLD_DAYS * DAY) reason = say('end', 'expired', at.acc + HOLD_DAYS * DAY);
     }
-    return { w, inviter: acc?.i ?? inn?.i ?? pay?.to ?? '', startAt: at.link ?? at.in ?? lastAt, stage, lastAt, done, stopped: !done && now - lastAt >= STOP_DAYS * DAY, days, reason, tapped: m.has(`tap:${w}`), at };
+    const lost = !done && (!!end?.r || (!!at.acc && now - at.acc > HOLD_DAYS * DAY));
+    return { w, lost, inviter: acc?.i ?? inn?.i ?? pay?.to ?? '', startAt: at.link ?? at.in ?? lastAt, stage, lastAt, done, stopped: !done && now - lastAt >= STOP_DAYS * DAY, days, reason, tapped: m.has(`tap:${w}`), at };
   }));
   const links = [...m].filter(([k]) => k.startsWith('link:') && !used.has(k.slice(5))).map(([, v]) => v.at);
   return { need, people, links, pays };
@@ -229,13 +260,72 @@ export interface PersonView extends Who {
   rows: Array<{ key: string; name: string; at: number | null; bad?: boolean }>;
 }
 
-/** POST /invite/founder { range?, step?, from?, person? }: the counts, or one step's people, or one person. Null when there is nothing. */
+// Per inviter: who brings friends, how far each friend got, and what the inviter earned or may still earn
+
+export interface InviterRow extends Who { w: string; friends: number; finished: number; earned: number; sent: number; toCome: number; since: number }
+export interface FriendRow extends Who { /** 0 to 6: accept, verify, claim, join us, bank, bonus */ step: number; days: number; state: 'sent' | 'due' | 'look' | 'done' | 'lost' | 'stopped' | 'going'; lastAt: number; note: string | null; g: number; counts: boolean }
+
+const friendStep = (p: Person, need: number): number => {
+  const key = stepsFor(need)[p.stage].key;
+  return key === 'bonus' ? 6 : key === 'bank' ? 5 : key === 'join' ? 4 : p.days >= need && p.at.acc ? 3 : p.at.ver ? 2 : p.at.acc ? 1 : 0;
+};
+
+/** Earned comes from the saved rewards. "To come" is a friend who accepted, kept their place and has no reward saved yet */
+function inviterRows(all: People): Map<string, Omit<InviterRow, keyof Who>> {
+  const rows = new Map<string, Omit<InviterRow, keyof Who>>();
+  const payOf = new Map(all.pays.map(([, p]) => [p.f, p]));
+  for (const p of all.people) {
+    const pay = payOf.get(p.w);
+    const w = pay?.to ?? p.inviter;
+    if (!w) continue;
+    const r = rows.get(w) ?? { w, friends: 0, finished: 0, earned: 0, sent: 0, toCome: 0, since: Infinity };
+    r.friends++;
+    if (p.done) r.finished++;
+    if (pay) {
+      r.earned += pay.g;
+      if (pay.s === 'paid') r.sent += pay.g;
+    } else if (p.at.acc && !p.lost) r.toCome += INVITE_G;
+    r.since = Math.min(r.since, p.startAt);
+    rows.set(w, r);
+  }
+  return rows;
+}
+
+/** POST /invite/founder { view: 'inviters', from? } or { inviter: wallet, from? } */
+async function inviterData(env: InviteEnv, payer: Pick<Payer, 'gBalance'> | null, b: { inviter?: unknown; from?: unknown }, who: (w: string) => Promise<Who>, now: number): Promise<unknown> {
+  const all = await readPeople(env, now);
+  const from = Number.isSafeInteger(b.from) && (b.from as number) > 0 ? (b.from as number) : 0;
+  const rows = [...inviterRows(all).values()].sort((x, y) => y.earned - x.earned || y.toCome - x.toCome || y.friends - x.friends || x.since - y.since);
+  if (b.inviter === undefined) {
+    const o = await overview(env, payer, all, 'all', now);
+    return {
+      state: o.state, stoppedByYou: o.stoppedByYou, money: o.money, look: o.look, wallet: o.wallet, total: rows.length,
+      friends: rows.reduce((t, r) => t + r.friends, 0), toCome: rows.reduce((t, r) => t + r.toCome, 0),
+      rows: await Promise.all(rows.slice(from, from + PAGE).map(async (r): Promise<InviterRow> => ({ ...(await who(r.w)), ...r }))),
+    };
+  }
+  const row = typeof b.inviter === 'string' ? rows.find((r) => r.w === (b.inviter as string).toLowerCase()) : undefined;
+  if (!row) return null;
+  const payOf = new Map(all.pays.map(([, p]) => [p.f, p]));
+  // Furthest first, and the newest first among friends on the same step
+  const mine = all.people.filter((p) => (payOf.get(p.w)?.to ?? p.inviter) === row.w).sort((x, y) => Number(x.lost) - Number(y.lost) || y.stage - x.stage || y.lastAt - x.lastAt);
+  const friends = await Promise.all(mine.slice(from, from + PAGE).map(async (p): Promise<FriendRow> => {
+    const pay = payOf.get(p.w);
+    const state = pay ? (pay.s === 'paid' ? 'sent' : pay.s === 'pending' ? 'due' : 'look') : p.lost ? 'lost' : p.done ? 'done' : p.stopped ? 'stopped' : 'going';
+    return { ...(await who(p.w)), step: friendStep(p, all.need), days: p.days, state, lastAt: p.lastAt, note: p.done ? null : (p.reason?.text ?? null), g: pay?.g ?? INVITE_G, counts: !!pay || (!!p.at.acc && !p.lost) };
+  }));
+  return { ...(await who(row.w)), ...row, need: all.need, total: mine.length, rows: friends };
+}
+
+/** POST /invite/founder { range?, step?, from?, person? }: the counts, or one step's people, or one person. { view: 'inviters' } or { inviter }: see above. Null when there is nothing. */
 export async function founderData(env: InviteEnv, payer: Pick<Payer, 'gBalance'> | null, body: unknown, profileOf: ProfileOf, now = Date.now()): Promise<unknown> {
-  const b = (body ?? {}) as { range?: unknown; step?: unknown; from?: unknown; person?: unknown };
+  const b = (body ?? {}) as { range?: unknown; step?: unknown; from?: unknown; person?: unknown; view?: unknown; inviter?: unknown };
+  const who = (w: string) => profileOf(w).catch(() => nobody);
+  if (b.view === 'inviters') return inviterData(env, payer, { from: b.from }, who, now);
+  if (b.inviter !== undefined) return inviterData(env, payer, b, who, now);
   const range: Range = b.range === '7d' || b.range === 'today' ? b.range : 'all';
   const all = await readPeople(env, now);
   const steps = stepsFor(all.need);
-  const who = (w: string) => profileOf(w).catch(() => nobody);
 
   if (typeof b.person === 'string') {
     const p = all.people.find((x) => x.w === (b.person as string).toLowerCase());
@@ -293,6 +383,9 @@ const short = (w: string) => `${w.slice(0, 6)}…${w.slice(-4)}`;
 
 /** Everything "/invites" can answer. Only ever called for the founder. The counts come with a button to the full view. */
 export async function invitesReply(env: InviteEnv, payer: Pick<Payer, 'gBalance'> | null, arg: string, now = Date.now()): Promise<{ text: string; button: boolean }> {
+  if (/^link$/i.test(arg.trim())) {
+    return { text: `Open this on your laptop:\n${await makeFounderLink(env.ORDER_STORE, now)}\n\nIt works for ${LINK_DAYS} days, and the last link you made has stopped working. Anyone who has this link can see the page, so keep it to yourself.`, button: false };
+  }
   if (arg.trim()) return { text: await inviteCommand(env, arg, now), button: false };
   const all = await readPeople(env, now);
   const [o, by] = await Promise.all([overview(env, payer, all, 'all', now), listMeta<{ at: number }>(env.ORDER_STORE, 'inv:by:')]);
@@ -311,7 +404,7 @@ export async function invitesReply(env: InviteEnv, payer: Pick<Payer, 'gBalance'
     ...(o.wallet === null ? [] : [`In the wallet (it pays bonuses too): ${n(o.wallet)} G$`]),
     ...(o.look ? ['', `${o.look} to look at: a reward may not have gone out.`] : []),
     ...(fast.length ? ['', 'Many friends today:', ...fast.slice(0, 5).map(([w, c]) => `${short(w)}: ${c}`)] : []),
-    '', 'Only you see this.',
+    '', 'For your laptop, send: /invites link', 'Only you see this.',
   ].join('\n');
   return { text, button: true };
 }

@@ -14,9 +14,19 @@
 
 /referrals
   X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-cache
 
 /referrals.html
   X-Robots-Tag: noindex, nofollow
+
+/referrals-last
+  X-Robots-Tag: noindex, nofollow
+
+/referrals-last.html
+  X-Robots-Tag: noindex, nofollow
+
+/inviters.js
+  Cache-Control: no-cache
 
 /invites
   X-Robots-Tag: noindex, nofollow

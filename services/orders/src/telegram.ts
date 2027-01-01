@@ -462,14 +462,14 @@ async function call(token: string, method: string, body: unknown, fetchFn: Fetch
   return !!out?.ok;
 }
 
-export function sendMessage(token: string, chatId: number, text: string, replyTo: number | undefined, fetchFn: FetchFn = fetch, html = false, page?: { text: string; url: string }) {
+export function sendMessage(token: string, chatId: number, text: string, replyTo: number | undefined, fetchFn: FetchFn = fetch, html = false, pages?: Array<{ text: string; url: string }>) {
   return call(token, 'sendMessage', {
     chat_id: chatId,
     text,
     disable_web_page_preview: true,
     ...(html ? { parse_mode: 'HTML' } : {}),
     // A button that opens a page inside Telegram, signed in as the person who taps it (private chats only)
-    ...(page ? { reply_markup: { inline_keyboard: [[{ text: page.text, web_app: { url: page.url } }]] } } : {}),
+    ...(pages?.length ? { reply_markup: { inline_keyboard: pages.map((p) => [{ text: p.text, web_app: { url: p.url } }]) } } : {}),
     ...(replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}),
   }, fetchFn);
 }
@@ -502,6 +502,7 @@ export function countText(moneyPeople: number, since: { at: string; moneyPeople:
 
 /** The founder's view. The page shows nothing unless it was opened by the founder from Telegram */
 export const INVITES_PAGE = 'https://goodcash.xyz/invites';
+export const REFERRALS_PAGE = 'https://goodcash.xyz/referrals';
 
 export interface BotDeps {
   fetchFn?: FetchFn;
@@ -548,7 +549,7 @@ export async function handleTelegramWebhook(request: Request, env: TelegramEnv, 
         await sendMessage(token, a.chatId, REMIND_TEXT.stop, undefined, deps.fetchFn);
       } else if (a.kind === 'invites') {
         const reply = deps.invites ? await deps.invites(a.arg).catch(() => null) : null;
-        await sendMessage(token, a.chatId, reply?.text ?? 'That did not work. Try again in a minute.', undefined, deps.fetchFn, false, reply?.button ? { text: 'See everyone', url: INVITES_PAGE } : undefined);
+        await sendMessage(token, a.chatId, reply?.text ?? 'That did not work. Try again in a minute.', undefined, deps.fetchFn, false, reply?.button ? [{ text: 'See everyone', url: INVITES_PAGE }, { text: 'See who is inviting', url: REFERRALS_PAGE }] : undefined);
       } else {
         const n = await deps.readMoneyPeople();
         await sendMessage(token, a.chatId, n === null ? 'The count is not available right now. Try again in a minute.' : countText(n, await lastReport(env.ORDER_STORE)), undefined, deps.fetchFn);

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { count, founderData, invitesReply, isFounder, readPeople, type Overview, type PersonView, type Row } from './inviteFounder';
+import { count, founderData, hasFounderLink, invitesReply, isFounder, LINK_DAYS, type FriendRow, type InviterRow, readPeople, type Overview, type PersonView, type Row } from './inviteFounder';
 import { checkHold, joinInvite, type InviteEnv } from './invite';
 import { recordBonusAnswer } from './bonusSteps';
 import { checkVerified, recordInviteStep, recordJoinRefusal } from './inviteSteps';
 import { fakeLockNamespace } from './lock.fake';
-import { handleTelegramWebhook, INVITES_PAGE, webhookSecret } from './telegram';
+import { handleTelegramWebhook, INVITES_PAGE, REFERRALS_PAGE, webhookSecret } from './telegram';
 import type { Chain } from './referral';
 
 const DAY = 86_400_000;
@@ -205,6 +205,56 @@ describe('only the founder', () => {
     await ask(7);
     expect(sent).toHaveLength(0);
     await ask(555);
-    expect(sent[0].reply_markup).toEqual({ inline_keyboard: [[{ text: 'See everyone', web_app: { url: INVITES_PAGE } }]] });
+    expect(sent[0].reply_markup).toEqual({ inline_keyboard: [[{ text: 'See everyone', web_app: { url: INVITES_PAGE } }], [{ text: 'See who is inviting', web_app: { url: REFERRALS_PAGE } }]] });
+  });
+});
+
+describe('who is inviting', () => {
+  const YOU = '0x' + 'c'.repeat(40);
+  type List = { total: number; friends: number; toCome: number; rows: InviterRow[] };
+  type One = InviterRow & { rows: FriendRow[] };
+  const world = () => {
+    const s = setup();
+    const join = (w: string, i: string, at: number) => { s.put(`invs:in:${w}`, { i, at }); s.put(`invs:acc:${w}`, { i, at }); };
+    const done = (w: string, i: string, st: string) => { join(w, i, NOW - 6 * DAY); s.put(`invs:ver:${w}`, { at: NOW - 5 * DAY }); s.claims(w, 3, NOW - DAY); s.fb(w, 'bank', NOW - DAY); s.fb(w, 'ask', NOW - DAY, { r: 'paid' }); s.put(`inv:pay:p${w}`, { to: i, f: w, g: 2000, at: NOW, s: st }); };
+    done(F(1), ME, 'paid');
+    done(F(2), ME, 'pending');
+    join(F(3), ME, NOW - 3 * DAY); // accepted, stopped
+    join(F(4), ME, NOW - 9 * DAY); s.put(`invs:end:${F(4)}`, { at: NOW - 2 * DAY, r: 'unverified' }); // lost their place
+    s.put(`invs:in:${F(5)}`, { i: ME, at: NOW - 3600_000 }); // never accepted
+    join(F(6), YOU, NOW - 3600_000); s.put(`invs:ver:${F(6)}`, { at: NOW - 1800_000 }); s.claims(F(6), 1, NOW - 600_000);
+    return s;
+  };
+
+  it('adds up what each inviter earned and may still earn', async () => {
+    const d = (await founderData(world().env, null, { view: 'inviters' }, who, NOW)) as List;
+    expect([d.total, d.friends, d.toCome]).toEqual([2, 6, 4000]);
+    expect(d.rows[0]).toMatchObject({ w: ME, friends: 5, finished: 2, earned: 4000, sent: 2000, toCome: 2000 });
+    expect(d.rows[1]).toMatchObject({ w: YOU, friends: 1, finished: 0, earned: 0, sent: 0, toCome: 2000 });
+  });
+
+  it('shows how far each friend got, and never a friend\'s wallet', async () => {
+    const d = (await founderData(world().env, null, { inviter: ME }, who, NOW)) as One;
+    expect(d.rows.map((r) => [r.name, r.step, r.state, r.counts]).sort()).toEqual([['nb1', 6, 'sent', true], ['nb2', 6, 'due', true], ['nb3', 1, 'stopped', true], ['nb4', 1, 'lost', false], ['nb5', 0, 'going', false]].map(([n, ...r]) => [`n${String(n).slice(-1)}`, ...r]).sort());
+    for (const i of [1, 2, 3, 4, 5]) expect(JSON.stringify(d)).not.toContain(F(i));
+    expect(((await founderData(world().env, null, { inviter: YOU }, who, NOW)) as One).rows[0]).toMatchObject({ step: 2, days: 1, state: 'going' });
+    expect(await founderData(world().env, null, { inviter: F(9) }, who, NOW)).toBeNull();
+    expect(await founderData(world().env, null, { inviter: 5 }, who, NOW)).toBeNull();
+  });
+});
+
+describe('the private link', () => {
+  it('works until it is old or replaced, and the code itself is never stored', async () => {
+    const s = setup();
+    const code = (t: string) => /#k=([0-9a-f]{64})/.exec(t)![1];
+    const first = code((await invitesReply(s.env, null, 'link', NOW)).text);
+    const ok = (c: string, at = NOW) => hasFounderLink(`link ${c}`, s.env.ORDER_STORE, at);
+    expect(await ok(first)).toBe(true);
+    expect([...s.m.values()].some((v) => v.v.includes(first))).toBe(false);
+    expect(await ok(first, NOW + LINK_DAYS * DAY)).toBe(false);
+    const second = code((await invitesReply(s.env, null, 'link', NOW)).text);
+    expect([await ok(first), await ok(second)]).toEqual([false, true]);
+    for (const h of [null, '', 'link ', `link ${'0'.repeat(64)}`, `tma ${second}`, second]) expect(await hasFounderLink(h, s.env.ORDER_STORE, NOW)).toBe(false);
+    expect(await hasFounderLink(`link ${second}`, setup().env.ORDER_STORE, NOW)).toBe(false);
   });
 });
