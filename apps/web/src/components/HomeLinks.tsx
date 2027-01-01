@@ -5,6 +5,7 @@ import { BLOCKSCOUT_URL, SHORT_ROUTER_ADDRESS } from './SafetyBanner';
 import { InviteModal } from './InviteModal';
 import { VoteModal } from './VoteModal';
 import { Icon, type IconName } from './Icon';
+import { useInvite } from '../lib/invite';
 
 type Sheet = 'how' | 'costs' | 'safe';
 
@@ -22,11 +23,15 @@ export const HomeLinks: React.FC<{
   openMore?: number;
   /**
    * Desktop Home places its two pieces apart: `deskInvite` is the Invite friends card (right of the balance),
-   * `deskLearn` is the "Learn about GoodCash" card with the help tiles. Left out: the phone's "More" link and sheet.
+   * `deskLearn` is the "Learn about GoodCash" card with the help tiles. `phoneInvite` is the slim invite card on the
+   * phone Home, only while friend rewards are open. Left out: the phone's "More" link and sheet.
    */
-  part?: 'deskInvite' | 'deskLearn';
+  part?: 'deskInvite' | 'deskLearn' | 'phoneInvite';
 }> = ({ language, wallet, onAddCelo, openCosts = 0, openMore = 0, part }) => {
   const t = getTranslations(language);
+  const invite = useInvite(wallet);
+  // While friend rewards are open, the invite cards say what two friends bring
+  const get = invite?.state === 'open' ? `Get ${(2 * invite.rewardG).toLocaleString('en-US')} G$.` : null;
   const [open, setOpen] = useState<Sheet | null>(null);
   const [inviting, setInviting] = useState(false);
   const [voting, setVoting] = useState(false);
@@ -51,13 +56,24 @@ export const HomeLinks: React.FC<{
     <>
       {/* Desktop: Invite friends as its own card, beside the balance */}
       {part === 'deskInvite' && wallet && (
-        <button type="button" className="gc-dinvite gc-hit" onClick={() => setInviting(true)} aria-label="Invite friends. Share your link with people you know">
+        <button type="button" className="gc-dinvite gc-hit" onClick={() => setInviting(true)} aria-label={get ? `Invite friends. Bring 2 friends. ${get}` : 'Invite friends. Share your link with people you know'}>
           <Icon name="users" size={40} />
           <span className="gc-dinvite__text">
-            <span className="gc-dinvite__title">Invite friends</span>
+            <span className="gc-dinvite__title">{get ? <>Bring 2 friends.<br />{get}</> : 'Invite friends'}</span>
             <span className="gc-dinvite__sub">Share your link with people you know</span>
           </span>
           <span className="gc-dinvite__btn" aria-hidden="true">Invite</span>
+        </button>
+      )}
+      {/* Phones: the same offer as one slim row under the round buttons */}
+      {part === 'phoneInvite' && wallet && get && (
+        <button type="button" className="gc-bonusrow gc-bonusrow--btn gc-hit" data-testid="invite-row" onClick={() => setInviting(true)} aria-label={`Invite friends. Bring 2 friends. ${get}`}>
+          <span className="gc-saved__ic"><Icon name="users" size={22} /></span>
+          <span className="gc-bonusrow__text">
+            <b>Bring 2 friends.</b>
+            <span>{get}</span>
+          </span>
+          <span className="gc-bonusrow__go" aria-hidden="true"><Icon name="arrowRight" size={20} /></span>
         </button>
       )}
       {/* Desktop: what GoodCash is, as tiles that each open an explanation */}

@@ -4,7 +4,7 @@ import { fetchReferralSummary, inviteLink, type ReferralSummary } from '../lib/r
 import { fetchPaycrestRate, getCashoutRate } from '../lib/rate';
 import { VoteNudge } from './VoteNudge';
 import { InviteRewards } from './InviteRewards';
-import { fetchInvite, type Invite } from '../lib/invite';
+import { loadInvite, useInvite } from '../lib/invite';
 
 const g = (n: number) => `G$ ${Math.round(n).toLocaleString('en-US')}`;
 /** Rounded to the nearest ₦100 so it reads as the estimate it is */
@@ -147,23 +147,28 @@ const ShareLink: React.FC<{ wallet: string; onClose: () => void; onVote?: () => 
   );
 };
 
-/** The last answer for each wallet, so opening it again shows the right screen at once */
-const known = new Map<string, Invite | null>();
-
-/** Invite friends: the rewards screen while that round runs (or has run out), otherwise just the person's own link. */
+/**
+ * Invite friends: the rewards screen while that round runs (or has run out), otherwise just the person's own link.
+ * It waits for the answer when Home does not have it yet, so the wrong screen never shows first.
+ */
 export const InviteModal: React.FC<{ wallet: string; onClose: () => void; onVote?: () => void }> = (props) => {
   const { wallet } = props;
-  const [invite, setInvite] = useState<Invite | null>(() => known.get(wallet) ?? null);
+  const invite = useInvite(wallet);
+  const [asked, setAsked] = useState(false);
   useEffect(() => {
     let alive = true;
-    void fetchInvite(wallet).then((v) => {
-      if (!alive) return;
-      known.set(wallet, v);
-      setInvite(v);
-    });
+    void loadInvite(wallet).then(() => alive && setAsked(true));
     return () => {
       alive = false;
     };
   }, [wallet]);
-  return invite ? <InviteRewards wallet={wallet} invite={invite} onClose={props.onClose} /> : <ShareLink {...props} />;
+  if (invite) return <InviteRewards wallet={wallet} invite={invite} onClose={props.onClose} />;
+  if (invite === undefined && !asked) {
+    return (
+      <Modal label="Invite friends" title="Invite friends" onClose={props.onClose} z={70} tone="white">
+        <div className="gc-sm" role="status" style={{ padding: '24px 0', textAlign: 'center' }}>Loading…</div>
+      </Modal>
+    );
+  }
+  return <ShareLink {...props} />;
 };

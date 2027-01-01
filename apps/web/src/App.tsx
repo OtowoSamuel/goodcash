@@ -2646,6 +2646,7 @@ export function App({
               <BonusRow state={bonusState} onCashOut={() => { setCurrentTab('cashout'); setMobileView('cashout'); }} />
               {strip}
               {inviteCard}
+              <HomeLinks part="phoneInvite" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} />
               {wrappedCard}
               {claimCard}
               {firstBonusRow}

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import type { ReferralSummary } from '../lib/referral';
 
@@ -16,6 +16,7 @@ describe('InviteModal', () => {
   beforeEach(() => {
     m.fetchReferralSummary.mockReset();
     m.fetchPaycrestRate.mockReset().mockResolvedValue(1439);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
   });
 
   it('explains the offer plainly, with the naira it is about', async () => {
@@ -70,10 +71,19 @@ describe('InviteModal', () => {
 });
 
 describe('InviteModal never promises a reward it cannot pay', () => {
-  it('while the reward status loads, it only offers the link', () => {
-    globalThis.fetch = (() => new Promise(() => {})) as typeof fetch;
-    render(<InviteModal wallet={W} onClose={() => undefined} />);
-    expect(screen.getByText('Send friends your link to GoodCash.')).toBeInTheDocument();
-    expect(screen.queryByText(/get G\$/i)).not.toBeInTheDocument();
+  it('promises nothing while the answer is awaited, and gives the link after 6 seconds without one', async () => {
+    vi.useFakeTimers();
+    try {
+      globalThis.fetch = (() => new Promise(() => {})) as typeof fetch;
+      m.fetchReferralSummary.mockReset().mockReturnValue(new Promise(() => {}));
+      render(<InviteModal wallet={`0x${'3'.repeat(40)}`} onClose={() => undefined} />);
+      expect(screen.getByRole('status')).toHaveTextContent('Loading…');
+      expect(screen.queryByText(/get G\$|friends/i, { ignore: 'h1,h2,h3' })).not.toBeInTheDocument();
+      await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+      expect(screen.getByText('Send friends your link to GoodCash.')).toBeInTheDocument();
+      expect(screen.queryByText(/get G\$/i)).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

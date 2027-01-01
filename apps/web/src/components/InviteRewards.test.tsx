@@ -75,8 +75,8 @@ describe('Invite friends', () => {
     const answer = (body: unknown, ok = true) => (async () => ({ ok, json: async () => body })) as unknown as typeof fetch;
     expect(await fetchInvite(W, answer(base))).toEqual(base);
     expect(await fetchInvite(W, answer({ ...base, state: 'off' }))).toBeNull();
-    expect(await fetchInvite(W, answer({}, false))).toBeNull();
-    expect(await fetchInvite(W, (async () => { throw new Error('down'); }) as unknown as typeof fetch)).toBeNull();
+    expect(await fetchInvite(W, answer({}, false))).toBeUndefined();
+    expect(await fetchInvite(W, (async () => { throw new Error('down'); }) as unknown as typeof fetch)).toBeUndefined();
     vi.stubGlobal('fetch', answer({ ...base, state: 'off' }));
     render(<InviteModal wallet={W} onClose={() => undefined} />);
     expect(await screen.findByText('Your link')).toBeInTheDocument();
