@@ -920,26 +920,6 @@ body:has([role="dialog"]) .gc-banner { display: none; }
   to { transform: rotate(360deg); }
 }
 
-/* ── "Vote for GoodCash" ask ─────────────────────────────────── */
-.gc-vote-nudge {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12.5px;
-}
-
-.gc-vote-nudge > span {
-  flex: 1;
-}
-
-.gc-vote-nudge__btn {
-  width: auto;
-  height: 36px;
-  padding: 0 14px;
-  border-radius: 12px;
-  box-shadow: 3px 3px 0 #111;
-  font-size: 13px;
-}
 
 /* Inline text button ("See breakdown") */
 .gc-linkbtn {
@@ -1281,7 +1261,6 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-btn--white { background: #fff; color: var(--gc-ink); border: 1px solid var(--gc-line-strong); }
 .gc .gc-btn--dis { background: var(--gc-dis-bg); color: var(--gc-dis-txt); }
 .gc .gc-free__btn:disabled, .gc .gc-claim__btn:disabled { box-shadow: none; transform: none; opacity: .75; }
-.gc .gc-vote-nudge__btn { box-shadow: none; border-radius: 999px; }
 
 /* Pills and tags: soft fills, the same green and yellow meanings as before */
 .gc .gc-pill--yellow { background: var(--gc-ye); color: var(--gc-ye-ink); border-color: transparent; }
@@ -2621,8 +2600,6 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 @media (min-width: 768px) {
   .gc .gc-btn, .gc .gc-modal .gc-btn, .gc .gc-modal__foot .gc-btn, .gc .gc-col--desk .gc-btn { height: 48px; font-size: 15px; }
 }
-.gc .gc-btn.gc-vote-nudge__btn { width: auto; flex: none; height: 40px; padding: 0 16px; font-size: 14px; font-weight: 800; background: var(--gc-lav, #ebe8fe); color: var(--gc-pu-text); border: 0; }
-.gc .gc-btn.gc-vote-nudge__btn:active { background: #ddd6fd; }
 .gc .gc-linkrow { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; }
 .gc .gc-linkrow__link { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 13px; }
 /* Number pad: 56px keys where the phone has room, 48px on short phones */
@@ -3088,9 +3065,9 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-inv__faces img { box-sizing: border-box; flex: none; width: 26px; height: 26px; border: 2px solid #fff; border-radius: 50%; background: #ebe8fe; }
 .gc .gc-inv__faces img + img { margin-left: -10px; }
 .gc .gc-inv__faces img.is-open { opacity: 0.4; }
-.gc .gc-inv__step { display: block; box-sizing: border-box; height: 96px; padding-top: 12px; border-radius: 16px 16px 0 0; background: #fff1bf; color: #1c1434; }
-.gc .gc-inv__stairs li:nth-child(2) .gc-inv__step { height: 130px; background: #d6cdfa; }
-.gc .gc-inv__stairs li:nth-child(3) .gc-inv__step { height: 164px; background: #fff; }
+.gc .gc-inv__step { display: block; box-sizing: border-box; height: 88px; padding-top: 12px; border-radius: 16px 16px 0 0; background: #fff1bf; color: #1c1434; }
+.gc .gc-inv__stairs li:nth-child(2) .gc-inv__step { height: 116px; background: #d6cdfa; }
+.gc .gc-inv__stairs li:nth-child(3) .gc-inv__step { height: 144px; background: #fff; }
 .gc .gc-inv__step b { display: block; font-size: 25px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
 .gc .gc-inv__step em { display: block; font-size: 15px; font-style: normal; font-weight: 800; line-height: 1.4; }
 .gc .gc-inv__step span { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; }
@@ -3110,4 +3087,41 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-modal .gc-review__get { text-align: center; }
 /* The top row keeps the height it had, so Invite friends still fills the corner */
 @media (min-width: 900px) { .gc .gc-dhome .gc-dbal, .gc .gc-dhome .gc-dinvite { min-height: 251px; } }
-.gc .gc-dhome .gc-dbal:has(.gc-dbal__need) .gc-sand__devil { display: none; }
+.gc .gc-dbal:has(.gc-dbal__need) .gc-sand__devil, .gc .gc-phero:has(.gc-phero__need) .gc-sand__devil { display: none; }
+/* Support GoodCash by voting: a slim row (phone Home, Invite friends) and a panel under Recent activity (laptop) */
+.gc .gc-voterow__btn { flex: none; min-width: 72px; height: 44px; margin-left: auto; padding: 0 20px; border: 0; border-radius: 999px; background: #ebe8fe; color: #5b39a9; font: 800 15px Manrope, sans-serif; cursor: pointer; }
+.gc .gc-voterow__btn:hover { background: #ddd6fd; }
+.gc .gc-dhome__right { grid-area: recent; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.gc .gc-dhome__right .gc-recent { flex: 1 0 auto; }
+.gc .gc-dhome__right:has(.gc-votepanel) .gc-recent { flex: none; }
+.gc .gc-dhome__right:has(.gc-votepanel) .gc-recent__row:nth-child(n+4) { display: none; }
+.gc .gc-dhome__right:has(.gc-votepanel) .gc-recent__row:nth-child(3) { border-bottom: 0; }
+.gc .gc-votepanel { box-sizing: border-box; flex: 1 0 auto; display: flex; flex-direction: column; align-items: flex-start; padding: 24px; border-radius: 22px; background: var(--gc-pill-default); color: var(--gc-ink); }
+.gc .gc-votepanel > svg { flex: none; margin-bottom: auto; color: var(--gc-pu); }
+.gc .gc-votepanel > div { min-width: 0; margin-top: 12px; }
+.gc .gc-votepanel b { display: block; font-size: 18px; font-weight: 600; }
+.gc .gc-votepanel span { display: block; margin-top: 2px; font-size: 14px; color: var(--gc-muted); }
+.gc .gc-votepanel .gc-btn { flex: none; width: auto; height: 44px; margin-top: 14px; padding: 0 28px; font-size: 14px; font-weight: 600; }
+/* Every Home card starts and ends its content on the same line: 17px in on the phone, 24px on the laptop */
+.gc .gc-bonusrow { padding-left: 16px; padding-right: 16px; }
+.gc .gc--mobile-shell .gc-free { padding-right: 16px; }
+.gc .gc-wrhome__open { padding-left: 17px; padding-right: 17px; }
+.gc .gc-wrhome__x { right: 2px; }
+@media (min-width: 768px) {
+  .gc .gc-dhome .gc-dbal, .gc .gc-dhome .gc-dinvite, .gc .gc-dhome .gc-dlearn, .gc .gc-dhome .gc-recent, .gc .gc-dhome .gc-free, .gc .gc-dhome .gc-free.gc-free--slim, .gc .gc-dhome .gc-bonusrow, .gc .gc-dhome .gc-goalrow { padding-left: 24px; padding-right: 24px; border-radius: 22px; }
+  .gc .gc-dhome .gc-bonusrow, .gc .gc-dhome .gc-goalrow { border: 0; }
+  .gc .gc-dhome .gc-wrhome__open { padding-left: 24px; padding-right: 24px; }
+  .gc .gc-dhome .gc-wrhome__x { right: 9px; }
+}
+.gc .gc-dhome .gc-dlearn { flex: 1 0 auto; }
+@media (min-width: 980px) and (max-height: 860px) {
+  .gc .gc-votepanel { padding-top: 16px; padding-bottom: 16px; }
+  .gc .gc-votepanel > div { margin-top: 6px; }
+  .gc .gc-votepanel .gc-btn { height: 40px; margin-top: 10px; }
+}
+/* Invite friends opens inside Home on the laptop, so its row keeps its own border and insets there */
+.gc .gc-modal .gc-inv__in .gc-bonusrow.gc-voterow { margin-top: 8px; padding: 12px 16px; border: 1px solid #ebe8fe; border-radius: 20px; }
+.gc .gc-inv__path li { min-height: 40px; }
+.gc .gc-inv__stairs { margin-top: 14px; }
+/* One column (tablet): the Invite icon keeps clear of its title */
+@media (min-width: 768px) and (max-width: 979px) { .gc .gc-dhome .gc-dinvite > svg { margin-bottom: 12px; } }

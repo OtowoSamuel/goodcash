@@ -2165,7 +2165,10 @@ export function App({
               {showFaster && <GetFasterCard onOpen={() => setFasterOpen(true)} />}
               <HomeLinks part="deskLearn" language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} />
             </div>
-            <RecentActivity history={shownHistory} ngnPerUsdt={liveNgnRate} limit={4} onSeeAll={() => setCurrentTab('history')} />
+            <div className="gc-dhome__right">
+              <RecentActivity history={shownHistory} ngnPerUsdt={liveNgnRate} limit={4} onSeeAll={() => setCurrentTab('history')} />
+              <HomeLinks part="deskVote" language={language} wallet={isDemoMode ? null : walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} />
+            </div>
             </>
           ) : currentTab === 'cashout' ? (
             <>
@@ -2653,6 +2656,7 @@ export function App({
               {goalCard}
               {showFaster && <GetFasterCard onOpen={() => setFasterOpen(true)} />}
               <RecentActivity history={shownHistory} ngnPerUsdt={liveNgnRate} limit={3} title="Recent" onSeeAll={() => setMobileView('history')} />
+              <HomeLinks part="phoneVote" language={language} wallet={isDemoMode ? null : walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} />
               <HomeLinks language={language} wallet={walletAddress} onAddCelo={ADDG_ENABLED ? () => handleAddClick('celo') : undefined} openCosts={costsTick} openMore={moreTick} />
 {/* About, Privacy and Terms are in the More sheet on phones (and in the footer on desktop) */}
             </div>

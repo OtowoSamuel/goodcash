@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Modal } from './Modal';
 import { Icon, type IconName } from './Icon';
 import { Avatar } from './Profile';
+import { VoteNudge } from './VoteNudge';
 import { avatarUrl } from '../lib/profile';
 import { inviteLink } from '../lib/referral';
 import { whatsAppLink, type Invite, type InviteFriend } from '../lib/invite';
@@ -81,7 +82,7 @@ const StepRow: React.FC<{ icon: IconName; end?: boolean; children: React.ReactNo
 );
 
 /** Invite friends while rewards run, and after they run out (board "simple screens", 1 Jan 2027). Shown only when the server says so. */
-export const InviteRewards: React.FC<{ wallet: string; invite: Invite; onClose: () => void; open?: (url: string) => void }> = ({ wallet, invite, onClose, open = (url) => void window.open(url, '_blank', 'noopener,noreferrer') }) => {
+export const InviteRewards: React.FC<{ wallet: string; invite: Invite; onClose: () => void; onVote?: () => void; open?: (url: string) => void }> = ({ wallet, invite, onClose, onVote, open = (url) => void window.open(url, '_blank', 'noopener,noreferrer') }) => {
   const [copied, setCopied] = useState<'no' | 'yes' | 'failed'>('no');
   const link = inviteLink(wallet);
   const over = invite.state === 'over';
@@ -165,6 +166,7 @@ export const InviteRewards: React.FC<{ wallet: string; invite: Invite; onClose: 
           </ol>
         )}
         {!over && <p className="gc-fb__fine">New friends only. While rewards last.</p>}
+        {onVote && <VoteNudge wallet={wallet} onVote={onVote} />}
       </div>
     </Modal>
   );

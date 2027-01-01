@@ -97,7 +97,7 @@ const ShareLink: React.FC<{ wallet: string; onClose: () => void; onVote?: () => 
         </div>
       )}
 
-      {onVote && <VoteNudge wallet={wallet} onVote={onVote} style={{ marginTop: 12 }} />}
+      {onVote && <div style={{ marginTop: 12 }}><VoteNudge wallet={wallet} onVote={onVote} /></div>}
 
       <div className="gc-sm" style={{ marginTop: 12, marginBottom: 4, fontWeight: 800 }}>Your link</div>
       <div className="gc-note gc-copyrow gc-linkrow">
@@ -162,7 +162,7 @@ export const InviteModal: React.FC<{ wallet: string; onClose: () => void; onVote
       alive = false;
     };
   }, [wallet]);
-  if (invite) return <InviteRewards wallet={wallet} invite={invite} onClose={props.onClose} />;
+  if (invite) return <InviteRewards wallet={wallet} invite={invite} onClose={props.onClose} onVote={props.onVote} />;
   if (invite === undefined && !asked) {
     return (
       <Modal label="Invite friends" title="Invite friends" onClose={props.onClose} z={70} tone="white">
