@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invites · GoodCash</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:500 15px/1.4 Manrope,system-ui,sans-serif;color:#1c1434;background:#f5f4fd;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+button:focus-visible{outline:3px solid #7145d2;outline-offset:2px;border-radius:12px}
+.top{background:#5b39a9;color:#fff;padding:18px 20px;position:sticky;top:0;z-index:2}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;max-width:1400px;margin:0 auto;flex-wrap:wrap}
+.top button:focus-visible{outline-color:#fff}
+.ttl{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800}
+.back{width:44px;height:44px;margin-left:-12px;display:grid;place-items:center}.back svg{transform:scaleX(-1)}
+.pill{border-radius:99px;padding:5px 12px;font-size:13px;font-weight:700;white-space:nowrap;background:#ebe8fe;color:#5b39a9}
+.pill.on{background:#d9f9e8;color:#0b6b3f}.pill.q{background:#f1effd;color:#5c5670}
+.seg{display:flex;gap:6px}.seg button{border-radius:99px;min-height:44px;padding:0 16px;font-size:14px;font-weight:700;background:rgba(255,255,255,.14)}.seg button[aria-pressed=true]{background:#fff;color:#5b39a9}
+.in{max-width:1400px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card{background:#fff;border-radius:20px;padding:16px}
+.k{display:grid;grid-template-columns:repeat(4,1fr)}.k div{padding:0 10px;border-left:1px solid #ebe8fe;min-width:0}.k div:first-child{padding-left:0;border:0}
+.k b{display:block;font-size:26px;font-weight:800;letter-spacing:-.03em;line-height:1.15}.k span,.m{font-size:13px;color:#5c5670}
+.k.money{grid-template-columns:1fr 1fr;gap:14px 0}.k.money div:nth-child(odd){padding-left:0;border:0}.k.money b{font-size:20px}
+h2{font-size:16px;font-weight:800;margin-bottom:2px}
+.st{width:100%;display:grid;grid-template-columns:34px 1fr 20px;column-gap:12px;align-items:center;padding:9px 0;border-top:1px solid #f1effd}.st:first-of-type{border-top:0}
+.st i,.tl i{width:34px;height:34px;border-radius:50%;background:#ebe8fe;color:#5b39a9;display:grid;place-items:center}
+.st .n{font-weight:700;display:flex;justify-content:space-between;align-items:baseline}.st .n b{font-size:17px;font-weight:800}
+.tr{height:8px;border-radius:0 4px 4px 0;background:#f1effd;margin:5px 0 4px}.tr u{display:block;height:8px;border-radius:0 4px 4px 0;background:#7145d2}
+.st .c{color:#5b39a9;display:grid}.st.big{background:#ebe8fe;margin:4px -10px;width:calc(100% + 20px);padding:10px;border-radius:14px;border:0}.st.big i,.st.big .tr{background:#fff}.st.big .m{color:#1c1434;font-weight:700}
+.note{background:#ebe8fe;border-radius:16px;padding:14px 16px}.note b{font-weight:800}.note.y{background:#fff1bf;color:#6b4e00}
+.p{width:100%;display:flex;gap:12px;align-items:center;padding:11px 0;border-top:1px solid #f1effd}.p:first-of-type{border-top:0}.p img{width:42px;height:42px;border-radius:50%;flex:none}.p>span:nth-child(2){flex:1;min-width:0}.p b{font-weight:700;display:block;overflow:hidden;text-overflow:ellipsis}.p .m{display:block}
+.more{width:100%;min-height:44px;text-align:center;color:#5b39a9;font-weight:700;border-top:1px solid #f1effd}
+.e{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0}.e+.e{border-top:1px solid #f1effd}.e b{font-weight:700;display:block}.e strong{font-size:18px;font-weight:800}
+.tl{list-style:none;padding:0}.tl li{position:relative;display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;min-height:50px;font-weight:600}.tl i{z-index:1}.tl li:not(:last-child)::after{content:'';position:absolute;left:16px;top:50%;height:100%;border-left:2px solid #ebe8fe}
+.tl .x{font-weight:800}.tl .x i{background:#1c1434;color:#fff}.tl .f{color:#5c5670}.tl .f i{background:#fff;border:2px solid #ddd6fd;color:#5c5670}
+.msg{max-width:420px;margin:18vh auto 0;text-align:center;padding:24px}.msg b{display:block;font-size:20px;font-weight:800;margin-bottom:6px}.msg button{margin-top:16px;background:#7145d2;color:#fff;border-radius:99px;min-height:48px;padding:0 24px;font-weight:700}
+.col{display:contents}
+@media(min-width:960px){
+.in{padding:24px;gap:20px}.card{border-radius:22px;padding:22px}h2{font-size:20px}.ttl{font-size:24px}
+.in.two{display:grid;grid-template-columns:1.25fr 1fr;align-items:start}.two .wide{grid-column:1/-1}.col{display:flex;flex-direction:column;gap:20px}
+.k b{font-size:34px}.wide{display:grid;grid-template-columns:1fr 1.5fr;align-items:center}.wide .k.money{grid-template-columns:repeat(4,1fr);border-left:1px solid #ebe8fe;padding-left:14px}.wide .k.money div{border-left:1px solid #ebe8fe;padding-left:14px}.wide .k.money div:first-child{border:0;padding-left:0}.wide .k.money b{font-size:24px}
+.phone{display:none}
+}
+@media(max-width:959px){.wide .k.money{margin-top:14px;border-top:1px solid #f1effd;padding-top:14px}}
+</style></head><body><header class="top" hidden></header><main class="in"></main><script src="/invites.js"></script></body></html>

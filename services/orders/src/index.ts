@@ -27,7 +27,7 @@ import { handleTelegramWebhook, runTelegramSchedule, tellOwner, WEBHOOK_PATH as 
 import { countTopUpSafely } from './topupStats';
 import { handleVerified, verifiedGate } from './verified';
 import { handleReferralStats } from './referralStats';
-import { alertInvites, checkInvites, inviteCommand, inviteView, joinInvite, payInvites, type InviteEnv } from './invite';
+import { alertInvites, checkInvites, inviteView, joinInvite, payInvites, type InviteEnv } from './invite';
 import { z } from 'zod';
 import { handleV1, isV1Path, partnerOrderUpdated, runPartnerSchedule, type V1Deps } from './v1';
 import { processLiveApprovals } from './v1/liveKeys';
@@ -38,6 +38,8 @@ import { clearWorkIfIdle, markWork, shouldList } from './v1/work';
 import { claimLock, type Claim } from './lock';
 import { askClaimGas } from './claimGas';
 import { checkWaitingFriends, G_TOKEN, inviterFrom, isWallet, joinReferral, liveChain, livePayer, payRewards, referralSummary, rpcFor, type ReferralEnv } from './referral';
+import { founderData, invitesReply, isFounder } from './inviteFounder';
+import { checkVerified, recordInviteStep, recordJoinRefusal } from './inviteSteps';
 import { recordClaim, type ClaimRecordEnv } from './claimRecord';
 import { parseRegisterBody, registerWithFlowState } from './vote';
 import { giveVoteFee, tankStatusInfo, tankStatus, personOf, type TankEnv, type TankDeps } from './voteTank';
@@ -3387,7 +3389,7 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   }
 
   // Telegram bot updates (checked with a secret header; before the rate limits, Telegram sends from few addresses)
-  if (m === 'POST' && pathname === TELEGRAM_WEBHOOK_PATH) return handleTelegramWebhook(request, env, { readMoneyPeople: () => readMoneyPeople(env), readRate: () => fetchNgnRate(env), invites: (arg) => inviteCommand(env as unknown as InviteEnv, livePayer(env as ReferralEnv), arg) });
+  if (m === 'POST' && pathname === TELEGRAM_WEBHOOK_PATH) return handleTelegramWebhook(request, env, { readMoneyPeople: () => readMoneyPeople(env), readRate: () => fetchNgnRate(env), invites: (arg) => invitesReply(env as unknown as InviteEnv, livePayer(env as ReferralEnv), arg) });
 
   // Read-only endpoints share a looser limit (many people sit behind one phone-network address)
   if (m === 'GET' && (pathname === '/rates' || pathname === '/onramp/quote' || /^\/(institutions|orders|swaps\/0x)/i.test(pathname) || pathname === '/stats' || pathname === '/referral/me' || pathname === '/invite/me' || pathname === '/referral/stats' || pathname === '/vote/tank/status' || pathname === '/verified' || pathname === '/campaigns' || pathname === '/bonus/me' || pathname === '/first-bonus' || pathname === '/profile')) {
@@ -3396,7 +3398,7 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   }
 
   // Requests that carry free text can't be huge
-  if (m === 'POST' && (['/support', '/diag', '/notify', '/vote/register', '/vote/tank', '/cashout/fee', '/send/fee', '/first-bonus', '/first-bonus/step', '/profile'].includes(pathname) || /^\/onramp\/orders\/[^/]+\/(notify|arrived)$/i.test(pathname))) {
+  if (m === 'POST' && (['/support', '/diag', '/notify', '/vote/register', '/vote/tank', '/cashout/fee', '/send/fee', '/first-bonus', '/first-bonus/step', '/profile', '/invite/step', '/invite/founder'].includes(pathname) || /^\/onramp\/orders\/[^/]+\/(notify|arrived)$/i.test(pathname))) {
     if (Number(request.headers.get('Content-Length') ?? '0') > 16_384) return err('Request too large', 413);
   }
 
@@ -3532,7 +3534,26 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
     const input = { wallet: body?.wallet, ref: body?.ref, signature: body?.signature, issuedAt: body?.issuedAt };
     // While the round in invite.ts is on, accepting joins that one
     const result = env.INVITE_ENABLED === 'true' ? await joinInvite(env as unknown as InviteEnv, liveChain(env), input) : await joinReferral(env.ORDER_STORE, liveChain(env), input);
+    await recordJoinRefusal(env as unknown as InviteEnv, body?.wallet, result);
     return json(result, !result.ok && result.reason === 'bad_wallet' ? 400 : result.ok || result.reason !== 'error' ? 200 : 502);
+  }
+
+  // POST /invite/step - how far an invited friend got, sent by the app (inviteSteps.ts). For counting only
+  if (m === 'POST' && pathname === '/invite/step') {
+    const limited = await checkRateLimit(request, env, 'invite-step');
+    if (limited) return limited;
+    const saved = await recordInviteStep(env as unknown as InviteEnv, await request.json().catch(() => null)).catch(() => false);
+    return json({ ok: saved });
+  }
+
+  // POST /invite/founder - the founder's view of invites, only when opened by the founder from Telegram (inviteFounder.ts)
+  if (m === 'POST' && pathname === '/invite/founder') {
+    const limited = await checkRateLimit(request, env, 'invite-founder');
+    if (limited) return limited;
+    if (!(await isFounder(request.headers.get('Authorization'), env))) return err('Not found', 404);
+    const profiles = liveProfileDeps(env, (w) => personOf({ rpc: rpcFor(env) } as unknown as TankDeps, w));
+    const data = await founderData(env as unknown as InviteEnv, livePayer(env as ReferralEnv), await request.json().catch(() => null), async (w) => (await findByWallet(profiles, w)) ?? { name: null, avatar: avatarFor(w) });
+    return data ? json(data, 200, { 'Cache-Control': 'no-store' }) : err('Not found', 404);
   }
 
   // POST /vote/register - pass a customer's signed message to Flow State so their wallet can vote for GoodCash
@@ -3922,6 +3943,7 @@ export default {
       const out = await payInvites(inv, payer);
       if (checked.counted || out.paid || out.check) console.log(`[invite] counted ${checked.counted}, paid ${out.paid}, to check ${out.check}`);
       await alertInvites(inv, (text) => tellOwner(env, text));
+      await checkVerified(inv, liveChain(env));
     } catch (e) {
       console.error('[invite] schedule failed:', e instanceof Error ? e.name : 'unknown');
     }

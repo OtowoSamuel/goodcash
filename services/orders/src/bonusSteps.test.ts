@@ -39,9 +39,9 @@ describe('first cash out bonus: steps reached', () => {
     await recordBonusAnswer(s.env, W, { ok: false, reason: 'bad_signature' }, NOW);
     expect(s.m.size).toBe(0);
     await recordBonusAnswer(s.env, W, { ok: false, reason: 'bank_used' }, NOW);
-    expect(s.m.get(`fbstep:${w}:ask`)).toEqual({ at: NOW, r: 'bank_used' });
+    expect(s.m.get(`fbstep:${w}:ask`)).toEqual({ at: NOW, r: 'bank_used', c: 1 });
     await recordBonusAnswer(s.env, W, { ok: true, g: 4943, hash: '0xab' }, NOW + 1);
-    expect(s.m.get(`fbstep:${w}:ask`)).toEqual({ at: NOW + 1, r: 'paid' });
+    expect(s.m.get(`fbstep:${w}:ask`)).toEqual({ at: NOW + 1, r: 'paid', c: 2 });
   });
 
   it('never throws when storage is down, so a paid bonus still says paid', async () => {

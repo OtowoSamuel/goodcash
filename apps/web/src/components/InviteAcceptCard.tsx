@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { acceptInvite, inviteHandled, savedReferral, WELCOME_G, type AcceptResult } from '../lib/referral';
 import { getWalletProvider, hasInjectedWallet } from '../lib/router';
 import { getWalletLink, openWalletApp } from '../lib/walletLink';
 import { reportIssue } from '../lib/diag';
+import { reportInviteSignIn, reportInviteStep } from '../lib/inviteSteps';
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
@@ -18,6 +19,10 @@ export const InviteAcceptCard: React.FC<{
   const [hidden, setHidden] = useState(() => !ref || inviteHandled(wallet));
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const waiting = !hidden && !!ref;
+  useEffect(() => {
+    if (waiting) reportInviteSignIn(wallet);
+  }, [waiting, wallet]);
   if (hidden || !ref) return null;
   const walletLink = !hasInjectedWallet() ? getWalletLink() : null;
 
@@ -49,6 +54,7 @@ export const InviteAcceptCard: React.FC<{
     } catch (e) {
       const code = (e as { code?: number | string })?.code;
       const cancelled = code === 4001 || /reject|denied|cancel/i.test(String((e as Error)?.message));
+      if (cancelled || code === 'WALLET_TIMEOUT') reportInviteStep(wallet, 'join', cancelled ? 'cancelled' : 'no_answer');
       if (!cancelled) reportIssue('invite_accept_failed', e);
       setNote(
         cancelled

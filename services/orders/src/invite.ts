@@ -25,6 +25,7 @@
 
 import { CLAIM_WALLET_PREFIX, parseClaimWallet } from './claimRecord';
 import { firstBonusRules, PAID_PREFIX, type FirstBonusEnv, type FirstBonusPaid } from './firstBonus';
+import { listMeta, recordAccepted, recordLostPlace, type LostPlace } from './inviteSteps';
 import { claimLock } from './lock';
 import { BLOCKED_INVITERS, buildJoinMessage, DEFAULT_DAILY_G, inviterFrom, listAll, type Chain, type JoinInput, type JoinResult, type Payer, type Store } from './referral';
 
@@ -54,16 +55,6 @@ const HOLD = 'inv:hold:';
 const BY = 'inv:by:';
 const PAY = 'inv:pay:';
 
-async function listMeta<T>(store: Store, prefix: string): Promise<Array<[string, T]>> {
-  const out: Array<[string, T]> = [];
-  let cursor: string | undefined;
-  for (;;) {
-    const page = (await store.list<T>({ prefix, limit: 1000, cursor })) as { keys: Array<{ name: string; metadata?: T }>; list_complete?: boolean; cursor?: string };
-    for (const k of page.keys) if (k.metadata) out.push([k.name.slice(prefix.length), k.metadata]);
-    if (page.list_complete !== false || !page.cursor) return out;
-    cursor = page.cursor;
-  }
-}
 const save = (store: Store, key: string, v: object, expirationTtl?: number) => store.put(key, JSON.stringify(v), { metadata: v, ...(expirationTtl ? { expirationTtl } : {}) });
 const read = <T>(raw: string | null): T | null => {
   if (!raw) return null;
@@ -129,6 +120,7 @@ export async function joinInvite(env: InviteEnv, chain: Chain, input: JoinInput,
       const ttl = HOLD_DAYS * 24 * 3600;
       await save(store, `${BY}${inviter}:${friend}`, { at: now } satisfies By, ttl);
       await save(store, `${HOLD}${friend}`, { i: inviter, at: now } satisfies Hold, ttl);
+      await recordAccepted(store, friend, inviter, now);
     } finally {
       await lock.release();
     }
@@ -145,7 +137,8 @@ export type HoldOutcome = 'counted' | 'waiting' | 'dropped';
 export async function checkHold(env: InviteEnv, chain: Chain, landed: (hash: string) => Promise<boolean>, friend: string, hold: Hold, now: number, seen: Set<string>): Promise<HoldOutcome> {
   const store = env.ORDER_STORE;
   const byKey = `${BY}${hold.i}:${friend}`;
-  const drop = async (): Promise<HoldOutcome> => {
+  const drop = async (why: LostPlace): Promise<HoldOutcome> => {
+    await recordLostPlace(store, friend, why, now);
     await store.delete(byKey);
     await store.delete(`${HOLD}${friend}`);
     return 'dropped';
@@ -156,11 +149,11 @@ export async function checkHold(env: InviteEnv, chain: Chain, landed: (hash: str
   const days = parseClaimWallet(await store.get(`${CLAIM_WALLET_PREFIX}${friend}`))?.n ?? 0;
   if (!old && days < (firstBonusRules(env, now)?.days ?? 3)) return 'waiting';
   const person = await chain.personOf(friend);
-  if (!person) return old ? drop() : 'waiting';
+  if (!person) return old ? drop('unverified') : 'waiting';
 
   const made = read<Pay>(await store.get(`${PAY}${person}`));
   if (made || seen.has(person)) {
-    if (made?.f !== friend) return drop();
+    if (made?.f !== friend) return drop('counted_before');
     // Counted before, but the run stopped before tidying up
     await save(store, byKey, { at: hold.at, p: person, g: made.g } satisfies By);
     await store.delete(`${HOLD}${friend}`);
@@ -168,11 +161,11 @@ export async function checkHold(env: InviteEnv, chain: Chain, landed: (hash: str
   }
   const bonus = read<FirstBonusPaid>(await store.get(`${PAID_PREFIX}${person}`));
   if (!bonus || bonus.status !== 'paid' || !bonus.hash) return 'waiting';
-  if (bonus.at < hold.at) return drop();
+  if (bonus.at < hold.at) return drop('bonus_before');
   if (!(await landed(bonus.hash))) return 'waiting';
   const inviterPerson = await chain.personOf(hold.i);
   if (!inviterPerson) return 'waiting';
-  if (inviterPerson === person) return drop();
+  if (inviterPerson === person) return drop('self');
 
   seen.add(person);
   await save(store, `${PAY}${person}`, { to: hold.i, f: friend, g: INVITE_G, at: now, s: 'pending' } satisfies Pay);
@@ -310,7 +303,7 @@ export const fastInviters = (by: Array<[string, By]>, now: number): Array<[strin
 };
 
 /** "/invites", "/invites off", "/invites on", "/invites pot 100000", "/invites alert 50". Only ever called for the founder. */
-export async function inviteCommand(env: InviteEnv, payer: Pick<Payer, 'gBalance'> | null, arg: string, now = Date.now()): Promise<string> {
+export async function inviteCommand(env: InviteEnv, arg: string, now = Date.now()): Promise<string> {
   const store = env.ORDER_STORE;
   const [word = '', value = ''] = arg.trim().toLowerCase().split(/\s+/);
   const num = /^[\d,]+$/.test(value) ? Number(value.replace(/,/g, '')) : NaN;
@@ -327,30 +320,15 @@ export async function inviteCommand(env: InviteEnv, payer: Pick<Payer, 'gBalance
     await store.put(`inv:${word}`, String(num));
     return word === 'pot' ? `The pot is now ${n(num)} G$ in all, enough for ${n(Math.floor(num / INVITE_G))} friends. It is only a limit: keep the G$ in the wallet too.` : `You get a message here when ${n(num)} friends are done.`;
   }
-  if (word) return 'Try: /invites, /invites off, /invites on, /invites pot 100,000, /invites alert 50';
-  const [state, pot, holds, pays, by, wallet, stopped] = await Promise.all([
-    inviteState(env, now), amount(store, 'inv:pot'), listAll(store, HOLD), listMeta<Pay>(store, PAY), listMeta<By>(store, BY),
-    payer ? payer.gBalance().then((b) => Number(b / WEI)).catch(() => null) : null, store.get('inv:stop'),
-  ]);
-  const sum = (s: Pay['s'][]) => pays.filter(([, p]) => s.includes(p.s)).reduce((t, [, p]) => t + p.g, 0);
+  return 'Try: /invites, /invites off, /invites on, /invites pot 100,000, /invites alert 50';
+}
+
+export interface InviteMoney { earned: number; sent: number; toSend: number; aside: number; pot: number; left: number; /** Rewards a person should look at */ look: number }
+export async function inviteMoney(env: InviteEnv): Promise<InviteMoney> {
+  const [pot, holds, pays] = await Promise.all([amount(env.ORDER_STORE, 'inv:pot'), listAll(env.ORDER_STORE, HOLD), listMeta<Pay>(env.ORDER_STORE, PAY)]);
+  const sum = (s?: Pay['s']) => pays.filter(([, p]) => !s || p.s === s).reduce((t, [, p]) => t + p.g, 0);
   const aside = holds.length * INVITE_G;
-  const look = pays.filter(([, p]) => p.s === 'check' || p.s === 'sending').length;
-  const fast = fastInviters(by, now);
-  return [
-    `Invites: ${state === 'off' ? 'not launched' : state === 'open' ? 'on' : stopped !== null ? 'stopped by you' : 'run out (the pot or the bonuses are used up)'}`,
-    `Friends done: ${n(pays.length)}`,
-    `Friends on the way: ${n(holds.length)}`,
-    `People inviting: ${n(new Set(by.map(([k]) => k.split(':')[0])).size)}`,
-    '',
-    `Sent: ${n(sum(['paid']))} G$`,
-    `To send: ${n(sum(['pending']))} G$`,
-    `Set aside: ${n(aside)} G$`,
-    `Pot: ${n(pot)} G$, ${n(Math.max(0, pot - aside - pays.reduce((t, [, p]) => t + p.g, 0)))} left`,
-    ...(wallet === null ? [] : [`In the wallet (it pays bonuses too): ${n(wallet)} G$`]),
-    ...(look ? ['', `${look} to look at: a reward may not have gone out.`] : []),
-    ...(fast.length ? ['', 'Many friends today:', ...fast.slice(0, 5).map(([w, c]) => `${short(w)}: ${c}`)] : []),
-    '', 'Only you see this.',
-  ].join('\n');
+  return { earned: sum(), sent: sum('paid'), toSend: sum('pending'), aside, pot, left: Math.max(0, pot - aside - sum()), look: pays.filter(([, p]) => p.s === 'check' || p.s === 'sending').length };
 }
 
 /** Messages the founder once when their own number is reached, and once a day per inviter who is growing unusually fast. */

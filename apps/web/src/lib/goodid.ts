@@ -1,3 +1,4 @@
+import { reportInviteStep } from './inviteSteps';
 import { compressToEncodedURIComponent } from 'lz-string';
 import { createWalletClient, custom, getAddress, type Address } from 'viem';
 import { celo } from 'viem/chains';
@@ -79,6 +80,7 @@ export async function startGoodDollarVerification(
   } catch {
     // Private windows can refuse storage; the return flag in the address still brings them back to the check
   }
+  reportInviteStep(wallet, 'tap');
   (deps.go ?? ((u: string) => window.location.assign(u)))(buildFvLink({ address: wallet, signature, nonce, returnUrl: here.toString() }));
 }
 

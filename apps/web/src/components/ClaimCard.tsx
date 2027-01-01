@@ -1,3 +1,4 @@
+import { reportInviteStep } from '../lib/inviteSteps';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { VerifiedStatus } from '../lib/verified';
 import {
@@ -169,6 +170,7 @@ export const ClaimCard: React.FC<{
       const message = friendlyClaimError(e);
       // Only a cancel is certain. After any other error the claim may still land, so keep the note
       if (message.startsWith('You cancelled')) clearClaimStarted();
+      reportInviteStep(wallet, 'claim', message.startsWith('You cancelled') ? 'cancelled' : (e as Error)?.message === 'NO_GAS' ? 'no_gas' : 'failed');
       setProblem(message);
       setStep('idle');
     }

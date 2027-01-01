@@ -150,7 +150,7 @@ export async function recordClaim(env: ClaimRecordEnv, input: { wallet?: unknown
     await store.put(`${CLAIM_TX_PREFIX}${tx}`, JSON.stringify({ wallet, g, at }), { expirationTtl: TX_TTL });
     const before = parseClaimWallet(await store.get(`${CLAIM_WALLET_PREFIX}${wallet}`));
     const mine: ClaimWallet = { n: (before?.n ?? 0) + 1, first: before ? before.first : at, last: Math.max(before?.last ?? 0, at) };
-    await store.put(`${CLAIM_WALLET_PREFIX}${wallet}`, JSON.stringify(mine));
+    await store.put(`${CLAIM_WALLET_PREFIX}${wallet}`, JSON.stringify(mine), { metadata: mine }); // in the list too, for the founder's view of invites
 
     if (!excludedWallets(env.STATS_EXCLUDE_WALLETS).has(wallet)) {
       const totals = await readClaimTotals(store);

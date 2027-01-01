@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { alertInvites, checkInvites, HOLD_DAYS, INVITE_G, inviteCommand, inviteState, inviteView, joinInvite, payInvites, VERIFY_DAYS, type InviteEnv, type Pay } from './invite';
+import { invitesReply } from './inviteFounder';
 import { fakeLockNamespace } from './lock.fake';
 import { buildJoinMessage, type Chain, type Payer } from './referral';
 import { decide } from './telegram';
@@ -97,9 +98,9 @@ describe('invite friends: joining', () => {
     expect(await inviteState(full.env, NOW)).toBe('over');
     const s = setup();
     expect(await inviteState(s.env, NOW)).toBe('open');
-    await inviteCommand(s.env, s.payer, 'off', NOW);
+    await inviteCommand(s.env, 'off', NOW);
     expect(await inviteState(s.env, NOW)).toBe('over');
-    await inviteCommand(s.env, s.payer, 'on', NOW);
+    await inviteCommand(s.env, 'on', NOW);
     expect(await inviteState(s.env, NOW)).toBe('open');
   });
 });
@@ -162,7 +163,7 @@ describe('invite friends: counting and paying', () => {
   it('still counts and pays friends who joined before invites were stopped', async () => {
     const s = setup();
     await s.join(F(1));
-    await inviteCommand(s.env, s.payer, 'off', NOW);
+    await inviteCommand(s.env, 'off', NOW);
     expect(await s.join(F(2))).toEqual({ ok: false, reason: 'ended' });
     s.bonus(F(1));
     await s.run();
@@ -238,15 +239,15 @@ describe('invite friends: what people see', () => {
 
   it('counts, sets the pot, and alerts once', async () => {
     const s = setup();
-    expect(await inviteCommand(s.env, s.payer, 'pot 6,000', NOW)).toContain('enough for 3 friends');
-    expect(await inviteCommand(s.env, s.payer, 'pot lots', NOW)).toContain('Send a number');
+    expect(await inviteCommand(s.env, 'pot 6,000', NOW)).toContain('enough for 3 friends');
+    expect(await inviteCommand(s.env, 'pot lots', NOW)).toContain('Send a number');
     await s.join(F(1));
     await s.join(F(2));
     s.bonus(F(1));
     await s.run();
-    const text = await inviteCommand(s.env, s.payer, '', NOW);
-    for (const line of ['Invites: on', 'Friends done: 1', 'Friends on the way: 1', 'To send: 2,000 G$', 'Set aside: 2,000 G$', 'Pot: 6,000 G$, 2,000 left']) expect(text).toContain(line);
-    await inviteCommand(s.env, s.payer, 'alert 1', NOW);
+    const text = (await invitesReply(s.env, s.payer, '', NOW)).text;
+    for (const line of ['Invites: on', '2 joined, 1 got their bonus', '1 still going, 0 stopped', 'Sent 0 G$, to send 2,000 G$', 'Set aside 2,000 G$', 'Pot 6,000 G$, 2,000 left', 'In the wallet (it pays bonuses too): 1,000,000 G$']) expect(text).toContain(line);
+    await inviteCommand(s.env, 'alert 1', NOW);
     const told: string[] = [];
     const tell = async (t: string) => { told.push(t); return true; };
     await alertInvites(s.env, tell, NOW);
