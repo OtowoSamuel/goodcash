@@ -97,7 +97,7 @@ const ShareLink: React.FC<{ wallet: string; onClose: () => void; onVote?: () => 
         </div>
       )}
 
-      {onVote && <div style={{ marginTop: 12 }}><VoteNudge wallet={wallet} onVote={onVote} /></div>}
+      {onVote && <VoteNudge wallet={wallet} onVote={onVote} style={{ marginTop: 12 }} />}
 
       <div className="gc-sm" style={{ marginTop: 12, marginBottom: 4, fontWeight: 800 }}>Your link</div>
       <div className="gc-note gc-copyrow gc-linkrow">

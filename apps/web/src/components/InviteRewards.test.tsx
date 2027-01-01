@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { InviteRewards } from './InviteRewards';
 import { InviteModal } from './InviteModal';
@@ -85,5 +85,20 @@ describe('Invite friends', () => {
     render(<InviteModal wallet={W.replace(/2$/, '3')} onClose={() => undefined} />);
     expect(await screen.findByText(/Bring 2 friends/)).toBeInTheDocument();
     vi.unstubAllGlobals();
+  });
+
+  it('lists voting with the steps, as optional, and opens it', async () => {
+    const onVote = vi.fn();
+    const ballotOf = vi.fn(async () => ({ active: true, mine: 0 }) as never);
+    render(<InviteRewards wallet={W} invite={base} onClose={() => undefined} onVote={onVote} ballotOf={ballotOf} />);
+    expect(screen.getByText('Support GoodCash by voting').closest('ol')).not.toBeNull();
+    expect(screen.getByText('Optional')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Vote' }));
+    expect(onVote).toHaveBeenCalledTimes(1);
+  });
+  it.each([[{ active: true, mine: 5 }, true], [{ active: false, mine: 0 }, false]])('no Vote button once voted or when voting is closed', async (b, thanks) => {
+    render(<InviteRewards wallet={W} invite={base} onClose={() => undefined} onVote={vi.fn()} ballotOf={vi.fn(async () => b as never)} />);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Vote' })).toBeNull());
+    expect(!!screen.queryByText('Thank you')).toBe(thanks);
   });
 });

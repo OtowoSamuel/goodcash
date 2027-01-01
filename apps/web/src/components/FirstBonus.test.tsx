@@ -61,7 +61,7 @@ describe('FirstBonusFlow', () => {
 
   it('needs the follow, a username and one group; voting is optional and never blocks', async () => {
     const f = flow();
-    expect(await screen.findByText('Support us by voting')).toBeInTheDocument();
+    expect(await screen.findByText('Support GoodCash by voting')).toBeInTheDocument();
     expect(screen.getByText('Optional')).toBeInTheDocument();
     expect(next()).toBeDisabled();
     fireEvent.click(screen.getByRole('link', { name: 'Follow' }));
@@ -82,7 +82,19 @@ describe('FirstBonusFlow', () => {
     a.unmount();
     flow(undefined, { ballot: ballot({ active: false }) });
     await new Promise((r) => setTimeout(r, 20));
-    expect(screen.queryByText('Support us by voting')).toBeNull();
+    expect(screen.queryByText('Support GoodCash by voting')).toBeNull();
+  });
+
+  it('lists voting as an optional step while they are still claiming', async () => {
+    const f = flow(undefined, { days: 1 });
+    fireEvent.click(await screen.findByRole('button', { name: 'Vote' }));
+    expect(f.onVote).toHaveBeenCalled();
+    expect(screen.getByText('Optional')).toBeInTheDocument();
+    expect(screen.getByText('5')).toBeInTheDocument();
+    f.unmount();
+    flow(undefined, { days: 1, ballot: ballot({ active: false }) });
+    await waitFor(() => expect(screen.queryByText('5')).toBeNull());
+    expect(screen.queryByText('Support GoodCash by voting')).toBeNull();
   });
 
   it('asks with the bank, username and group, then says how much was added', async () => {

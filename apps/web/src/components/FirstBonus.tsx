@@ -110,15 +110,15 @@ export const FirstBonusFlow: React.FC<Props> = ({ wallet, bonus, voteOpen, onVot
   const [bank, setBank] = useState<SavedBank | null>(null);
   const [reason, setReason] = useState<keyof typeof PROBLEM>('error');
   const [added, setAdded] = useState(0);
-  const [vote, setVote] = useState<'hide' | 'ask' | 'done'>('hide');
+  const [vote, setVote] = useState<'wait' | 'ask' | 'done' | 'off'>('wait');
   const change = (part: Partial<Joined>) => setJoined((j) => { const next = { ...j, ...part }; saveJoined(wallet, next); return next; });
 
   useEffect(() => {
-    if (bonus.state !== 'ready' || voteOpen) return;
+    if (voteOpen) return;
     let alive = true;
-    ballotOf(wallet).then((b) => alive && setVote(b.mine > 0 ? 'done' : b.active ? 'ask' : 'hide')).catch(() => undefined);
+    ballotOf(wallet).then((b) => alive && setVote(b.mine > 0 ? 'done' : b.active ? 'ask' : 'off')).catch(() => undefined);
     return () => { alive = false; };
-  }, [wallet, bonus.state, voteOpen, ballotOf]);
+  }, [wallet, voteOpen, ballotOf]);
 
   useEffect(() => {
     if (bonus.state === 'ready') report(wallet, 'open');
@@ -140,8 +140,15 @@ export const FirstBonusFlow: React.FC<Props> = ({ wallet, bonus, voteOpen, onVot
         <ol className="gc-fb__list">
           <li><Dot n={1} /><span><b>Claim your free G$ for {bonus.need} days</b><span>They don't have to be in a row</span></span></li>
           <li><Dot n={2} /><span><b>Join us</b><span>Follow on X, and join Telegram or WhatsApp</span></span></li>
-          <li><Dot n={3} /><span><b>Add your bank</b><span>Where your naira will go</span></span></li>
-          <li><Dot n={4} /><span><b>We add the rest</b><span>Then cash out to your bank</span></span></li>
+          {vote !== 'off' && (
+            <li className="gc-fb__votestep">
+              <Dot n={3} done={vote === 'done'} />
+              <span><b>Support GoodCash by voting</b><span>{vote === 'done' ? 'Thank you' : 'Optional'}</span></span>
+              {vote === 'ask' && <button type="button" className="gc-btn gc-btn--white gc-fb__small" onClick={onVote}>Vote</button>}
+            </li>
+          )}
+          <li><Dot n={vote === 'off' ? 3 : 4} /><span><b>Add your bank</b><span>Where your naira will go</span></span></li>
+          <li><Dot n={vote === 'off' ? 4 : 5} /><span><b>We add the rest</b><span>Then cash out to your bank</span></span></li>
         </ol>
         <p className="gc-fb__fine">Once per person. Ends 31 Jan, or when all bonuses are taken.</p>
       </Modal>
@@ -222,10 +229,10 @@ export const FirstBonusFlow: React.FC<Props> = ({ wallet, bonus, voteOpen, onVot
             ))}
           </div>
         </div>
-        {vote !== 'hide' && (
+        {(vote === 'ask' || vote === 'done') && (
           <div className="gc-fb__line gc-fb__vote">
-            <span className={`gc-fb__dot${vote === 'done' ? ' is-done' : ''}`}><Icon name={vote === 'done' ? 'check' : 'thumbsUp'} size={18} /></span>
-            <span><b>Support us by voting</b><span>{vote === 'done' ? 'Thank you' : 'Optional'}</span></span>
+            <Dot n={3} done={vote === 'done'} />
+            <span><b>Support GoodCash by voting</b><span>{vote === 'done' ? 'Thank you' : 'Optional'}</span></span>
             {vote === 'ask' && <button type="button" className="gc-btn gc-btn--white gc-fb__small" onClick={onVote}>Vote</button>}
           </div>
         )}

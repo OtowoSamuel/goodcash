@@ -4,7 +4,6 @@ import { getTranslations, type Language } from '../lib/i18n';
 import { BLOCKSCOUT_URL, SHORT_ROUTER_ADDRESS } from './SafetyBanner';
 import { InviteModal } from './InviteModal';
 import { VoteModal } from './VoteModal';
-import { VoteNudge } from './VoteNudge';
 import { Icon, type IconName } from './Icon';
 import { useInvite } from '../lib/invite';
 
@@ -25,9 +24,9 @@ export const HomeLinks: React.FC<{
   /**
    * Desktop Home places its two pieces apart: `deskInvite` is the Invite friends card (right of the balance),
    * `deskLearn` is the "Learn about GoodCash" card with the help tiles. `phoneInvite` is the slim invite card on the
-   * phone Home, only while friend rewards are open. `deskVote` and `phoneVote` ask for a vote under Recent. Left out: the phone's "More" link and sheet.
+   * phone Home, only while friend rewards are open. Left out: the phone's "More" link and sheet.
    */
-  part?: 'deskInvite' | 'deskLearn' | 'phoneInvite' | 'deskVote' | 'phoneVote';
+  part?: 'deskInvite' | 'deskLearn' | 'phoneInvite';
 }> = ({ language, wallet, onAddCelo, openCosts = 0, openMore = 0, part }) => {
   const t = getTranslations(language);
   const invite = useInvite(wallet);
@@ -36,8 +35,6 @@ export const HomeLinks: React.FC<{
   const [open, setOpen] = useState<Sheet | null>(null);
   const [inviting, setInviting] = useState(false);
   const [voting, setVoting] = useState(false);
-  // Counts closed vote screens, so the ask goes away once they have voted
-  const [voted, setVoted] = useState(0);
   const [more, setMore] = useState(false);
   const items: Array<[Sheet, string]> = [
     ['how', t.howItWorks],
@@ -79,7 +76,6 @@ export const HomeLinks: React.FC<{
           <span className="gc-bonusrow__go" aria-hidden="true"><Icon name="arrowRight" size={20} /></span>
         </button>
       )}
-      {(part === 'deskVote' || part === 'phoneVote') && wallet && <VoteNudge key={voted} wallet={wallet} panel={part === 'deskVote'} onVote={() => setVoting(true)} />}
       {/* Desktop: what GoodCash is, as tiles that each open an explanation */}
       {part === 'deskLearn' && (
         <section className="gc-dlearn" aria-labelledby="gc-dlearn-title">
@@ -147,7 +143,7 @@ export const HomeLinks: React.FC<{
       {voting && wallet && (
         <VoteModal
           wallet={wallet}
-          onClose={() => { setVoting(false); setVoted((n) => n + 1); }}
+          onClose={() => setVoting(false)}
           onAddCelo={onAddCelo ? () => { setVoting(false); onAddCelo(); } : undefined}
         />
       )}

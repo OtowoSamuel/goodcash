@@ -13,15 +13,7 @@ describe('VoteNudge', () => {
     render(<VoteNudge wallet={W} onVote={onVote} ballotOf={vi.fn(async () => ballot({}))} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Vote' }));
     expect(onVote).toHaveBeenCalled();
-    expect(screen.getByText('Support GoodCash')).toBeInTheDocument();
-  });
-
-  it('asks the same way in the laptop panel', async () => {
-    const onVote = vi.fn();
-    render(<VoteNudge panel wallet={W} onVote={onVote} ballotOf={vi.fn(async () => ballot({}))} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Vote' }));
-    expect(onVote).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('region', { name: 'Support GoodCash' })).toBeInTheDocument();
+    expect(screen.getByText(/Vote for GoodCash/)).toBeInTheDocument();
   });
 
   it('says nothing to someone who already voted for GoodCash, or when the ballot cannot be read', async () => {

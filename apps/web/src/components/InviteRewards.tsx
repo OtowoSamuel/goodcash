@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal } from './Modal';
 import { Icon, type IconName } from './Icon';
 import { Avatar } from './Profile';
-import { VoteNudge } from './VoteNudge';
 import { avatarUrl } from '../lib/profile';
+import { readBallot } from '../lib/vote';
 import { inviteLink } from '../lib/referral';
 import { whatsAppLink, type Invite, type InviteFriend } from '../lib/invite';
 
@@ -81,9 +81,27 @@ const StepRow: React.FC<{ icon: IconName; end?: boolean; children: React.ReactNo
   <li className={end ? 'is-end' : undefined}><i aria-hidden="true"><Icon name={icon} size={18} /></i><span>{children}</span></li>
 );
 
+/** Listed with the steps so nobody misses it, and marked optional: no reward depends on voting */
+const VoteStep: React.FC<{ voted: boolean; onVote: () => void }> = ({ voted, onVote }) => (
+  <li className={voted ? 'is-voted' : undefined}>
+    <i aria-hidden="true"><Icon name={voted ? 'check' : 'thumbsUp'} size={18} /></i>
+    <span className="gc-inv__vote"><b>Support GoodCash by voting</b><span>{voted ? 'Thank you' : 'Optional'}</span></span>
+    {!voted && <button type="button" className="gc-inv__remind gc-hit" onClick={onVote}>Vote</button>}
+  </li>
+);
+
 /** Invite friends while rewards run, and after they run out (board "simple screens", 1 Jan 2027). Shown only when the server says so. */
-export const InviteRewards: React.FC<{ wallet: string; invite: Invite; onClose: () => void; onVote?: () => void; open?: (url: string) => void }> = ({ wallet, invite, onClose, onVote, open = (url) => void window.open(url, '_blank', 'noopener,noreferrer') }) => {
+export const InviteRewards: React.FC<{ wallet: string; invite: Invite; onClose: () => void; onVote?: () => void; ballotOf?: typeof readBallot; open?: (url: string) => void }> = ({ wallet, invite, onClose, onVote, ballotOf = readBallot, open = (url) => void window.open(url, '_blank', 'noopener,noreferrer') }) => {
   const [copied, setCopied] = useState<'no' | 'yes' | 'failed'>('no');
+  const [vote, setVote] = useState<'ask' | 'done' | 'off'>('ask');
+  const canVote = !!onVote;
+  useEffect(() => {
+    if (!canVote) return;
+    let alive = true;
+    ballotOf(wallet).then((b) => alive && setVote(b.mine > 0 ? 'done' : b.active ? 'ask' : 'off')).catch(() => undefined);
+    return () => { alive = false; };
+  }, [wallet, canVote, ballotOf]);
+  const voteStep = onVote && vote !== 'off' ? <VoteStep voted={vote === 'done'} onVote={onVote} /> : null;
   const link = inviteLink(wallet);
   const over = invite.state === 'over';
   const reward = g(invite.rewardG);
@@ -141,6 +159,7 @@ export const InviteRewards: React.FC<{ wallet: string; invite: Invite; onClose: 
           </div>
         )}
         {!invite.verified && <div className="gc-inv__over"><span>Verify with GoodDollar so your friends can count for you.</span></div>}
+        {(has || over) && voteStep && <ul className="gc-inv__path">{voteStep}</ul>}
         {has && (
           <ul className="gc-inv__list">
             {invite.friends.map((f, i) => (
@@ -159,6 +178,7 @@ export const InviteRewards: React.FC<{ wallet: string; invite: Invite; onClose: 
         )}
         {!has && !over && (
           <ol className="gc-inv__path">
+            {voteStep}
             <StepRow icon="send">Send your link to a friend</StepRow>
             <StepRow icon="coins">They claim free G$ for {invite.need} days</StepRow>
             <StepRow icon="bank">They add their bank and get a bonus</StepRow>
@@ -166,7 +186,6 @@ export const InviteRewards: React.FC<{ wallet: string; invite: Invite; onClose: 
           </ol>
         )}
         {!over && <p className="gc-fb__fine">New friends only. While rewards last.</p>}
-        {onVote && <VoteNudge wallet={wallet} onVote={onVote} />}
       </div>
     </Modal>
   );
