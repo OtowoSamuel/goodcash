@@ -110,15 +110,8 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
   const feeNaira =
     celoShort?.celoUsd && ngnPerUsdt ? Math.max(10, Math.ceil((missingCelo * celoShort.celoUsd * ngnPerUsdt) / 10) * 10) : null;
   const [hidden, toggleHidden] = useHiddenBalance();
-  // Board "GoodCash words and screens": what they get once they can cash out, what it is worth before that, and no
-  // dash when the price is still loading
-  const worthLine = hidden
-    ? 'Worth ₦•••'
-    : rate.rateUnavailable
-      ? "Checking today's price"
-      : rate.minimumReached
-        ? `You'd get ${nairaStr}`
-        : `Worth ${nairaStr}`;
+  // The naira they can get once there is enough, and what is missing before that (board "simple screens", phone and laptop)
+  const canGet = hidden ? 'You can get ₦•••' : rate.rateUnavailable ? "Checking today's price" : `You can get ${nairaStr}`;
   // How far to the smallest cash out, as a bar under the words (goal-gradient: people speed up as the end comes into
   // view). Not at 0 G$ (an empty bar only discourages), not once it is reached, not when the balance is hidden.
   const minG = getMinimumCashOutG();
@@ -144,6 +137,8 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
         // "X G$ to go" would give the balance away (minimum minus balance), so say only where cash out opens
         ? t.cashOutOpensAt.replace('{n}', getMinimumCashOutG().toLocaleString())
         : t.gToGo.replace('{n}', Math.ceil(gToGo).toLocaleString());
+
+  const needText = hidden ? statusText : `Get ${Math.ceil(gToGo).toLocaleString('en-US')} G$ more to cash out`;
 
   // ── Phone Home: the balance on full-width purple sand, then round buttons for the four things people do ──
   if (variant === 'phoneHero') {
@@ -181,7 +176,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
               <>
                 <div className="gc-phero__naira">
                   <Icon name="bank" size={20} />
-                  {hidden ? 'You can get ₦•••' : rate.rateUnavailable ? "Checking today's price" : `You can get ${nairaStr}`}
+                  {canGet}
                 </div>
                 {needsCelo && (
                   <div className="gc-phero__status">
@@ -193,7 +188,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
             ) : (
               <>
                 {progressBar}
-                <div className="gc-phero__need">{hidden ? statusText : `Get ${Math.ceil(gToGo).toLocaleString('en-US')} G$ more to cash out`}</div>
+                <div className="gc-phero__need">{needText}</div>
               </>
             )}
             {isStale && <div className="gc-sm gc-phero__stale">Updating…</div>}
@@ -285,12 +280,12 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
 
   // ── Desktop: the balance on the page, with its actions as pills ──
   if (variant === 'deskBalance') {
-    const [whole, frac] = formatG(balanceG).split('.');
+    const whole = Math.floor(balanceG).toLocaleString('en-US');
     return (
       <section className="gc-dbal" aria-label={t.yourBalance}>
         <SandDunes />
         <div className="gc-dbal__lab">
-          {t.yourBalance}
+          You have
           <button
             type="button"
             className="gc-dbal__eye gc-hit"
@@ -301,25 +296,34 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
             <Icon name={hidden ? 'eyeSlash' : 'eye'} size={18} />
           </button>
         </div>
-        <div className="gc-dbal__amount">
+        <div className={`gc-dbal__amount${whole.length >= 9 ? ' gc-dbal__amount--long' : ''}`}>
           {hidden ? '••••••' : (
             <>
               {whole}
-              <span className="gc-dbal__frac">.{frac}</span>
               <span className="gc-dbal__unit">G$</span>
             </>
           )}
         </div>
-        <div className="gc-dbal__naira">
-          <Icon name="info" size={16} />
-          {worthLine}
-        </div>
-        {/* Where you stand, under the balance (as on the phone), so a long message never covers the number */}
-        <div className="gc-dbal__status">
-          <span className={`gc-status__dot gc-status__dot--${statusKind}`} aria-hidden="true" />
-          <span>{statusText}</span>
-        </div>
-        {progressBar}
+        {/* The same as the phone: the naira they can get, or a bar and what is missing */}
+        {minimumReached ? (
+          <>
+            <div className="gc-dbal__naira">
+              <Icon name="bank" size={20} />
+              {canGet}
+            </div>
+            {needsCelo && (
+              <div className="gc-dbal__status">
+                <span className={`gc-status__dot gc-status__dot--${statusKind}`} aria-hidden="true" />
+                <span>{statusText}</span>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            {progressBar}
+            <div className="gc-dbal__need">{needText}</div>
+          </>
+        )}
         {needsCelo && !freeFee && <div className="gc-help gc-dbal__help">Smallest top-up is ₦1,000. The rest stays in your wallet.</div>}
         <div className="gc-dbal__actions">
           {freeFee ? (

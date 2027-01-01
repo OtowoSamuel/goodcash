@@ -1,5 +1,6 @@
 import { signedInWithEmail, activeProviderKind, networkFeeMessage, type NetworkFeeInfo } from '../lib/router';
 import { Modal } from './Modal';
+import { Icon } from './Icon';
 import { GOODCASH_FEE_PERCENT } from '../lib/units';
 import React, { useEffect, useState } from 'react';
 import type { QuoteResult } from '../lib/quote';
@@ -75,7 +76,6 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   const cashoutRate = getCashoutRate(amountG, 123.48, ngnPerUsdt ?? null);
   const exitContributionG = cashoutRate.exitContributionG;
   const isExpired = secondsLeft === 0;
-  const bankLastFour = (accountNumber ?? '').replace(/\D/g, '').slice(-4) || '0000';
 
   const handleExecute = async () => {
     if (isExpired || isSwapping) return;
@@ -130,10 +130,18 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
       }
     >
         {/* What they get, and where it goes */}
-        <div className="gc-card">
+        <div className="gc-card gc-review__get">
           <div className="gc-lab">{t.youReceiveAbout}</div>
           <div className="gc-review__amt">{Number.isFinite(cashoutRate.netNaira) ? formatNaira(cashoutRate.netNaira) : t.nairaUnavailable}</div>
-          <div className="gc-review__to">To {bankName ?? 'Bank'} •••• {bankLastFour}{accountHolderName ? `, ${accountHolderName}` : ''}</div>
+        </div>
+        {/* The whole bank account, as on the phone. It is typed on the page behind, so Change bank goes back there */}
+        <div className="gc-card gc-payto">
+          <span className="gc-payto__icon" aria-hidden="true"><Icon name="bank" size={30} /></span>
+          <div className="gc-lab">Paid to</div>
+          {accountHolderName && <div className="gc-payto__name">{accountHolderName}</div>}
+          <div className="gc-payto__bank">{bankName ?? 'Bank'}</div>
+          {accountNumber && <div className="gc-payto__number">{accountNumber.replace(/^(\d{4})(\d{3})(\d{3})$/, '$1 $2 $3')}</div>}
+          {!hasConfirmedSwap && <button type="button" className="gc-payto__change gc-hit" onClick={onClose} disabled={isSwapping}>Change bank</button>}
         </div>
         <div className="gc-card gc-cost gc-cash__costs gc-review__costs">
           <div className="gc-row">

@@ -97,7 +97,7 @@ describe('Step 1 home validation', () => {
     storageMock.clear();
     render(<App />);
 
-    expect(screen.getAllByText(/your balance/i)[0]).toBeInTheDocument();
+    expect(screen.getAllByText(/^You have$/)[0]).toBeInTheDocument();
     expect(screen.getAllByText(/more to cash out|to go/i)[0]).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Help/ }).length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText(/Cash out your GoodDollar/i)).not.toBeInTheDocument();

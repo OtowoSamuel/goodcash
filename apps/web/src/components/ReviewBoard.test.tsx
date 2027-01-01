@@ -14,9 +14,10 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
 describe('Review, as on the approved board', () => {
-  it('has Back and Confirm in wallet, the bank on one line and You will receive last, with no step bar', () => {
+  it('has Back and Confirm in wallet, the whole bank account and You will receive last, with no step bar', () => {
     render(<ConfirmModal {...base} quote={quote(Date.now() + 30000)} />);
-    expect(screen.getByText('To GTBank •••• 4821, ADA LOVELACE')).toBeInTheDocument();
+    // The same bank card as the phone
+    expect(screen.getByText('Paid to').parentElement).toHaveTextContent(/Paid toADA LOVELACEGTBank0123 454 821Change bank/);
     expect(screen.getByText('800 G$')).toBeInTheDocument();
     expect(screen.getByText("You'll receive")).toBeInTheDocument();
     expect(screen.queryByRole('img', { name: /Step \d of/ })).toBeNull();
