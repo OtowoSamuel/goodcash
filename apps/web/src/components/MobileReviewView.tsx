@@ -69,7 +69,7 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
 
   return (
     <div className="gc fixed inset-0 z-40 flex flex-col overflow-y-auto">
-      <div className="gc-col" style={{ padding: '14px 14px 110px', gap: '10px' }}>
+      <div className="gc-col gc-rv" style={{ padding: '14px 14px 110px', gap: '10px' }}>
         {/* Header */}
         <header className="gc-top relative">
           <button
@@ -92,7 +92,7 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
         <StepBar steps={CASH_OUT_STEPS} at={1} />
 
         {/* Top Card: YOU RECEIVE */}
-        <div className="gc-card">
+        <div className="gc-card gc-rv__get">
           <div className="gc-lab">You get</div>
           <div className="gc-big">{nairaStr}</div>
           <div className="gc-sm">
