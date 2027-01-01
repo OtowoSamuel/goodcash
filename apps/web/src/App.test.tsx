@@ -98,7 +98,7 @@ describe('Step 1 home validation', () => {
     render(<App />);
 
     expect(screen.getAllByText(/your balance/i)[0]).toBeInTheDocument();
-    expect(screen.getAllByText(/to go/i)[0]).toBeInTheDocument();
+    expect(screen.getAllByText(/more to cash out|to go/i)[0]).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Help/ }).length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText(/Cash out your GoodDollar/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/New\b/i)).not.toBeInTheDocument();
@@ -643,7 +643,7 @@ describe('dev mock gates', () => {
     // The balance draws its decimals smaller, in their own span, so read each balance as a whole
     const balances = [...document.querySelectorAll('.gc-phero__amount, .gc-dbal__amount')].map((el) => el.textContent?.replace(/\s/g, ''));
     expect(balances.length).toBeGreaterThanOrEqual(1);
-    expect(balances.every((b) => b === '0.00G$')).toBe(true);
+    expect(balances.every((b) => b === '0.00G$' || b === '0G$')).toBe(true);
     expect(screen.queryByText('1,297.5')).not.toBeInTheDocument();
     expect(screen.queryByText('50,000')).not.toBeInTheDocument();
   });

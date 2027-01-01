@@ -66,11 +66,11 @@ describe('Welcome buttons each do their own thing', () => {
 });
 
 describe('Hidden balance stays hidden', () => {
-  it('hiding the balance also hides "G$ to go", which would give the balance away', () => {
+  it('hiding the balance also hides "Get X G$ more", which would give the balance away', () => {
     render(<ReadinessCard variant="phoneHero" balanceG={1240} language="en" ngnPerUsdt={1500} onCashOutClick={vi.fn()} />);
-    expect(document.body.textContent).toMatch(/to go/);
+    expect(document.body.textContent).toMatch(/more to cash out/);
     fireEvent.click(screen.getByRole('button', { name: 'Hide balance' }));
-    expect(document.body.textContent).not.toMatch(/to go/);
+    expect(document.body.textContent).not.toMatch(/more to cash out/);
     expect(document.body.textContent).not.toMatch(/1,240/);
     fireEvent.click(screen.getByRole('button', { name: 'Show balance' }));
   });
@@ -91,5 +91,15 @@ describe('Recent uses the live status', () => {
     } as unknown as SwapHistoryItem;
     render(<RecentActivity history={[item]} ngnPerUsdt={1500} onSeeAll={vi.fn()} />);
     await waitFor(() => expect(screen.getByText('Paid')).toBeInTheDocument());
+  });
+});
+
+describe('The bank on the Review screen', () => {
+  it('asks for a bank first, and the button waits for it', () => {
+    render(<MobileReviewView amountG={8000} nairaEstimate={1247} usdtEstimate={0.87} usdtMin={0.86} onBack={vi.fn()} onConfirm={vi.fn()} />);
+    expect(screen.getByText('Your bank account')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add bank to continue' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Add bank' }));
+    expect(screen.getByRole('dialog', { name: 'Bank details' })).toBeInTheDocument();
   });
 });

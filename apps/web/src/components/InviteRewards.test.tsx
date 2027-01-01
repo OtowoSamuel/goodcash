@@ -16,17 +16,19 @@ const show = (invite: Invite, open = vi.fn()) => { const r = render(<InviteRewar
 describe('Invite friends', () => {
   it('first time: the offer, the steps and the WhatsApp link', () => {
     const { open } = show(base);
-    expect(screen.getByRole('heading', { name: /Bring a friend.*Get 2,000 G\$/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Bring 2 friends.*Get 4,000 G\$/ })).toBeInTheDocument();
     expect(screen.getByText('They claim free G$ for 3 days')).toBeInTheDocument();
-    expect(screen.getByText('Free. Invite as many as you like, while rewards last.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Share on WhatsApp' }));
+    expect(screen.getAllByRole('list')[0]).toHaveTextContent('4,000 G$ 2 friends8,000 G$ 4 friends12,000 G$ 6 friends');
+    expect(screen.getByText('You get 2,000 G$ for each friend')).toBeInTheDocument();
+    expect(screen.getByText('New friends only. While rewards last.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Send on WhatsApp' }));
     expect(decodeURIComponent(open.mock.calls[0][0])).toContain(`https://goodcash.xyz/?ref=${W}`);
   });
 
   it('with friends: what they earned, each step, and a reminder that fits', () => {
     const { open } = show(some);
-    expect(screen.getByText('4,000 G$')).toBeInTheDocument();
-    expect(screen.getByText('2 friends done, 2 on the way')).toBeInTheDocument();
+    // One of the two rewards is still on its way, so it says earned, not got
+    expect(screen.getByRole('heading', { name: /You earned 4,000 G\$.*Now bring 2 more/ })).toBeInTheDocument();
     expect(screen.getByText('+2,000 G$')).toBeInTheDocument();
     expect(screen.getByText('Processing')).toBeInTheDocument();
     expect(screen.getByText('Now join us and add a bank')).toBeInTheDocument();
@@ -35,6 +37,22 @@ describe('Invite friends', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remind your friend' }));
     expect(decodeURIComponent(open.mock.calls[0][0])).toContain('add your bank');
     expect(decodeURIComponent(open.mock.calls[1][0])).toContain('claim your free G$');
+  });
+
+  it('after one friend it says what they got and asks for one more; after six the stairs go on', () => {
+    const one = { ...base, earnedG: 2000, done: 1, waiting: 1, friends: [some.friends[3], some.friends[0]] };
+    const { unmount, container } = show(one);
+    expect(screen.getByRole('heading', { name: /You got 2,000 G\$.*Now bring 1 more/ })).toBeInTheDocument();
+    const first = container.querySelectorAll('.gc-inv__stairs li:first-child img');
+    expect([...first].map((i) => i.className)).toEqual(['', 'is-open']);
+    unmount();
+    show({ ...one, earnedG: 12000, done: 6 });
+    expect(screen.getAllByRole('list')[0]).toHaveTextContent('16,000 G$ 8 friends20,000 G$ 10 friends24,000 G$ 12 friends');
+  });
+
+  it('with friends on the way but none done, the offer stays', () => {
+    show({ ...base, waiting: 1, friends: [some.friends[3]] });
+    expect(screen.getByRole('heading', { name: /Bring 2 friends.*Get 4,000 G\$/ })).toBeInTheDocument();
   });
 
   it('when rewards have run out it promises nothing new, and says joined friends still count', () => {
@@ -62,10 +80,10 @@ describe('Invite friends', () => {
     vi.stubGlobal('fetch', answer({ ...base, state: 'off' }));
     render(<InviteModal wallet={W} onClose={() => undefined} />);
     expect(await screen.findByText('Your link')).toBeInTheDocument();
-    expect(screen.queryByText(/Bring a friend/)).toBeNull();
+    expect(screen.queryByText(/Bring 2 friends/)).toBeNull();
     vi.stubGlobal('fetch', answer(base));
     render(<InviteModal wallet={W.replace(/2$/, '3')} onClose={() => undefined} />);
-    expect(await screen.findByText(/Bring a friend/)).toBeInTheDocument();
+    expect(await screen.findByText(/Bring 2 friends/)).toBeInTheDocument();
     vi.unstubAllGlobals();
   });
 });

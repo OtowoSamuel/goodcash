@@ -61,16 +61,17 @@ describe('Phone Home round buttons', () => {
   it('the eye hides and shows the balance', () => {
     hero({ balanceG: 1240 });
     const amount = () => document.querySelector('.gc-phero__amount')?.textContent?.replace(/\s/g, '');
-    expect(amount()).toBe('1,240.00G$');
+    expect(amount()).toBe('1,240G$');
     fireEvent.click(screen.getByRole('button', { name: 'Hide balance' }));
     expect(amount()).toBe('••••••');
     fireEvent.click(screen.getByRole('button', { name: 'Show balance' }));
-    expect(amount()).toBe('1,240.00G$');
+    expect(amount()).toBe('1,240G$');
   });
 
-  it('money wording is precise: "Worth ₦..." below the minimum, never "about"', () => {
+  it('below the minimum it says how much G$ is missing, never "about"', () => {
     hero({ balanceG: 1240 });
-    expect(screen.getByText(/^Worth ₦[\d,]+$/)).toBeInTheDocument();
+    expect(screen.getByText('Get 3,820 G$ more to cash out')).toBeInTheDocument();
+    expect(screen.queryByText(/You can get/)).toBeNull();
     expect(document.body.textContent).not.toMatch(/about ₦/);
   });
 
@@ -163,6 +164,6 @@ describe('Phone Home: Request and the bar to the first cash out (board "GoodCash
     zero.unmount();
     render(<ReadinessCard variant="phoneHero" balanceG={90000} language="en" ngnPerUsdt={1500} onCashOutClick={vi.fn()} />);
     expect(screen.queryByRole('progressbar')).toBeNull();
-    expect(screen.getByText(/^You'd get ₦/)).toBeInTheDocument();
+    expect(screen.getByText(/^You can get ₦[\d,]+$/)).toBeInTheDocument();
   });
 });

@@ -28,15 +28,31 @@ const Coin: React.FC<{ x: number; y: number; r: number }> = ({ x, y, r }) => (
     <text textAnchor="middle" y="15" fontFamily="Manrope, sans-serif" fontWeight="800" fontSize="42" letterSpacing="-2" fill="#5b39a9">G$</text>
   </g>
 );
-const Scene = () => (
-  <svg className="gc-inv__scene" viewBox="0 0 390 176" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
-    <g fill="none" stroke="#bcaef9" strokeWidth="3" strokeLinecap="round" strokeDasharray="0 9">
-      <path d="M74 62Q120 26 160 66" /><path d="M316 58Q270 26 232 66" /><path d="M52 132Q104 140 146 108" /><path d="M340 130Q290 140 246 108" />
-    </g>
-    <Coin x={195} y={86} r={58} />
-    <Face n={5} x={66} y={58} r={29} /><Face n={3} x={324} y={54} r={29} /><Face n={2} x={44} y={134} r={23} /><Face n={9} x={346} y={132} r={23} />
-  </svg>
-);
+/** Faces on the stairs when a friend has not joined yet */
+const FACES = [5, 7, 1, 3, 9, 2];
+
+/** What 2, 4 and 6 friends bring in all. After 6 it goes on to 8, 10 and 12. Every friend pays the same, as they finish. */
+const Stairs: React.FC<{ rewardG: number; done: number; friends: InviteFriend[] }> = ({ rewardG, done, friends: list }) => {
+  const from = Math.floor(done / 6) * 6;
+  const faces = [...list.filter((f) => f.done), ...list.filter((f) => !f.done)].map((f) => f.avatar);
+  return (
+    <ol className="gc-inv__stairs">
+      {[2, 4, 6].map((step) => {
+        const n = from + step;
+        return (
+          <li key={step}>
+            <span className="gc-inv__faces" aria-hidden="true">
+              {FACES.slice(0, step).map((face, i) => (
+                <img key={i} src={avatarUrl(faces[from + i] ?? face)} alt="" className={done > 0 && from + i >= done ? 'is-open' : undefined} />
+              ))}
+            </span>
+            <span className="gc-inv__step"><b>{(n * rewardG).toLocaleString('en-US')}</b> <em>G$</em> <span>{friends(n)}</span></span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+};
 const Dunes = () => (
   <svg className="gc-inv__dunes" viewBox="0 0 780 200" preserveAspectRatio="none" aria-hidden="true"><path d={DUNE_A} fill="#7145d2" /><path d={DUNE_B} fill="#8463e8" /></svg>
 );
@@ -64,13 +80,16 @@ const StepRow: React.FC<{ icon: IconName; end?: boolean; children: React.ReactNo
   <li className={end ? 'is-end' : undefined}><i aria-hidden="true"><Icon name={icon} size={18} /></i><span>{children}</span></li>
 );
 
-/** Invite friends while rewards run, and after they run out (board draft 6). Shown only when the server says so. */
+/** Invite friends while rewards run, and after they run out (board "simple screens", 1 Jan 2027). Shown only when the server says so. */
 export const InviteRewards: React.FC<{ wallet: string; invite: Invite; onClose: () => void; open?: (url: string) => void }> = ({ wallet, invite, onClose, open = (url) => void window.open(url, '_blank', 'noopener,noreferrer') }) => {
   const [copied, setCopied] = useState<'no' | 'yes' | 'failed'>('no');
   const link = inviteLink(wallet);
   const over = invite.state === 'over';
   const reward = g(invite.rewardG);
   const has = invite.friends.length > 0;
+  // The next stair: 2, 4, 6 and so on
+  const more = 2 - (invite.done % 2);
+  const allPaid = invite.friends.every((f) => !f.done || f.paid);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link);
@@ -90,23 +109,28 @@ export const InviteRewards: React.FC<{ wallet: string; invite: Invite; onClose: 
   return (
     <Modal label="Invite friends" title="Invite friends" onClose={onClose} z={70} footer={
       <div className="gc-inv__foot">
-        <button type="button" className="gc-btn gc-hit" onClick={share}><Icon name="send" size={20} />Share on WhatsApp</button>
+        <button type="button" className="gc-btn gc-hit" onClick={share}><Icon name="send" size={20} />Send on WhatsApp</button>
         <button type="button" className="gc-btn gc-btn--white gc-hit" onClick={() => void copy()} aria-live="polite">{copied === 'yes' ? 'Copied' : 'Copy link'}</button>
         {copied === 'failed' && <span className="gc-inv__link">{link}</span>}
       </div>
     }>
-      {has || over ? (
+      {over ? (
         <div className="gc-inv__hero gc-inv__hero--earn">
           <div>
             <span>You earned</span>
             <strong>{g(invite.earnedG)}</strong>
-            <span>{over ? `from ${friends(invite.done)}` : `${friends(invite.done)} done, ${invite.waiting} on the way`}</span>
+            <span>from {friends(invite.done)}</span>
           </div>
           <svg viewBox="0 0 128 120" width="128" height="120" aria-hidden="true"><Coin x={62} y={56} r={44} /><Face n={invite.friends[0]?.avatar ?? 5} x={24} y={90} r={23} /><Face n={invite.friends[1]?.avatar ?? 3} x={102} y={92} r={23.01} /></svg>
           <Dunes />
         </div>
       ) : (
-        <div className="gc-inv__hero"><h3>Bring a friend.<br />Get {reward}.</h3><Scene /><Dunes /></div>
+        <div className="gc-inv__hero gc-inv__hero--stairs">
+          {invite.done > 0
+            ? <h3>You {allPaid ? 'got' : 'earned'} {g(invite.earnedG)}.<br />Now bring {more} more.</h3>
+            : <h3>Bring 2 friends.<br />Get {g(2 * invite.rewardG)}.</h3>}
+          <Stairs rewardG={invite.rewardG} done={invite.done} friends={invite.friends} />
+        </div>
       )}
       <div className="gc-inv__in">
         {over && (
@@ -132,17 +156,15 @@ export const InviteRewards: React.FC<{ wallet: string; invite: Invite; onClose: 
             ))}
           </ul>
         )}
-        {has && !over && <p className="gc-fb__fine">Get {reward} for each friend who gets their bonus, while rewards last.</p>}
-        {!has && !over && (<>
-          <div className="gc-inv__split"><div><span>Your friend gets</span><b>A cash out bonus</b></div><div><span>You get</span><b>{reward}</b></div></div>
+        {!has && !over && (
           <ol className="gc-inv__path">
-            <StepRow icon="send">Share your link with a new friend</StepRow>
+            <StepRow icon="send">Send your link to a friend</StepRow>
             <StepRow icon="coins">They claim free G$ for {invite.need} days</StepRow>
-            <StepRow icon="bank">They join us and add their bank</StepRow>
-            <StepRow icon="check" end>They get their bonus, you get {reward}</StepRow>
+            <StepRow icon="bank">They add their bank and get a bonus</StepRow>
+            <StepRow icon="check" end>You get {reward} for each friend</StepRow>
           </ol>
-          <p className="gc-fb__fine">Free. Invite as many as you like, while rewards last.</p>
-        </>)}
+        )}
+        {!over && <p className="gc-fb__fine">New friends only. While rewards last.</p>}
       </div>
     </Modal>
   );

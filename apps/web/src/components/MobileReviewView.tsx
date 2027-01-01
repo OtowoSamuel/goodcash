@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import type { BankDetailsState } from '../lib/useBankDetails';
 import { BankDetailsModal, type SavedBank } from '../components/BankDetailsModal';
 import { formatNaira, getCashoutRate } from '../lib/rate';
+import { Icon } from './Icon';
 import { StepBar, CASH_OUT_STEPS } from './StepBar';
 import { GOODCASH_FEE_PERCENT } from '../lib/units';
 
@@ -58,10 +59,6 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
   const [bank, setBank] = useState<SavedBank | null>(null);
   const [isBankModalOpen, setIsBankModalOpen] = useState(false);
 
-  const displayBankName = bank
-    ? `${bank.bankName} •••• ${bank.accountNumber.slice(-4)}`
-    : 'Your bank account';
-
   const handleBankSaved = (b: SavedBank) => {
     setBank(b);
     onBankSaved?.(b);
@@ -103,30 +100,22 @@ export const MobileReviewView: React.FC<MobileReviewViewProps> = ({
           </div>
         </div>
 
-        {/* Second Card: PAID TO */}
-        <div className="gc-card gc-row">
-          <div>
-            <div className="gc-lab">Paid to</div>
-            <div className="gc-sm">{displayBankName}</div>
-            {bank && <div className="gc-sm" style={{ color: '#333' }}>{bank.accountName}</div>}
-          </div>
+        {/* Second Card: PAID TO, with the whole account so they can check it is theirs */}
+        <div className="gc-card gc-payto">
+          <span className="gc-payto__icon" aria-hidden="true"><Icon name="bank" size={30} /></span>
+          <div className="gc-lab">Paid to</div>
           {bank ? (
-            <button
-              type="button"
-              className="gc-pill gc-pill--white gc-hit"
-              onClick={() => setIsBankModalOpen(true)}
-            >
-              Edit
-            </button>
+            <>
+              <div className="gc-payto__name">{bank.accountName}</div>
+              <div className="gc-payto__bank">{bank.bankName}</div>
+              <div className="gc-payto__number">{bank.accountNumber.replace(/^(\d{4})(\d{3})(\d{3})$/, '$1 $2 $3')}</div>
+            </>
           ) : (
-            <button
-              type="button"
-              className="gc-pill gc-hit"
-              onClick={() => setIsBankModalOpen(true)}
-            >
-              Add ›
-            </button>
+            <div className="gc-payto__name">Your bank account</div>
           )}
+          <button type="button" className="gc-payto__change gc-hit" onClick={() => setIsBankModalOpen(true)}>
+            {bank ? 'Change bank' : 'Add bank'}
+          </button>
         </div>
 
         {/* Third Card: Breakdown */}

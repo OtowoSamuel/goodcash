@@ -147,7 +147,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
 
   // ── Phone Home: the balance on full-width purple sand, then round buttons for the four things people do ──
   if (variant === 'phoneHero') {
-    const [whole, frac] = formatG(balanceG).split('.');
+    const whole = Math.floor(balanceG).toLocaleString('en-US');
     // Below the minimum, Cash out explains itself here instead of leading to a screen that cannot finish
     const cashOutAction = freeFee ? onFreeFee : needsCelo ? onAddCelo : minimumReached ? onCashOutClick : () => setExplainOpen(true);
     return (
@@ -157,7 +157,7 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
           {topBar && <div className="gc-phero__top">{topBar}</div>}
           <div className="gc-phero__body">
             <div className="gc-dbal__lab gc-phero__lab">
-              {t.yourBalance}
+              You have
               <button
                 type="button"
                 className="gc-dbal__eye gc-hit"
@@ -168,24 +168,34 @@ export const ReadinessCard: React.FC<ReadinessCardProps> = ({
                 <Icon name={hidden ? 'eyeSlash' : 'eye'} size={18} />
               </button>
             </div>
-            <div className="gc-phero__amount">
+            <div className={`gc-phero__amount${whole.length >= 9 ? ' gc-phero__amount--long' : ''}`}>
               {hidden ? '••••••' : (
                 <>
                   {whole}
-                  <span className="gc-dbal__frac">.{frac}</span>
                   <span className="gc-phero__unit">G$</span>
                 </>
               )}
             </div>
-            <div className="gc-phero__naira">
-              <Icon name="info" size={16} />
-              {worthLine}
-            </div>
-            <div className="gc-phero__status">
-              <span className={`gc-status__dot gc-status__dot--${statusKind}`} aria-hidden="true" />
-              <span>{statusText}</span>
-            </div>
-            {progressBar}
+            {/* Enough to cash out: the naira they can get. Not yet: a bar and what is missing (board "simple screens") */}
+            {minimumReached ? (
+              <>
+                <div className="gc-phero__naira">
+                  <Icon name="bank" size={20} />
+                  {hidden ? 'You can get ₦•••' : rate.rateUnavailable ? "Checking today's price" : `You can get ${nairaStr}`}
+                </div>
+                {needsCelo && (
+                  <div className="gc-phero__status">
+                    <span className={`gc-status__dot gc-status__dot--${statusKind}`} aria-hidden="true" />
+                    <span>{statusText}</span>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                {progressBar}
+                <div className="gc-phero__need">{hidden ? statusText : `Get ${Math.ceil(gToGo).toLocaleString('en-US')} G$ more to cash out`}</div>
+              </>
+            )}
             {isStale && <div className="gc-sm gc-phero__stale">Updating…</div>}
           </div>
         </section>
