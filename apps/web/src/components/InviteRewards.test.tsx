@@ -39,6 +39,20 @@ describe('Invite friends', () => {
     expect(decodeURIComponent(open.mock.calls[1][0])).toContain('claim your free G$');
   });
 
+  it('a friend without the face check is shown and reminded about that, not about claiming', () => {
+    const { open } = show({ ...base, waiting: 1, friends: [{ name: 'dayo4', avatar: 1, days: 0, done: false, paid: false, check: true }] });
+    expect(screen.getByText('Needs a face check')).toBeInTheDocument();
+    expect(screen.queryByText('0 of 3 days claimed')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Remind @dayo4' }));
+    expect(decodeURIComponent(open.mock.calls[0][0])).toContain('You don almost start. Do the quick face check on GoodCash');
+  });
+
+  it('a friend whose first face check ran out is asked to do it once more', () => {
+    const { open } = show({ ...base, waiting: 1, friends: [{ name: 'dayo4', avatar: 1, days: 2, done: false, paid: false, check: true }] });
+    fireEvent.click(screen.getByRole('button', { name: 'Remind @dayo4' }));
+    expect(decodeURIComponent(open.mock.calls[0][0])).toContain('Do it once more');
+  });
+
   it('after one friend it says what they got and asks for one more; after six the stairs go on', () => {
     const one = { ...base, earnedG: 2000, done: 1, waiting: 1, friends: [some.friends[3], some.friends[0]] };
     const { unmount, container } = show(one);

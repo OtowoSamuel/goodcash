@@ -5,7 +5,7 @@ import { ORDERS_API_BASE } from './rate';
  * Invite friends (board draft 6, 31 Dec 2026): G$ for each friend who claims on 3 days and gets the first cash out
  * bonus. The server decides everything (services/orders/src/invite.ts). 'off' means the round is not running.
  */
-export interface InviteFriend { name: string | null; avatar: number; days: number; done: boolean; paid: boolean }
+export interface InviteFriend { name: string | null; avatar: number; days: number; done: boolean; paid: boolean; /** Needs the GoodDollar face check first */ check?: boolean }
 export interface Invite { state: 'open' | 'over'; rewardG: number; need: number; earnedG: number; done: number; waiting: number; verified: boolean; friends: InviteFriend[] }
 
 /** Null when the round is off, so nothing is promised by mistake. Undefined when there was no answer. */

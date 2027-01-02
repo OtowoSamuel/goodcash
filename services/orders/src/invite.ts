@@ -263,7 +263,7 @@ export async function payInvites(env: InviteEnv, payer: Payer | null, now = Date
 
 // --- What the inviter sees ------------------------------------------------------------------------------------
 
-export interface InviteFriend { name: string | null; avatar: number; days: number; done: boolean; paid: boolean }
+export interface InviteFriend { name: string | null; avatar: number; days: number; done: boolean; paid: boolean; /** They need the GoodDollar face check before they can go on */ check?: boolean }
 export interface InviteView { state: InviteState; rewardG: number; need: number; earnedG: number; done: number; waiting: number; verified: boolean; friends: InviteFriend[] }
 
 /** GET /invite/me?wallet=0x… Names and pictures only: never a friend's wallet. */
@@ -279,12 +279,14 @@ export async function inviteView(env: InviteEnv, chain: Pick<Chain, 'personOf'>,
   // Friends on the way first when the list is long, since those are the ones to remind
   const shown = [...done.slice(0, Math.max(ROWS - waiting.length, ROWS / 2)), ...waiting].slice(0, ROWS);
   const friends = await Promise.all(shown.map(async ([friend, b]): Promise<InviteFriend> => {
-    const [who, claims, pay] = await Promise.all([
+    const [who, claims, pay, person] = await Promise.all([
       profileOf(friend).catch(() => ({ name: null, avatar: 0 })),
       b.p ? null : store.get(`${CLAIM_WALLET_PREFIX}${friend}`),
       b.p ? store.get(`${PAY}${b.p}`) : null,
+      // Not known when Celo cannot be read: then nothing is said about it
+      b.p ? undefined : chain.personOf(friend).catch(() => undefined),
     ]);
-    return { name: who.name, avatar: who.avatar, days: b.p ? need : Math.min(parseClaimWallet(claims)?.n ?? 0, need), done: !!b.p, paid: read<Pay>(pay)?.s === 'paid' };
+    return { name: who.name, avatar: who.avatar, days: b.p ? need : Math.min(parseClaimWallet(claims)?.n ?? 0, need), done: !!b.p, paid: read<Pay>(pay)?.s === 'paid', ...(person === null ? { check: true } : {}) };
   }));
   const verified = await chain.personOf(wallet.toLowerCase()).then((p) => p !== null).catch(() => true);
   return { ...base, earnedG: done.reduce((sum, [, b]) => sum + (b.g ?? 0), 0), done: done.length, waiting: waiting.length, verified, friends };

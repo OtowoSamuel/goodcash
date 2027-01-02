@@ -323,6 +323,7 @@ export type Action =
   | { kind: 'send'; chatId: number; text: string; replyTo?: number; html?: boolean }
   | { kind: 'count'; chatId: number }
   | { kind: 'invites'; chatId: number; arg: string }
+  | { kind: 'stopmail'; chatId: number; arg: string }
   | { kind: 'rate'; chatId: number; replyTo?: number }
   | { kind: 'remind'; chatId: number; wallet: string }
   | { kind: 'stop'; chatId: number };
@@ -413,6 +414,10 @@ export async function decide(update: TgUpdate, env: Pick<TelegramEnv, 'TELEGRAM_
     if (cmd === 'invites') {
       const owner = env.TELEGRAM_OWNER_ID && msg.from && String(msg.from.id) === env.TELEGRAM_OWNER_ID;
       return isPrivate && owner ? [{ kind: 'invites', chatId, arg: text.split(/\s+/).slice(1).join(' ') }] : [];
+    }
+    if (cmd === 'stopmail') {
+      const owner = env.TELEGRAM_OWNER_ID && msg.from && String(msg.from.id) === env.TELEGRAM_OWNER_ID;
+      return isPrivate && owner ? [{ kind: 'stopmail', chatId, arg: text.split(/\s+/).slice(1).join(' ') }] : [];
     }
     const t = COMMANDS[cmd];
     if (!t) return isPrivate ? [{ kind: 'send', chatId, text: TEXT.help }] : [];
@@ -512,6 +517,8 @@ export interface BotDeps {
   readMoneyPeople: () => Promise<number | null>;
   /** The founder's private "/invites" (inviteFounder.ts) */
   invites?: (arg: string) => Promise<{ text: string; button: boolean }>;
+  /** The founder's private "/stopmail": no more reminder emails to that address (stepEmail.ts) */
+  stopMail?: (arg: string) => Promise<string>;
   /** Naira per dollar right now, for /rate (null when unavailable) */
   readRate?: () => Promise<number | null>;
   now?: () => number;
@@ -547,6 +554,9 @@ export async function handleTelegramWebhook(request: Request, env: TelegramEnv, 
       } else if (a.kind === 'stop') {
         await stopReminder(env.ORDER_STORE, a.chatId);
         await sendMessage(token, a.chatId, REMIND_TEXT.stop, undefined, deps.fetchFn);
+      } else if (a.kind === 'stopmail') {
+        const reply = deps.stopMail ? await deps.stopMail(a.arg).catch(() => null) : null;
+        await sendMessage(token, a.chatId, reply ?? 'That did not work. Try again in a minute.', undefined, deps.fetchFn);
       } else if (a.kind === 'invites') {
         const reply = deps.invites ? await deps.invites(a.arg).catch(() => null) : null;
         await sendMessage(token, a.chatId, reply?.text ?? 'That did not work. Try again in a minute.', undefined, deps.fetchFn, false, reply?.button ? [{ text: 'See everyone', url: INVITES_PAGE }, { text: 'See who is inviting', url: REFERRALS_PAGE }] : undefined);

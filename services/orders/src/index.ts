@@ -10,6 +10,7 @@
  */
 
 import { runBonusEmails, type BonusEmailEnv } from './bonusEmail';
+import { handleStopEmail, runStepEmails, stopEmailCommand, type StepEmailEnv } from './stepEmail';
 import { recordSend, listSends, type SentDeps } from './sentHistory';
 import { giveSendFee, sendFeeStatus, type SendFeeEnv } from './sendFee';
 import { priceLooksWrong, readRelayWatch, watchRelay } from './relayWatch';
@@ -3389,7 +3390,13 @@ async function handleRequest(request: Request, env: Env, waitUntil?: (p: Promise
   }
 
   // Telegram bot updates (checked with a secret header; before the rate limits, Telegram sends from few addresses)
-  if (m === 'POST' && pathname === TELEGRAM_WEBHOOK_PATH) return handleTelegramWebhook(request, env, { readMoneyPeople: () => readMoneyPeople(env), readRate: () => fetchNgnRate(env), invites: (arg) => invitesReply(env as unknown as InviteEnv, livePayer(env as ReferralEnv), arg) });
+  if (m === 'POST' && pathname === TELEGRAM_WEBHOOK_PATH) return handleTelegramWebhook(request, env, { readMoneyPeople: () => readMoneyPeople(env), readRate: () => fetchNgnRate(env), invites: (arg) => invitesReply(env as unknown as InviteEnv, livePayer(env as ReferralEnv), arg), stopMail: (arg) => stopEmailCommand(env as unknown as StepEmailEnv, arg) });
+
+  // "Stop these emails" in a reminder email (stepEmail.ts). Opened from a mail app, so it answers with a page
+  if (pathname === '/email/stop' && (m === 'GET' || m === 'POST')) {
+    const limited = await checkRateLimit(request, env, 'email-stop', 'normal');
+    return limited ?? handleStopEmail(env as unknown as StepEmailEnv, m, url.searchParams.get('p'));
+  }
 
   // Read-only endpoints share a looser limit (many people sit behind one phone-network address)
   if (m === 'GET' && (pathname === '/rates' || pathname === '/onramp/quote' || /^\/(institutions|orders|swaps\/0x)/i.test(pathname) || pathname === '/stats' || pathname === '/referral/me' || pathname === '/invite/me' || pathname === '/referral/stats' || pathname === '/vote/tank/status' || pathname === '/verified' || pathname === '/campaigns' || pathname === '/bonus/me' || pathname === '/first-bonus' || pathname === '/profile')) {
@@ -3974,6 +3981,10 @@ export default {
     try {
       const out = await runBonusEmails(env as unknown as BonusEmailEnv);
       if (out.sent > 0) console.log(`[bonus-emails] sent ${out.sent}`);
+      else {
+        const step = await runStepEmails(env as unknown as StepEmailEnv);
+        if (step.sent > 0) console.log(`[step-emails] sent ${step.sent}`);
+      }
     } catch (e) {
       console.error('[bonus-emails] failed:', e instanceof Error ? e.name : 'unknown');
     }

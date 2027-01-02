@@ -213,6 +213,7 @@ describe('invite friends: what people see', () => {
     await s.join(F(1));
     await s.join(F(2));
     s.claims(F(2), 1);
+    s.person.set(F(2), F(2));
     s.bonus(F(1));
     await s.run();
     const v = await inviteView(s.env, s.chain, ME, who, NOW + 3 * DAY);
@@ -221,6 +222,17 @@ describe('invite friends: what people see', () => {
     expect(JSON.stringify(v)).not.toContain('0x');
     // The pot and the totals are private
     expect(JSON.stringify(v)).not.toContain('100000');
+  });
+
+  it('says which friend still needs the face check, and stays quiet when it cannot be read', async () => {
+    const s = setup();
+    s.person.set(F(1), F(1));
+    await s.join(F(1)); await s.join(F(2));
+    s.claims(F(1), 1);
+    const v = await inviteView(s.env, s.chain, ME, who, NOW + DAY);
+    expect(v.friends.map((f) => [f.name, f.check])).toEqual(expect.arrayContaining([['n1', undefined], ['n2', true]]));
+    const down = await inviteView(s.env, { ...s.chain, personOf: async (w) => { if (w === ME) return ME; throw new Error('down'); } }, ME, who, NOW + DAY);
+    expect(down.friends.some((f) => 'check' in f)).toBe(false);
   });
 
   it('says only "off" while the round is off', async () => {

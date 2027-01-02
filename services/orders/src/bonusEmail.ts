@@ -52,7 +52,7 @@ const EMAILS: Record<Kind, { subject: string; title: string; lines: string[] }> 
 };
 const RULES = 'You must be verified with GoodDollar. Once per person. Until 31 January, or when bonuses run out.';
 const WHY = "You got this because you signed in to GoodCash with this email. Don't want emails like this? Reply STOP.";
-const FONT = 'font-family:Manrope,Arial,Helvetica,sans-serif;';
+export const FONT = 'font-family:Manrope,Arial,Helvetica,sans-serif;';
 
 const textOf = (k: Kind) => ['Hi,', ...EMAILS[k].lines, 'https://goodcash.xyz', RULES, 'GoodCash', WHY].join('\n\n');
 const htmlOf = (k: Kind) => `<!doctype html><html><body style="margin:0;padding:0;background:#f5f4fd;">
@@ -66,6 +66,12 @@ ${EMAILS[k].lines.map((l) => `<div style="font-size:16px;line-height:1.5;margin-
 </td></tr>
 <tr><td style="padding:16px 8px 0;${FONT}font-size:12px;line-height:1.6;color:#5c5670;">${RULES}<br><br>${WHY}</td></tr>
 </table></td></tr></table></body></html>`;
+
+/** The most reminder emails in one day, shared with stepEmail.ts */
+export const dailyCap = (env: BonusEmailEnv): number => {
+  const raw = Number(env.BONUS_EMAILS_DAILY_CAP ?? '80');
+  return Number.isFinite(raw) && raw >= 0 ? raw : 80;
+};
 
 export interface BonusEmailDeps {
   fetch: typeof fetch;
@@ -114,8 +120,9 @@ export async function runBonusEmails(env: BonusEmailEnv, deps: BonusEmailDeps = 
     }
     return { sent: 0, state: s };
   }
-  const capRaw = Number(env.BONUS_EMAILS_DAILY_CAP ?? '80');
-  const cap = Number.isFinite(capRaw) && capRaw >= 0 ? capRaw : 80;
+  // The step emails (stepEmail.ts) share the day's limit
+  const step = parse<{ day?: string; today?: number }>(await store.get('smail:state'));
+  const cap = dailyCap(env) - (step?.day === day ? step.today ?? 0 : 0);
   if (s.today >= cap) return { sent: 0, state: s };
   // Never released: it runs out by itself, so two schedules can never send at the same time
   if (!(await claimLock(env, 'bonus-emails', 120_000)).ok) return { sent: 0, state: s };

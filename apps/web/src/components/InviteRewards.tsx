@@ -121,7 +121,10 @@ export const InviteRewards: React.FC<{ wallet: string; invite: Invite; onClose: 
   const share = () => open(whatsAppLink(over
     ? `Get free G$ every day and cash it out to your bank with GoodCash. Start with my link: ${link}`
     : `Claim free G$ for ${invite.need} days on GoodCash and get a bonus for your first cash out to your bank. Start with my link: ${link}`));
-  const remind = (f: InviteFriend) => open(whatsAppLink(f.days < invite.need
+  const remind = (f: InviteFriend) => open(whatsAppLink(f.check && f.days > 0
+    ? 'Your first face check don finish. Do it once more on GoodCash and keep claiming your free G$: https://goodcash.xyz'
+    : f.check ? 'You don almost start. Do the quick face check on GoodCash, then claim your free G$: https://goodcash.xyz'
+    : f.days < invite.need
     ? `Remember to claim your free G$ on GoodCash today. ${invite.need} days gets you a bonus: https://goodcash.xyz`
     : 'Your GoodCash bonus is ready. Join us and add your bank to get it: https://goodcash.xyz'));
 
@@ -167,7 +170,7 @@ export const InviteRewards: React.FC<{ wallet: string; invite: Invite; onClose: 
                 <Ring friend={f} need={invite.need} />
                 <span className="gc-inv__who">
                   <b>{f.name ? `@${f.name}` : 'Your friend'}</b>
-                  <span>{f.done ? 'Got their bonus' : f.days < invite.need ? `${f.days} of ${invite.need} days claimed` : 'Now join us and add a bank'}</span>
+                  <span>{f.done ? 'Got their bonus' : f.check ? 'Needs a face check' : f.days < invite.need ? `${f.days} of ${invite.need} days claimed` : 'Now join us and add a bank'}</span>
                 </span>
                 {f.done
                   ? <span className={`gc-bonusrow__tag gc-bonusrow__tag--${f.paid ? 'paid' : 'wait'}`}>{f.paid ? `+${reward}` : 'Processing'}</span>

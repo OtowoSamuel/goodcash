@@ -18,6 +18,7 @@
  */
 import { createPublicClient, http, type Hex } from 'viem';
 import { celo } from 'viem/chains';
+import { markNewPerson } from './stepEmail';
 
 export const AVATAR_COUNT = 11;
 export const NAME_CHANGE_DAYS = 30;
@@ -179,6 +180,7 @@ async function ensureFull(deps: ProfileDeps, wallet: string): Promise<Profile> {
   if (!p) {
     p = { name: await freshName(deps), avatar: avatarFor(owner), createdAt: deps.now() };
     await deps.kv.put(`uname:${p.name}`, owner);
+    await markNewPerson(deps.kv, w, p.createdAt);
     changed = true;
   } else {
     // The name must point back here. If someone else won it at the same moment, this profile gets a fresh one.

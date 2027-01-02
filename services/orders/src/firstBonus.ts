@@ -122,6 +122,21 @@ export type FirstBonusState =
 
 const NONE: FirstBonusState = { state: 'none' };
 
+/** Has this wallet cashed out or added G$ with naira? Also true when it cannot be told. */
+export async function hasMovedMoney(env: FirstBonusEnv, wallet: string): Promise<boolean> {
+  const w = wallet.toLowerCase();
+  if ((await env.ORDER_STORE.get(`${TOPUP_WALLET_PREFIX}${w}`)) !== null) return true;
+  const scan = await readScan(env.ORDER_STORE);
+  if (!scan) return true;
+  return scan.v1.some((l) => decodeCashOut(l, 'v1')?.wallet.toLowerCase() === w) || scan.v2.some((l) => decodeCashOut(l, 'v2')?.wallet.toLowerCase() === w);
+}
+
+/** The rules while new people can still get the bonus, null once it is over or has no places left */
+export async function bonusIsOpen(env: FirstBonusEnv, now: number): Promise<FirstBonusRules | null> {
+  const rules = firstBonusRules(env, now);
+  return rules && (await listAll(env.ORDER_STORE, PAID_PREFIX)).length < rules.max ? rules : null;
+}
+
 /** GET /first-bonus?wallet=0x…: what the Home row shows. Says 'none' whenever unsure, so nothing is promised by mistake. */
 export async function firstBonusFor(env: FirstBonusEnv, wallet: string, deps: Pick<FirstBonusDeps, 'now' | 'roots'>): Promise<FirstBonusState> {
   const rules = firstBonusRules(env, deps.now());
@@ -130,11 +145,7 @@ export async function firstBonusFor(env: FirstBonusEnv, wallet: string, deps: Pi
   const root = (await deps.roots([w]))?.get(w);
   if (!root || isZero(root)) return NONE;
   // Has this wallet moved money already? (Their other wallets are checked when they ask.)
-  if ((await env.ORDER_STORE.get(`${TOPUP_WALLET_PREFIX}${w}`)) !== null) return NONE;
-  const scan = await readScan(env.ORDER_STORE);
-  if (!scan) return NONE;
-  const cashed = scan.v1.some((l) => decodeCashOut(l, 'v1')?.wallet.toLowerCase() === w) || scan.v2.some((l) => decodeCashOut(l, 'v2')?.wallet.toLowerCase() === w);
-  if (cashed) return NONE;
+  if (await hasMovedMoney(env, w)) return NONE;
   const raw = await env.ORDER_STORE.get(`${PAID_PREFIX}${root}`);
   if (raw) {
     const paid = parsePaid(raw);
