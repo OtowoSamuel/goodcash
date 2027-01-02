@@ -228,7 +228,7 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
           <span className="gc-lab">{t.youGiveG}</span>
           <span className="gc-cash__note">You have {balanceG.toLocaleString()} G$</span>
         </div>
-        <div className="gc-row" style={{ marginTop: '4px' }}>
+        <div className="gc-row">
           <input
             type="text"
             inputMode="decimal"
@@ -244,7 +244,7 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
               setInputAmountG(numericValue.toLocaleString('en-US'));
             }}
             placeholder="0"
-            className="gc-big relative z-10"
+            className="gc-big gc-cash__amtg relative z-10"
             style={{
               width: '100%',
               minWidth: 0,
@@ -296,7 +296,7 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
                 setInputNaira(n > 0 ? n.toLocaleString('en-US') : '');
               }}
               placeholder="₦0"
-              className="gc-big relative z-10"
+              className="gc-big gc-cash__amtg relative z-10"
               style={{ width: '100%', minWidth: 0, flex: 1, background: 'transparent', border: 'none', outline: 'none', padding: 0 }}
             />
           ) : (
@@ -311,7 +311,7 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
           </div>
           )}
         </div>
-        <div className="gc-sm" style={{ marginTop: '2px' }}>{t.estimateFinalAmountNote}</div>
+        <div className="gc-sm gc-cash__hint" style={{ marginTop: '4px' }}>{t.estimateFinalAmountNote}</div>
         {shortOfNaira && (
           <div className="gc-sm" role="alert" style={{ marginTop: 8, color: '#8a1c1c' }}>
             That is more than your {balanceG.toLocaleString('en-US', { maximumFractionDigits: 1 })} G$ can give right now.
@@ -392,7 +392,7 @@ export const CashOutCard: React.FC<CashOutCardProps> = ({
       </button>
 
       {walletConnected && !canReview && !payoutPaused && (
-        <div className="gc-sm" style={{ textAlign: 'center' }}>
+        <div className="gc-sm gc-cash__hint" style={{ textAlign: 'center' }}>
           {!isBankDetailsValid
             ? 'Complete and confirm your bank details'
             : isRateUnavailable
