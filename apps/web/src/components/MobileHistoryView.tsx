@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { MilestonesRow } from './Milestones';
-import { getHistoryNaira, getHistoryTitle, getSavedHistoryStatus, hiddenHistoryTitle, historyPill, isListedInHistory, type SwapHistoryItem } from './HistoryCard';
+import { getHistoryNaira, getHistoryTitle, getSavedHistoryStatus, hiddenHistoryTitle, historyPill, inHistoryFilter, isCashOut, isListedInHistory, sendWorth, type HistoryFilter, type SwapHistoryItem } from './HistoryCard';
 import { formatNaira } from '../lib/rate';
+import { useLivePrice } from '../lib/livePrice';
 import { HIDDEN_AMOUNT, useHiddenBalance } from '../lib/hiddenBalance';
 import { MobileBottomNav, type MobileTab } from './MobileBottomNav';
 import { HistoryDetailModal } from './HistoryDetailModal';
@@ -15,8 +16,6 @@ export interface MobileHistoryViewProps {
   walletAddress?: string | null;
 }
 
-type Filter = 'all' | 'onItsWay' | 'paid';
-
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function formatDisplayDate(timestamp: number): string {
@@ -27,20 +26,19 @@ function formatDisplayDate(timestamp: number): string {
 const isPaid = (item: SwapHistoryItem) => getSavedHistoryStatus(item) === 'paid';
 
 export const MobileHistoryView: React.FC<MobileHistoryViewProps> = ({ history, onClose, ngnPerUsdt = null, onNavigate, walletAddress = null }) => {
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<HistoryFilter>('all');
+  useLivePrice();
   useSentNames(history.map((h) => (h.kind === 'send' ? h.sentTo : null)));
   const [openId, setOpenId] = useState<string | null>(null);
   // The balance eye hides the amounts here too
   const [hidden] = useHiddenBalance();
 
-  const visible = history.filter(isListedInHistory).filter((h) =>
-    filter === 'all' ? true : filter === 'paid' ? isPaid(h) : !isPaid(h)
-  );
-  const cashOuts = history.filter((h) => h.kind !== 'onramp');
+  const visible = history.filter(isListedInHistory).filter((h) => inHistoryFilter(h, getSavedHistoryStatus(h), filter));
+  const cashOuts = history.filter(isCashOut);
   const totalG = cashOuts.reduce((sum, h) => sum + h.amountInG, 0);
   const totalNaira = cashOuts.reduce((sum, h) => sum + (h.nairaAmount ?? (isPaid(h) ? getHistoryNaira(h, ngnPerUsdt) ?? 0 : 0)), 0);
 
-  const pill = (id: Filter, label: string) => (
+  const pill = (id: HistoryFilter, label: string) => (
     <button
       key={id}
       type="button"
@@ -70,12 +68,13 @@ export const MobileHistoryView: React.FC<MobileHistoryViewProps> = ({ history, o
           {pill('all', 'All')}
           {pill('onItsWay', 'Processing')}
           {pill('paid', 'Paid')}
+          {pill('sent', 'Sent')}
         </div>
 
         {visible.length === 0 ? (
           <div className="gc-card gc-card--dashed" style={{ textAlign: 'center' }}>
             <div className="gc-title" style={{ fontSize: 18 }}>
-              {history.length === 0 ? 'No cash outs yet' : filter === 'onItsWay' ? 'Nothing is processing' : filter === 'paid' ? 'No paid cash outs yet' : 'Nothing here'}
+              {history.length === 0 ? 'No cash outs yet' : filter === 'onItsWay' ? 'Nothing is processing' : filter === 'paid' ? 'No paid cash outs yet' : filter === 'sent' ? 'No G$ sent yet' : 'Nothing here'}
             </div>
             <div className="gc-sm" style={{ marginTop: 4 }}>
               {history.length === 0
@@ -84,7 +83,9 @@ export const MobileHistoryView: React.FC<MobileHistoryViewProps> = ({ history, o
                   ? 'Cash outs that are still being paid out will show up here.'
                   : filter === 'paid'
                     ? 'Cash outs that have been paid will show up here.'
-                    : 'No cash outs match this filter.'}
+                    : filter === 'sent'
+                      ? 'G$ you send to another wallet will show up here.'
+                      : 'No cash outs match this filter.'}
             </div>
           </div>
         ) : (
@@ -108,7 +109,7 @@ export const MobileHistoryView: React.FC<MobileHistoryViewProps> = ({ history, o
                   }
                 }}
               >
-                <div className="gc-row" style={{ alignItems: 'flex-start' }}>
+                <div className="gc-row" style={{ alignItems: 'center' }}>
                   <div className="gc-big" style={{ fontSize: 22 }}>
                     {hidden ? hiddenHistoryTitle(item) : getHistoryTitle(item, ngnPerUsdt)}
                   </div>
@@ -116,6 +117,7 @@ export const MobileHistoryView: React.FC<MobileHistoryViewProps> = ({ history, o
                     {historyPill(item, status)}
                   </span>
                 </div>
+                {!hidden && sendWorth(item, ngnPerUsdt) && <div className="gc-histworth">{sendWorth(item, ngnPerUsdt)}</div>}
                 <div className="gc-sm" style={{ color: '#444', marginTop: 4 }}>
                   {formatDisplayDate(item.timestamp)}
                   
@@ -151,11 +153,15 @@ export const MobileHistoryView: React.FC<MobileHistoryViewProps> = ({ history, o
           <div className="gc-lab">What the statuses mean</div>
           <div className="gc-st">
             <span className="gc-st__num">1</span>
-            <span className="gc-sm"><u>Processing</u>: your G$ was converted and your bank is being paid.</span>
+            <span className="gc-sm"><b>Processing</b>: your G$ was converted and your bank is being paid.</span>
           </div>
           <div className="gc-st">
             <span className="gc-st__num">2</span>
-            <span className="gc-sm"><u>Paid</u>: naira sent to your bank account.</span>
+            <span className="gc-sm"><b>Paid</b>: naira sent to your bank account.</span>
+          </div>
+          <div className="gc-st">
+            <span className="gc-st__num">3</span>
+            <span className="gc-sm"><b>Sent</b>: G$ you sent to another wallet.</span>
           </div>
         </div>
       </div>

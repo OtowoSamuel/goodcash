@@ -47,7 +47,7 @@ import { loadSavedAddGs } from './lib/addGsSaved';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { ConfirmModal } from './components/ConfirmModal';
 import { CashOutTracker } from './components/CashOutTracker';
-import { HistoryCard, getHistoryNaira, type SwapHistoryItem } from './components/HistoryCard';
+import { HistoryCard, getHistoryNaira, type SwapHistoryItem, isCashOut } from './components/HistoryCard';
 import { fetchResendInfo } from './lib/useOffRamp';
 import type { BankDetailsState } from './lib/useBankDetails';
 import type { Language } from './lib/i18n';
@@ -2365,19 +2365,19 @@ export function App({
                 <div className="gc-lab" style={{ marginBottom: '2px' }}>{t.yourTotals}</div>
                 <div className="gc-row">
                   <span>{t.totalCashOuts}</span>
-                  <span>{shownHistory.filter((h) => h.kind !== 'onramp').length}</span>
+                  <span>{shownHistory.filter(isCashOut).length}</span>
                 </div>
                 <div className="gc-row">
                   <span>{t.totalGSwapped}</span>
                   <span>
-                    {shownHistory.filter((h) => h.kind !== 'onramp').reduce((sum, item) => sum + (item.amountInG || 0), 0).toLocaleString()} G$
+                    {shownHistory.filter(isCashOut).reduce((sum, item) => sum + (item.amountInG || 0), 0).toLocaleString()} G$
                   </span>
                 </div>
                 <div className="gc-row">
                   <span>{t.totalNairaReceived}</span>
                   <span>
                     {(() => {
-                      const total = shownHistory.filter((h) => h.kind !== 'onramp').reduce((sum, item) => {
+                      const total = shownHistory.filter(isCashOut).reduce((sum, item) => {
                         const naira = item.nairaAmount ?? (item.steps?.paidInNaira === 'completed' ? getHistoryNaira(item, pendingQuote?.ngnPerUsdt ?? liveNgnRate) ?? 0 : 0);
                         return sum + (Number.isFinite(naira) ? naira : 0);
                       }, 0);
@@ -2390,11 +2390,15 @@ export function App({
                 <div className="gc-lab">{t.whatStatusesMean}</div>
                 <div className="gc-st">
                   <b className="gc-st__num">1</b>
-                  <span className="gc-sm"><u>Processing</u>: {t.statusOnItsWayExplanation.replace(/^[^:]*:\s*/, '')}</span>
+                  <span className="gc-sm"><b>Processing</b>: {t.statusOnItsWayExplanation.replace(/^[^:]*:\s*/, '')}</span>
                 </div>
                 <div className="gc-st">
                   <b className="gc-st__num">2</b>
-                  <span className="gc-sm"><u>Paid</u>: {t.statusPaidExplanation.replace(/^[^:]*:\s*/, '')}</span>
+                  <span className="gc-sm"><b>Paid</b>: {t.statusPaidExplanation.replace(/^[^:]*:\s*/, '')}</span>
+                </div>
+                <div className="gc-st">
+                  <b className="gc-st__num">3</b>
+                  <span className="gc-sm"><b>Sent</b>: G$ you sent to another wallet.</span>
                 </div>
               </div>
               <div className="gc-card">

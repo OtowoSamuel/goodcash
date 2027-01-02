@@ -3,7 +3,8 @@ import { nairaFromUsdt } from '../lib/units';
 import React, { useState } from 'react';
 import type { Language } from '../lib/i18n';
 import { getTranslations } from '../lib/i18n';
-import { ORDERS_API_BASE, formatNaira } from '../lib/rate';
+import { ORDERS_API_BASE, formatNaira, getCashoutRate } from '../lib/rate';
+import { useLivePrice } from '../lib/livePrice';
 import { HIDDEN_AMOUNT, useHiddenBalance } from '../lib/hiddenBalance';
 import { HistoryDetailModal } from './HistoryDetailModal';
 import { sentName, useSentNames } from '../lib/sentNames';
@@ -92,6 +93,26 @@ export function getHistoryTitle(item: SwapHistoryItem, ngnPerUsdt?: number | nul
   return `${item.amountInG.toLocaleString()} G$ → ${naira != null ? formatNaira(naira) : '—'}`;
 }
 
+/** What a send is worth at today's price, for the small line under its G$. Null while there is no price. */
+export function sendWorth(item: SwapHistoryItem, ngnPerUsdt?: number | null): string | null {
+  if (item.kind !== 'send') return null;
+  const r = getCashoutRate(item.amountInG, undefined, ngnPerUsdt);
+  const naira = r.ngnPerUsdt ? r.grossUsd * r.ngnPerUsdt : 0;
+  return naira >= 1 ? `Worth ${formatNaira(naira)} today` : null;
+}
+
+export type HistoryFilter = 'all' | 'onItsWay' | 'paid' | 'sent';
+
+/** One rule for the filters on phone and laptop, so a row is always under the word on its tag. */
+export function inHistoryFilter(item: SwapHistoryItem, status: HistoryStatus, filter: HistoryFilter): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'sent' || item.kind === 'send') return filter === 'sent' && item.kind === 'send';
+  return filter === 'paid' ? status === 'paid' : status !== 'paid';
+}
+
+/** Cash outs only, for "Your totals": a send or a top up is not a cash out. */
+export const isCashOut = (item: SwapHistoryItem): boolean => item.kind !== 'onramp' && item.kind !== 'send';
+
 /** The pill text for a row: "Sent" for a send, else the status word. */
 export function historyPill(item: SwapHistoryItem, status: HistoryStatus, labels?: { paid?: string; onItsWay?: string; unknown?: string }): string {
   return item.kind === 'send' ? 'Sent' : getHistoryStatusLabel(status, labels);
@@ -123,7 +144,6 @@ interface HistoryCardProps {
   walletAddress?: string | null;
 }
 
-type FilterType = 'all' | 'onItsWay' | 'paid';
 
 function formatDisplayDate(timestamp: number): string {
   const date = new Date(timestamp);
@@ -175,7 +195,8 @@ export function useLiveOrderStatuses(items: SwapHistoryItem[]): Record<string, s
 
 export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClick: _onCashOutClick, language, ngnPerUsdt = null, walletAddress = null }) => {
   const t = getTranslations(language);
-  const [currentFilter, setCurrentFilter] = useState<FilterType>('all');
+  const [currentFilter, setCurrentFilter] = useState<HistoryFilter>('all');
+  useLivePrice();
   useSentNames(history.map((h) => (h.kind === 'send' ? h.sentTo : null)));
   const [openId, setOpenId] = React.useState<string | null>(null);
   // The balance eye hides the amounts here too
@@ -215,13 +236,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
     getLiveHistoryStatus(item, item.orderId ? orderStatuses[item.orderId]?.status : undefined);
 
   // Filter history
-  const filteredHistory = history.filter(isListedInHistory).filter((item) => {
-    if (currentFilter === 'all') return true;
-    const status = getItemStatus(item);
-    if (currentFilter === 'paid') return status === 'paid';
-    if (currentFilter === 'onItsWay') return status === 'onItsWay';
-    return true;
-  });
+  const filteredHistory = history.filter(isListedInHistory).filter((item) => inHistoryFilter(item, getItemStatus(item), currentFilter));
 
   // An empty tab is not "no cash outs yet" when the customer has some, just none on that tab
   const hasListed = history.some(isListedInHistory);
@@ -230,7 +245,9 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
       ? 'Nothing is processing right now.'
       : hasListed && currentFilter === 'paid'
         ? 'No paid cash outs yet.'
-        : t.noCashOutsYet || 'No cash outs yet. Your first one will show up here.';
+        : hasListed && currentFilter === 'sent'
+          ? 'You have not sent any G$ yet.'
+          : t.noCashOutsYet || 'No cash outs yet. Your first one will show up here.';
 
   return (
     <>
@@ -259,6 +276,13 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
           >
             {t.filterPaid || 'Paid'}
           </button>
+          <button
+            type="button"
+            onClick={() => setCurrentFilter('sent')}
+            className={`gc-pill gc-hit ${currentFilter === 'sent' ? 'gc-pill--on' : 'gc-pill--white'} focus-visible:outline focus-visible:outline-3 focus-visible:outline-black focus-visible:outline-offset-2`}
+          >
+            Sent
+          </button>
         </div>
       </div>
 
@@ -270,7 +294,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
           </div>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3 gc-histlist">
           {filteredHistory.map((item) => {
             const status = getItemStatus(item);
             const onramp = item.kind === 'onramp' || item.kind === 'send';
@@ -292,15 +316,9 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
                 }}
               >
                 {/* Top Row: Conversion text left, Status pill right */}
-                <div className="flex justify-between items-start gap-2">
-                  <div>
-                    <div className="gc-big gc-big--history text-[#1c1434]">
-                      {hidden ? hiddenHistoryTitle(item) : getHistoryTitle(item, ngnPerUsdt)}
-                    </div>
-                    <div className="text-xs font-semibold text-[#666] mt-2">
-                      {formatDisplayDate(item.timestamp)}
-                      
-                    </div>
+                <div className="flex justify-between items-center gap-2">
+                  <div className="gc-big gc-big--history text-[#1c1434]">
+                    {hidden ? hiddenHistoryTitle(item) : getHistoryTitle(item, ngnPerUsdt)}
                   </div>
                   <span
                     className={`gc-pill gc-hit ${status === 'paid' ? 'gc-pill--mint' : status === 'onItsWay' ? 'gc-pill--yellow' : 'gc-pill'} focus-visible:outline focus-visible:outline-3 focus-visible:outline-black focus-visible:outline-offset-2`}
@@ -308,6 +326,8 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ history, onCashOutClic
                     {historyPill(item, status, { paid: t.statusPaid, onItsWay: t.statusOnItsWay, unknown: t.statusUnknown })}
                   </span>
                 </div>
+                {!hidden && sendWorth(item, ngnPerUsdt) && <div className="gc-histworth">{sendWorth(item, ngnPerUsdt)}</div>}
+                <div className="text-xs font-semibold text-[#666] mt-2">{formatDisplayDate(item.timestamp)}</div>
 
                 {/* Bottom: Receipt link under conversion text — black text */}
                 {item.txHash ? (
