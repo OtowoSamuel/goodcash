@@ -30,8 +30,8 @@ export interface VerifiedEnv {
 export const verificationRequired = (env: VerifiedEnv) => env.REQUIRE_VERIFIED === 'true';
 
 export const NOT_VERIFIED_MESSAGE = 'Please verify with GoodDollar first. It is quick and free.';
-/** GoodDollar's first verification lasts only 3 days; the next one lasts 180 days. */
-export const REVERIFY_MESSAGE = 'GoodDollar needs you to verify once more. The first check only lasts 3 days, and the next one lasts about 6 months. Nothing was sent.';
+/** GoodDollar's first verification is short (their contract said 30 days on 2 Jan 2027, and can change it); later ones last 180 days. */
+export const REVERIFY_MESSAGE = 'GoodDollar needs you to verify once more. Your first check has run out, and the next one lasts about 6 months. Nothing was sent.';
 export const CHECK_FAILED_MESSAGE = 'We could not check your GoodDollar verification right now. Nothing was sent. Please try again in a moment.';
 
 /** true = verified, false = not verified, null = could not tell */
@@ -127,7 +127,7 @@ export async function rootsOf(env: VerifiedEnv, wallets: string[]): Promise<Map<
 
 /**
  * Whether GoodDollar has ever verified each wallet itself: identities(wallet).status is 1 for a verified person even
- * after their verification runs out (a first verification lasts only 3 days, later ones 180), and 255 when GoodDollar
+ * after their verification runs out (a first verification is short, later ones last 180 days), and 255 when GoodDollar
  * blacklisted them. Returns true for status 1 only.
  */
 export async function everVerifiedOf(env: VerifiedEnv, wallets: string[]): Promise<Map<string, boolean> | null> {

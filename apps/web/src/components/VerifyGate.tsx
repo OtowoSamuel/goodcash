@@ -13,7 +13,7 @@ interface Props {
   onVerified?: () => void;
   /** Asks again; resolves with the answer. */
   onRecheck: () => Promise<VerifiedStatus>;
-  /** GoodDollar verified them before and it ran out (the first check lasts 3 days): ask them to verify once more */
+  /** GoodDollar verified them before and it ran out (the first check is the short one): ask them to verify once more */
   again?: boolean;
   /** For tests: replaces the real start (sign, then go to GoodDollar) */
   start?: (wallet: string, intent: VerifyIntent) => Promise<void>;

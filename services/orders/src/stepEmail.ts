@@ -243,6 +243,35 @@ export async function runStepEmails(env: StepEmailEnv, deps: StepEmailDeps = liv
   return { sent, state: s };
 }
 
+/**
+ * The three emails to one address, once, so the founder can see them in a real inbox while sending is off. The address is
+ * put in storage by hand and removed before anything is sent, so it can never repeat.
+ */
+export const TEST_KEY = 'smail:test';
+export async function sendTestEmails(env: StepEmailEnv, fetchFn: typeof fetch = fetch): Promise<number> {
+  const email = (await env.ORDER_STORE.get(TEST_KEY))?.trim();
+  if (!email) return 0;
+  await env.ORDER_STORE.delete(TEST_KEY);
+  if (!env.RESEND_API_KEY || !env.REFERRAL_KEY || !email.includes('@')) return 0;
+  const print = await printOf(env, email);
+  if ((await env.ORDER_STORE.get(`${PERSON}${print}`)) === null) await env.ORDER_STORE.put(`${PERSON}${print}`, '{}', { expirationTtl: 86_400 }); // so its stop link opens
+  const stopUrl = `https://api.goodcash.xyz/email/stop?p=${print}`;
+  let sent = 0;
+  for (const kind of ['face', 'claim', 'again'] as const) {
+    const words: StepWords = { kind, days: 1, need: 3, bonusG: 5100 };
+    const r = await fetchFn('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: env.RESEND_FROM || 'GoodCash <hello@goodcash.xyz>', to: [email], reply_to: 'hello@goodcash.xyz', subject: stepEmail(words).subject, html: stepEmailHtml(words, stopUrl), text: textOf(words, stopUrl), headers: { 'List-Unsubscribe': `<${stopUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } }),
+      signal: AbortSignal.timeout(10_000),
+    }).catch(() => null);
+    if (r?.ok) sent++;
+    else console.error(`[step-emails] test ${kind} refused: ${r?.status ?? 'no answer'}`);
+    await new Promise((res) => setTimeout(res, 550));
+  }
+  return sent;
+}
+
 // --- Stopping -------------------------------------------------------------------------------------------------
 
 const page = (title: string, line: string, button: string, status = 200) => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title></head>

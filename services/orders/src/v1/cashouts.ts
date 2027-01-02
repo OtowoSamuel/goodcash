@@ -167,7 +167,7 @@ export async function assertVerified(env: Env, ctx: AuthContext, wallet: string)
   if (ctx.mode !== 'live' || !verificationRequired(env)) return;
   const verified = await isVerified(env, wallet);
   if (verified === false) {
-    // GoodDollar's first check lasts 3 days: someone verified before is told to verify once more, not 'first'
+    // GoodDollar's first check is short: someone verified before is told to verify once more, not 'first'
     const again = await needsReverify(env, wallet).catch(() => false);
     throw new V1Error(
       'not_verified',

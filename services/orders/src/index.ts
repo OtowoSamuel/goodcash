@@ -10,7 +10,7 @@
  */
 
 import { runBonusEmails, type BonusEmailEnv } from './bonusEmail';
-import { handleStopEmail, runStepEmails, stopEmailCommand, type StepEmailEnv } from './stepEmail';
+import { handleStopEmail, runStepEmails, sendTestEmails, stopEmailCommand, type StepEmailEnv } from './stepEmail';
 import { recordSend, listSends, type SentDeps } from './sentHistory';
 import { giveSendFee, sendFeeStatus, type SendFeeEnv } from './sendFee';
 import { priceLooksWrong, readRelayWatch, watchRelay } from './relayWatch';
@@ -3976,6 +3976,12 @@ export default {
       await watchOnrampPrice(env);
     } catch (e) {
       console.error('[onramp-watch] failed:', e);
+    }
+    try {
+      const sent = await sendTestEmails(env as unknown as StepEmailEnv);
+      if (sent > 0) console.log(`[step-emails] sent ${sent} test emails`);
+    } catch (e) {
+      console.error('[step-emails] test failed:', e instanceof Error ? e.name : 'unknown');
     }
     // After everything else: a few emails about the first cash out bonus
     try {

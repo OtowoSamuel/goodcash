@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { STATE_KEY as BONUS_STATE } from './bonusEmail';
 import type { FirstBonusState } from './firstBonus';
-import { handleStopEmail, MARK, markNewPerson, runStepEmails, STEP_STATE_KEY, stepEmail, stepEmailHtml, stopEmailCommand, type Mark, type StepEmailEnv } from './stepEmail';
+import { handleStopEmail, MARK, markNewPerson, runStepEmails, sendTestEmails, STEP_STATE_KEY, TEST_KEY, stepEmail, stepEmailHtml, stopEmailCommand, type Mark, type StepEmailEnv } from './stepEmail';
 import type { FaceCheck } from './verified';
 
 vi.stubGlobal('setTimeout', ((f: () => void) => { queueMicrotask(f); return 0; }) as never);
@@ -189,6 +189,18 @@ describe('step emails', () => {
     expect(await stopEmailCommand(s.env, 'ada@x.test')).toContain('Done');
     await s.run();
     expect(s.mails).toHaveLength(0);
+  });
+
+  it('sends the three test emails once, to the one address, while sending is off', async () => {
+    const s = setup([{}], { env: { STEP_EMAILS_ENABLED: 'false' } });
+    const to: string[] = [];
+    const f = (async (_: string, init?: RequestInit) => { to.push(...JSON.parse(String(init?.body)).to); return Response.json({}); }) as typeof fetch;
+    expect(await sendTestEmails(s.env, f)).toBe(0);
+    await s.env.ORDER_STORE.put(TEST_KEY, 'me@x.test');
+    expect(await sendTestEmails(s.env, f)).toBe(3);
+    expect(await sendTestEmails(s.env, f)).toBe(0);
+    expect(to).toEqual(['me@x.test', 'me@x.test', 'me@x.test']);
+    expect(JSON.stringify([...s.m])).not.toContain('@');
   });
 
   it('marks a new person, and never breaks when it cannot', async () => {
