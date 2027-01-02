@@ -10,7 +10,7 @@ const ZERO = w(0);
 const HOUR = 3_600_000;
 const START = Date.parse('2027-01-02T09:00:00Z'); // 10am in Lagos
 
-interface Who { at?: number; verified?: boolean; check?: FaceCheck; claims?: number; last?: number; ready?: boolean; email?: string | null; moved?: boolean }
+interface Who { at?: number; verified?: boolean; check?: FaceCheck; claims?: number; last?: number; ready?: boolean; email?: string | null; moved?: boolean; reward?: number; holds?: number }
 function setup(people: Who[], over: { env?: Partial<StepEmailEnv>; resend?: number; magic?: number; chainDown?: boolean } = {}) {
   const m = new Map<string, { v: string; meta?: unknown }>();
   const kv = {
@@ -26,7 +26,7 @@ function setup(people: Who[], over: { env?: Partial<StepEmailEnv>; resend?: numb
   const t = { now: START, over };
   const who = new Map(people.map((p, i) => [w(i + 1), p]));
   for (const [x, p] of who) {
-    m.set(`${MARK}${x}`, { v: '1', meta: { at: p.at ?? START - 2 * HOUR } });
+    m.set(`${MARK}${x}`, { v: '1', meta: { at: p.at ?? START - 2 * HOUR, ...(p.reward ? { g: p.reward } : {}) } });
     if (p.claims) m.set(`claimw:${x}`, { v: JSON.stringify({ n: p.claims, first: START - 30 * HOUR, last: p.last ?? START - 26 * HOUR }) });
   }
   const mails: Array<{ to: string[]; subject: string; text: string; html: string; headers: Record<string, string> }> = [];
@@ -36,6 +36,7 @@ function setup(people: Who[], over: { env?: Partial<StepEmailEnv>; resend?: numb
     roots: async (l: string[]) => down(new Map(l.map((x) => [x, who.get(x)!.verified ? x : ZERO]))),
     faceChecks: async (l: string[]) => down(new Map(l.map((x) => [x, who.get(x)!.check ?? ('never' as FaceCheck)]))),
     claimReady: async (l: string[]) => down(new Map(l.map((x) => [x, who.get(x)!.ready !== false]))),
+    gHeld: async (l: string[]) => down(new Map(l.map((x) => [x, who.get(x)!.holds ?? 0]))),
     stateOf: async (x: string): Promise<FirstBonusState> => { const n = who.get(x)!.claims ?? 0; return n >= 3 ? { state: 'ready', days: n, need: 3 } : { state: 'claiming', days: n, need: 3 }; },
     movedMoney: async (x: string) => !!who.get(x)!.moved,
     fetch: (async (url: string, init?: RequestInit) => {
@@ -53,7 +54,7 @@ function setup(people: Who[], over: { env?: Partial<StepEmailEnv>; resend?: numb
   const run = () => runStepEmails(env, deps);
   return { env, m, mails, t, who, run, subjects: () => mails.map((x) => x.subject), nextDay: () => { t.now += 24 * HOUR; } };
 }
-const FACE = 'Your free G$ dey wait', CLAIM = "Today's G$ is ready", AGAIN = 'One more face check';
+const FACE = 'Your free G$ is waiting', CLAIM = "Today's G$ is ready", AGAIN = 'One more face check';
 
 describe('step emails', () => {
   it('sends nothing unless it is switched on, at night, or when Celo cannot be read', async () => {
@@ -86,8 +87,8 @@ describe('step emails', () => {
     ]);
     const { state } = await s.run();
     expect(s.subjects()).toEqual([AGAIN, CLAIM, CLAIM, FACE]);
-    expect(s.mails[1].text).toContain('You don claim 2 of 3 days');
-    expect(s.mails[2].text).toContain('You don claim 1 of 3 days');
+    expect(s.mails[1].text).toContain("You've claimed 2 of 3 days");
+    expect(s.mails[2].text).toContain("You've claimed 1 of 3 days");
     expect(state).toMatchObject({ face: 1, claim: 2, again: 1, noEmail: 1, today: 4 });
     await s.run();
     expect(s.mails).toHaveLength(4); // one a day
@@ -105,7 +106,15 @@ describe('step emails', () => {
     const s = setup([{ at: START - 30 * 24 * HOUR }, { at: START - 30 * 24 * HOUR, verified: true, claims: 1 }, { at: START - 30 * 24 * HOUR, check: 'first', claims: 2 }]);
     await s.run();
     expect(s.subjects()).toEqual([AGAIN]);
-    expect(s.mails[0].text).not.toContain('3 days');
+    expect(s.mails[0].text).not.toMatch(/lasts?( about)? 3 days/);
+  });
+
+  it('tells people on the reward list once, only while the G$ is still there and never cashed out', async () => {
+    const s = setup([{ reward: 6500, holds: 6722, check: 'first' }, { reward: 6500, holds: 100 }, { reward: 6500, holds: 6605, moved: true }, { reward: 6500, holds: 6605, email: null }]);
+    for (let d = 0; d < 3; d++) { await s.run(); s.nextDay(); }
+    expect(s.subjects()).toEqual(['Your 6,500 G$ is waiting']);
+    expect(s.mails[0].text).toContain('Cash out');
+    expect(s.mails[0].text + s.mails[0].html).not.toMatch(/bonus/i);
   });
 
   it('stops once they do the step', async () => {
@@ -158,13 +167,14 @@ describe('step emails', () => {
   it('never shows a limit, and always says why and how to stop', () => {
     for (const kind of ['face', 'claim', 'again'] as const) {
       const words = { kind, days: 1, need: 3, bonusG: 5100 };
-      expect(stepEmail(words).fine).toBe('Once per person. While bonuses last.');
+      expect(stepEmail(words).small).toContain('Once per person. While bonuses last.');
       const html = stepEmailHtml(words, 'https://api.goodcash.xyz/email/stop?p=x');
       expect(html).toContain('5,100 G$');
       expect(html).toContain('Stop these emails');
       expect(html).not.toMatch(/\b50\b(?!px)|1,000 (users|people)/);
     }
-    expect(stepEmail({ kind: 'again', days: 0, need: 3, bonusG: 5100 }).text).not.toContain('Keep your claims');
+    // Pictures come from our own site only
+    expect(stepEmailHtml({ kind: 'face', days: 0, need: 3, bonusG: 5100 }, 'x').match(/<img src="([^"]+)/g)!.every((x) => x.includes('https://goodcash.xyz/email/'))).toBe(true);
   });
 
   it('stops from the link only after a tap, and keeps them stopped', async () => {
@@ -191,15 +201,15 @@ describe('step emails', () => {
     expect(s.mails).toHaveLength(0);
   });
 
-  it('sends the three test emails once, to the one address, while sending is off', async () => {
+  it('sends the four test emails once, to the one address, while sending is off', async () => {
     const s = setup([{}], { env: { STEP_EMAILS_ENABLED: 'false' } });
     const to: string[] = [];
     const f = (async (_: string, init?: RequestInit) => { to.push(...JSON.parse(String(init?.body)).to); return Response.json({}); }) as typeof fetch;
     expect(await sendTestEmails(s.env, f)).toBe(0);
     await s.env.ORDER_STORE.put(TEST_KEY, 'me@x.test');
-    expect(await sendTestEmails(s.env, f)).toBe(3);
+    expect(await sendTestEmails(s.env, f)).toBe(4);
     expect(await sendTestEmails(s.env, f)).toBe(0);
-    expect(to).toEqual(['me@x.test', 'me@x.test', 'me@x.test']);
+    expect(to).toEqual(Array(4).fill('me@x.test'));
     expect(JSON.stringify([...s.m])).not.toContain('@');
   });
 
