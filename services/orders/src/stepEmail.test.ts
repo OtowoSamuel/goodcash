@@ -101,6 +101,13 @@ describe('step emails', () => {
     expect([count(FACE), count(CLAIM), count(AGAIN)]).toEqual([2, 3, 1]);
   });
 
+  it('leaves people alone about the first steps after 14 days, but still says when their face check ran out', async () => {
+    const s = setup([{ at: START - 30 * 24 * HOUR }, { at: START - 30 * 24 * HOUR, verified: true, claims: 1 }, { at: START - 30 * 24 * HOUR, check: 'first', claims: 2 }]);
+    await s.run();
+    expect(s.subjects()).toEqual([AGAIN]);
+    expect(s.mails[0].text).not.toContain('3 days');
+  });
+
   it('stops once they do the step', async () => {
     const s = setup([{}]);
     await s.run();

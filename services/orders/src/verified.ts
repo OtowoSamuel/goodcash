@@ -137,7 +137,7 @@ export async function everVerifiedOf(env: VerifiedEnv, wallets: string[]): Promi
   return new Map([...raw].map(([w, r]) => [w, BigInt(`0x${r.slice(2 + 4 * 64, 2 + 5 * 64)}`) === 1n]));
 }
 
-/** 'never' had a face check, 'first': only the first one (3 days), 'later': a longer one, 'blocked' by GoodDollar */
+/** 'never' had a face check, 'first': only the first one (the short one), 'later': a longer one, 'blocked' by GoodDollar */
 export type FaceCheck = 'never' | 'first' | 'later' | 'blocked';
 export async function faceChecksOf(env: VerifiedEnv, wallets: string[]): Promise<Map<string, FaceCheck> | null> {
   const raw = await callEach(env, wallets, IDENTITIES, 6);

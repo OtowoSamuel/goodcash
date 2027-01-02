@@ -2,9 +2,9 @@
 //
 //   face   signed in, never did the GoodDollar face check: 1 hour later, then once more the next day
 //   claim  claimed on 1 or 2 of the 3 days and today's G$ is ready: at most 3, one a day
-//   again  their first face check ran out (it lasts only 3 days): once
+//   again  their first face check ran out (GoodDollar's contract said 30 days on 2 Jan 2027, and can change it): once
 //
-// A new profile leaves a marker for 14 days (smail:w:<wallet>), so only new people are ever emailed. What they still have
+// A new profile leaves a marker for 45 days (smail:w:<wallet>), so only new people are ever emailed. 'face' and 'claim' stop after 14 days. What they still have
 // to do is read fresh just before each email, so whoever did the step gets none. At most one email a day per person, also
 // across their wallets. The address is read from Magic, used for that email and never stored or logged: only a keyed
 // fingerprint of it is kept, and with "Stop these emails" that fingerprint is kept for good.
@@ -28,7 +28,8 @@ const PERSON = 'smail:p:';
 const STOP = 'smail:stop:';
 export const STEP_STATE_KEY = 'smail:state';
 const HOUR = 3_600_000;
-const KEEP_MS = 14 * 24 * HOUR;
+const KEEP_MS = 45 * 24 * HOUR;
+const NEW_MS = 14 * 24 * HOUR;
 const MAX: Record<StepKind, number> = { face: 2, claim: 3, again: 1 };
 const PER_RUN = 12;
 const LOOK_AT = 300;
@@ -63,7 +64,7 @@ export function stepEmail({ kind, days, need, bonusG }: StepWords): { subject: s
   };
   return {
     subject: 'One more face check', title: 'One more face check', button: 'Check again', fine,
-    text: `Your first check lasts only 3 days. Do it once more and it lasts about 6 months. ${g && days > 0 ? 'Keep your claims and your bonus.' : 'Then you can claim free G$ every day.'}`,
+    text: `Your first face check don finish. Do it once more and it lasts about 6 months. ${g && days > 0 ? 'Keep your claims and your bonus.' : 'Then you can claim free G$ every day.'}`,
   };
 }
 
@@ -157,7 +158,7 @@ export async function runStepEmails(env: StepEmailEnv, deps: StepEmailDeps = liv
   const not = [...marks.keys()].filter((w) => isZero(roots.get(w) ?? ''));
   const checks = not.length ? await deps.faceChecks(not) : new Map<string, FaceCheck>();
   if (!checks) return { sent: 0, state: s };
-  const left = (w: string, k: StepKind) => (marks.get(w)?.[k] ?? 0) < MAX[k];
+  const left = (w: string, k: StepKind) => (marks.get(w)?.[k] ?? 0) < MAX[k] && (k === 'again' || now - marks.get(w)!.at < NEW_MS);
 
   const claimers: Array<[string, number]> = [];
   const daysOf = async (w: string) => parseClaimWallet(await store.get(`${CLAIM_WALLET_PREFIX}${w}`))?.n ?? 0;
