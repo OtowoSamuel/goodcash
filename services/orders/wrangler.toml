@@ -105,8 +105,8 @@ BONUS_MAX = "200"
 # One email per person about the bonus (src/bonusEmail.ts); needs the secret MAGIC_SECRET_KEY
 BONUS_EMAILS_ENABLED = "true"
 BONUS_EMAILS_DAILY_CAP = "80"
-# Emails to new people who stopped at a step (src/stepEmail.ts), inside the same daily limit. "false" until the founder says go
-STEP_EMAILS_ENABLED = "false"
+# Emails to new people who stopped at a step (src/stepEmail.ts), inside the same daily limit. On since 2 Jan 2027 (founder); "false" stops them
+STEP_EMAILS_ENABLED = "true"
 FIRST_BONUS_ENABLED = "true"
 FIRST_BONUS_MAX = "50"
 FIRST_BONUS_DAYS = "3"
