@@ -2848,23 +2848,28 @@ body:has([role="dialog"]) .gc-banner { display: none; }
 .gc .gc-goalm__foot .gc-btn--white { height: 50px; min-height: 50px; }
 
 /* Milestones (board Six ideas, 26 Dec 2026) */
-.gc .gc-ms { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 8px; }
-.gc .gc-ms__item { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
-.gc .gc-ms__face { position: relative; width: 74px; height: 74px; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; border: 3px solid #fff; box-sizing: border-box; background: #ece9f4; }
-.gc .gc-ms__item.is-done .gc-ms__face { background: #bcaef9; box-shadow: 0 0 0 2px #7145d2; }
-.gc .gc-ms__item.is-half .gc-ms__face { background: #ebe8fe; box-shadow: 0 0 0 2px #bcaef9; }
-.gc .gc-ms__face svg.gc-ms__d1, .gc .gc-ms__face svg.gc-ms__d2 { position: absolute; left: 0; bottom: 0; width: 100%; }
-.gc .gc-ms__d1 { height: 34px; }
-.gc .gc-ms__d2 { height: 24px; }
-.gc .gc-ms__face i { position: relative; font-style: normal; font-weight: 800; font-size: 22px; color: #1c1434; padding-bottom: 12px; }
-.gc .gc-ms__face i.gc-ms__of { font-size: 14px; color: #5b39a9; padding: 0; }
-.gc .gc-ms__label { font-size: 13px; font-weight: 700; line-height: 1.25; }
-.gc .gc-ms__item.is-locked .gc-ms__label { color: #5c5670; }
+.gc .gc-ms { list-style: none; margin: 6px 0 4px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 8px; }
+.gc .gc-ms__item { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.gc .gc-ms__art { width: 70px; height: 70px; overflow: visible; }
+.gc .gc-ms__label { margin-top: 10px; font-size: 13px; font-weight: 700; line-height: 1.25; }
+.gc .gc-ms__state { margin-top: 2px; font-size: 13px; font-weight: 600; line-height: 1.3; color: #5c5670; }
+.gc .gc-ms__item.is-done .gc-ms__state { color: #0b6b3f; }
+.gc .gc-ms__next { display: flex; align-items: center; gap: 18px; background: #ebe8fe; border-radius: 20px; padding: 16px 18px; }
+.gc .gc-ms__nextart { flex: none; display: block; width: 94px; height: 94px; padding: 5px; box-sizing: border-box; border-radius: 50%; background: #fff; }
+.gc .gc-ms__nextart svg { display: block; width: 84px; height: 84px; overflow: visible; }
+.gc .gc-ms__nexttext { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; font-weight: 600; color: #5c5670; }
+.gc .gc-ms__nexttext b { font-size: 18px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.3; color: #1c1434; }
+.gc .gc-ms__bar { height: 8px; margin: 8px 0 6px; border-radius: 8px; background: #fff; overflow: hidden; }
+.gc .gc-ms__bar i { display: block; height: 100%; border-radius: 8px; }
+.gc .gc-ms__newart { flex: none; width: 52px; height: 52px; overflow: visible; }
+.gc .gc-ms__note { margin: 0; text-align: center; text-wrap: balance; }
+@media (min-width: 768px) {
+  .gc .gc-ms__art { width: 78px; height: 78px; }
+}
 .gc .gc-ms__new { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #ebe8fe; border-radius: 20px; padding: 14px 16px; }
 .gc .gc-ms__new > span:first-child { display: flex; flex-direction: column; gap: 2px; }
 .gc .gc-ms__new b { font-size: 16px; font-weight: 800; }
 .gc .gc-ms__new span span { font-size: 14px; color: #5c5670; }
-.gc .gc-ms__newface { font-size: 30px; font-weight: 800; color: #7145d2; }
 .gc .gc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Free G$, once claimed: one slim line (board "GoodCash words and screens", 26 Dec 2026) */

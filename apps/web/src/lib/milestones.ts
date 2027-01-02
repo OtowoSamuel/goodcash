@@ -12,15 +12,22 @@ export interface MilestoneCounts {
 }
 
 /** In the order they show. `goal` and `have` make the "7 of 10" on a badge not reached yet. */
-export const MILESTONES: { id: MilestoneId; label: string; face: string; goal: number; have: (c: MilestoneCounts) => number; line: string }[] = [
-  { id: 'first', label: 'First cash out', face: '1', goal: 1, have: (c) => c.cashOuts, line: 'Your first naira from G$.' },
-  { id: 'five', label: '5 cash outs', face: '5', goal: 5, have: (c) => c.cashOuts, line: 'You are a regular now.' },
-  { id: 'ten', label: '10 cash outs', face: '10', goal: 10, have: (c) => c.cashOuts, line: 'Ten times to your bank.' },
-  { id: 'twentyFive', label: '25 cash outs', face: '25', goal: 25, have: (c) => c.cashOuts, line: 'A true GoodCash pro.' },
-  { id: 'firstSend', label: 'First send', face: '↗', goal: 1, have: (c) => c.sends, line: 'You shared G$ with someone.' },
-  { id: 'threeMonths', label: '3 months in a row', face: '3', goal: 3, have: (c) => c.bestRun, line: 'You keep showing up.' },
-  { id: 'firstTopUp', label: 'First top up', face: '+', goal: 1, have: (c) => c.topUps, line: 'You added G$ with naira.' },
+export const MILESTONES: { id: MilestoneId; label: string; goal: number; have: (c: MilestoneCounts) => number; line: string }[] = [
+  { id: 'first', label: 'First cash out', goal: 1, have: (c) => c.cashOuts, line: 'Your first naira from G$.' },
+  { id: 'five', label: '5 cash outs', goal: 5, have: (c) => c.cashOuts, line: 'You are a regular now.' },
+  { id: 'ten', label: '10 cash outs', goal: 10, have: (c) => c.cashOuts, line: 'Ten times to your bank.' },
+  { id: 'twentyFive', label: '25 cash outs', goal: 25, have: (c) => c.cashOuts, line: 'A true GoodCash pro.' },
+  { id: 'firstSend', label: 'First send', goal: 1, have: (c) => c.sends, line: 'You shared G$ with someone.' },
+  { id: 'threeMonths', label: '3 months in a row', goal: 3, have: (c) => c.bestRun, line: 'You keep showing up.' },
+  { id: 'firstTopUp', label: 'First top up', goal: 1, have: (c) => c.topUps, line: 'You added G$ with naira.' },
 ];
+
+/** The badge closest to being reached, for the top of the pop-up. Null once every badge is reached. */
+export function nextMilestone(c: MilestoneCounts) {
+  const left = MILESTONES.filter((m) => !c.reached.includes(m.id));
+  const share = (m: (typeof MILESTONES)[number]) => Math.min(1, m.have(c) / m.goal);
+  return left.reduce<(typeof MILESTONES)[number] | null>((best, m) => (!best || share(m) > share(best) ? m : best), null);
+}
 
 export async function fetchMilestones(wallet: string, fetchImpl: typeof fetch = fetch): Promise<MilestoneCounts | null> {
   try {
